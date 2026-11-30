@@ -11,7 +11,8 @@ import type {
   WorkoutSession,
   WorkoutSet,
 } from "@/types";
-import { EQUIPMENT, LOAD_TYPES } from "@/types";
+import { EQUIPMENT, LOAD_TYPES, loadTypeMeta } from "@/types";
+import { SET_LIMITS, maxLoadFor } from "@/lib/set-input";
 import { isDateKey } from "./dates";
 
 /**
@@ -70,14 +71,16 @@ export function normalizeSet(v: unknown): WorkoutSet | null {
   const id = key(v.id);
   const exerciseId = key(v.exerciseId);
   const load = num(v.load);
-  if (!id || !exerciseId || load === null || load < 0) return null;
+  const type = loadType(v.loadType);
+  if (!id || !exerciseId || load === null || load < 0 || load > maxLoadFor(loadTypeMeta(type))) return null;
   const reps = num(v.reps);
+  if (reps !== null && reps > SET_LIMITS.reps) return null;
   return {
     id,
     exerciseId,
     sessionId: key(v.sessionId) ?? undefined,
     equipment: equipment(v.equipment),
-    loadType: loadType(v.loadType),
+    loadType: type,
     load,
     reps: reps !== null && reps >= 1 ? Math.round(reps) : 1,
     note: optStr(v.note, LIMITS.setNote),

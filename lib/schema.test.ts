@@ -28,6 +28,14 @@ describe("normalizeSet", () => {
     expect(normalizeSet({ ...base, load: undefined })).toBeNull();
   });
 
+  it("recusa carga e repetições acima do teto, que estourariam o banco", () => {
+    expect(normalizeSet({ ...base, load: 2000, reps: 1000 })).toMatchObject({ load: 2000, reps: 1000 });
+    expect(normalizeSet({ ...base, load: 1e300 })).toBeNull();
+    expect(normalizeSet({ ...base, reps: 99_999_999_999 })).toBeNull();
+    expect(normalizeSet({ ...base, loadType: "time", load: 86_400 })?.load).toBe(86_400);
+    expect(normalizeSet({ ...base, loadType: "time", load: 86_401 })).toBeNull();
+  });
+
   it("exige id e exercício", () => {
     expect(normalizeSet({ ...base, id: "" })).toBeNull();
     expect(normalizeSet({ ...base, exerciseId: undefined })).toBeNull();
