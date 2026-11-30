@@ -28,6 +28,12 @@ const mockPersistence = (): Persistence => ({
   clearAllData: vi.fn(async () => {}),
 });
 
+/** Espera a fila de salvamentos esvaziar (as mudanças vão ao banco uma de cada vez). */
+const flush = () =>
+  act(async () => {
+    for (let tick = 0; tick < 50; tick += 1) await Promise.resolve();
+  });
+
 const setup = (initial: Partial<AppData> = {}) => {
   const persist = mockPersistence();
   const { result } = renderHook(() => useWorkoutStore({ ...EMPTY, ...initial }, persist));
@@ -37,7 +43,7 @@ const setup = (initial: Partial<AppData> = {}) => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("useWorkoutStore: dados iniciais", () => {
-  it("começa com o que veio do servidor", () => {
+  it("começa com o que veio do servidor", async () => {
     const workout = { id: "w", name: "Push", exerciseIds: [], createdAt: 1 };
     const { store } = setup({ workouts: [workout], restSeconds: 120 });
     expect(store.current.workouts).toEqual([workout]);
@@ -47,7 +53,7 @@ describe("useWorkoutStore: dados iniciais", () => {
 });
 
 describe("useWorkoutStore: séries", () => {
-  it("registra a série mais nova primeiro e salva cada uma", () => {
+  it("registra a série mais nova primeiro e salva cada uma", async () => {
     const { store, persist } = setup();
     act(() => {
       store.current.addSet("supino-reto", "barbell", "weight", 40, 10);
@@ -56,12 +62,14 @@ describe("useWorkoutStore: séries", () => {
       store.current.addSet("supino-reto", "barbell", "weight", 50, 8);
     });
     expect(store.current.sets.map((s) => s.load)).toEqual([50, 40]);
+    await flush();
     expect(persist.saveSet).toHaveBeenCalledTimes(2);
+    await flush();
     expect(persist.saveSet).toHaveBeenLastCalledWith(store.current.sets[0]);
     expect(store.current.setsByExercise.get("supino-reto")?.map((s) => s.load)).toEqual([50, 40]);
   });
 
-  it("editar carga e repetições mantém a anotação; anotação vazia é removida", () => {
+  it("editar carga e repetições mantém a anotação; anotação vazia é removida", async () => {
     const { store, persist } = setup();
     let id = "";
     act(() => {
@@ -71,6 +79,7 @@ describe("useWorkoutStore: séries", () => {
     expect(store.current.sets[0].note).toBe("pegada fechada");
     act(() => store.current.updateSet(id, { load: 45 }));
     expect(store.current.sets[0]).toMatchObject({ load: 45, note: "pegada fechada" });
+    await flush();
     expect(persist.saveSet).toHaveBeenLastCalledWith(
       expect.objectContaining({ id, load: 45, note: "pegada fechada" }),
       expect.objectContaining({ id, load: 40, note: "pegada fechada" }),
@@ -79,13 +88,14 @@ describe("useWorkoutStore: séries", () => {
     expect(store.current.sets[0].note).toBeUndefined();
   });
 
-  it("editar uma série que não existe não salva nada", () => {
+  it("editar uma série que não existe não salva nada", async () => {
     const { store, persist } = setup();
     act(() => store.current.updateSet("nao-existe", { load: 10 }));
+    await flush();
     expect(persist.saveSet).not.toHaveBeenCalled();
   });
 
-  it("remove uma série", () => {
+  it("remove uma série", async () => {
     const { store, persist } = setup();
     let id = "";
     act(() => {
@@ -93,26 +103,29 @@ describe("useWorkoutStore: séries", () => {
     });
     act(() => store.current.removeSet(id));
     expect(store.current.sets).toEqual([]);
+    await flush();
     expect(persist.deleteSet).toHaveBeenCalledWith(id);
   });
 });
 
 describe("useWorkoutStore: treinos", () => {
-  it("não cria treino sem nome e limpa espaços do nome", () => {
+  it("não cria treino sem nome e limpa espaços do nome", async () => {
     const { store, persist } = setup();
     act(() => {
       store.current.addWorkout("   ", []);
     });
     expect(store.current.workouts).toHaveLength(0);
+    await flush();
     expect(persist.saveWorkout).not.toHaveBeenCalled();
     act(() => {
       store.current.addWorkout("  Peito  ", ["supino-reto"]);
     });
     expect(store.current.workouts[0]).toMatchObject({ name: "Peito", exerciseIds: ["supino-reto"] });
+    await flush();
     expect(persist.saveWorkout).toHaveBeenCalledWith(store.current.workouts[0]);
   });
 
-  it("renomear para vazio mantém o nome antigo", () => {
+  it("renomear para vazio mantém o nome antigo", async () => {
     const { store, persist } = setup();
     act(() => {
       store.current.addWorkout("Peito", []);
@@ -122,13 +135,14 @@ describe("useWorkoutStore: treinos", () => {
     expect(store.current.workouts[0].name).toBe("Peito");
     act(() => store.current.updateWorkout(id, { name: "Peito e tríceps " }));
     expect(store.current.workouts[0].name).toBe("Peito e tríceps");
+    await flush();
     expect(persist.saveWorkout).toHaveBeenLastCalledWith(
       expect.objectContaining({ id, name: "Peito e tríceps" }),
       expect.objectContaining({ id, name: "Peito" }),
     );
   });
 
-  it("remover o treino tira ele da agenda sem mandar a agenda da tela por cima da salva", () => {
+  it("remover o treino tira ele da agenda sem mandar a agenda da tela por cima da salva", async () => {
     const { store, persist } = setup();
     act(() => {
       store.current.addWorkout("Peito", []);
@@ -139,26 +153,30 @@ describe("useWorkoutStore: treinos", () => {
     act(() => store.current.removeWorkout(id));
     expect(store.current.workouts.find((w) => w.id === id)).toBeUndefined();
     expect(store.current.schedule.days).toHaveLength(0);
+    await flush();
     expect(persist.deleteWorkout).toHaveBeenCalledWith(id);
     // só o salvamento de planejar o dia: quem limpa a agenda salva é o servidor
+    await flush();
     expect(persist.saveSchedule).toHaveBeenCalledOnce();
   });
 });
 
 describe("useWorkoutStore: agenda", () => {
-  it("repetir toda semana cria uma regra; parar de repetir salva de novo", () => {
+  it("repetir toda semana cria uma regra; parar de repetir salva de novo", async () => {
     const { store, persist } = setup();
     act(() => store.current.planDay("2026-03-02", { type: "rest" }, true));
     expect(store.current.schedule.rules).toHaveLength(1);
     const planned = store.current.schedule;
+    await flush();
     expect(persist.saveSchedule).toHaveBeenCalledWith(planned, { days: [], rules: [] });
     act(() => store.current.stopRepeating("2026-03-09"));
+    await flush();
     expect(persist.saveSchedule).toHaveBeenLastCalledWith(store.current.schedule, planned);
   });
 });
 
 describe("useWorkoutStore: sessões", () => {
-  it("só uma sessão por vez: começar de novo retoma a ativa", () => {
+  it("só uma sessão por vez: começar de novo retoma a ativa", async () => {
     const { store, persist } = setup();
     let first = "";
     act(() => {
@@ -171,10 +189,11 @@ describe("useWorkoutStore: sessões", () => {
     });
     expect(second).toBe(first);
     expect(store.current.sessions).toHaveLength(1);
+    await flush();
     expect(persist.saveSession).toHaveBeenCalledTimes(1);
   });
 
-  it("finalizar tira a sessão de ativa, entra no histórico e salva", () => {
+  it("finalizar tira a sessão de ativa, entra no histórico e salva", async () => {
     const { store, persist } = setup();
     let id = "";
     act(() => {
@@ -183,13 +202,14 @@ describe("useWorkoutStore: sessões", () => {
     act(() => store.current.finishSession(id));
     expect(store.current.activeSession).toBeNull();
     expect(store.current.finishedSessions.map((s) => s.id)).toEqual([id]);
+    await flush();
     expect(persist.saveSession).toHaveBeenLastCalledWith(
       expect.objectContaining({ id, finishedAt: expect.any(Number) }),
       expect.objectContaining({ id, finishedAt: null }),
     );
   });
 
-  it("anotar a sessão salva a nota", () => {
+  it("anotar a sessão salva a nota", async () => {
     const { store, persist } = setup();
     let id = "";
     act(() => {
@@ -197,13 +217,14 @@ describe("useWorkoutStore: sessões", () => {
     });
     act(() => store.current.updateSession(id, { note: "pesado hoje" }));
     expect(store.current.sessions[0].note).toBe("pesado hoje");
+    await flush();
     expect(persist.saveSession).toHaveBeenLastCalledWith(
       expect.objectContaining({ id, note: "pesado hoje" }),
       expect.objectContaining({ id }),
     );
   });
 
-  it("remover a sessão apaga as séries dela, e só as dela", () => {
+  it("remover a sessão apaga as séries dela, e só as dela", async () => {
     const { store, persist } = setup();
     let id = "";
     act(() => {
@@ -217,12 +238,13 @@ describe("useWorkoutStore: sessões", () => {
     act(() => store.current.removeSession(id));
     expect(store.current.sessions).toEqual([]);
     expect(store.current.sets).toHaveLength(1);
+    await flush();
     expect(persist.deleteSession).toHaveBeenCalledWith(id);
   });
 });
 
 describe("useWorkoutStore: cardio", () => {
-  it("salva sessões e o perfil, e remove sessões", () => {
+  it("salva sessões e o perfil, e remove sessões", async () => {
     const { store, persist } = setup();
     let id = "";
     act(() => {
@@ -236,25 +258,29 @@ describe("useWorkoutStore: cardio", () => {
       }).id;
     });
     expect(store.current.cardioSessions).toHaveLength(1);
+    await flush();
     expect(persist.saveCardioSession).toHaveBeenCalledWith(store.current.cardioSessions[0]);
     act(() => store.current.saveCardioProfile({ weightKg: 70, age: 30, sex: "male" }));
     expect(store.current.cardioProfile).toEqual({ weightKg: 70, age: 30, sex: "male" });
+    await flush();
     expect(persist.saveCardioProfile).toHaveBeenCalled();
     act(() => store.current.removeCardioSession(id));
     expect(store.current.cardioSessions).toEqual([]);
+    await flush();
     expect(persist.deleteCardioSession).toHaveBeenCalledWith(id);
   });
 });
 
 describe("useWorkoutStore: geral", () => {
-  it("o descanso fica dentro dos limites, e é o valor limitado que vai para o servidor", () => {
+  it("o descanso fica dentro dos limites, e é o valor limitado que vai para o servidor", async () => {
     const { store, persist } = setup();
     act(() => store.current.setRestSeconds(-10));
     expect(store.current.restSeconds).toBeGreaterThan(0);
+    await flush();
     expect(persist.saveRestSeconds).toHaveBeenCalledWith(store.current.restSeconds);
   });
 
-  it("apagar tudo zera os dados de uma vez e mantém o descanso", () => {
+  it("apagar tudo zera os dados de uma vez e mantém o descanso", async () => {
     const { store, persist } = setup({
       restSeconds: 120,
       cardioProfile: { weightKg: 70, age: 30, sex: "male" },
@@ -269,6 +295,7 @@ describe("useWorkoutStore: geral", () => {
     expect(store.current.cardioProfile).toBeNull();
     expect(store.current.schedule).toEqual({ days: [], rules: [] });
     expect(store.current.restSeconds).toBe(120);
+    await flush();
     expect(persist.clearAllData).toHaveBeenCalledOnce();
   });
 
@@ -297,6 +324,23 @@ describe("useWorkoutStore: geral", () => {
     });
     await waitFor(() => expect(store.current.syncConflict).toBe(true));
     expect(store.current.syncError).toBe(false);
+  });
+
+  it("sem rede, guarda a mudança (a tela segura o fechamento) e salva ao tentar de novo", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { store, persist } = setup();
+    vi.mocked(persist.saveWorkout).mockRejectedValueOnce(new Error("offline"));
+    act(() => {
+      store.current.addWorkout("Peito", []);
+    });
+    await waitFor(() => expect(store.current.syncError).toBe(true));
+    // continua pendente: nada foi descartado e o aviso de fechar a aba segue ligado
+    expect(store.current.saving).toBe(true);
+    act(() => store.current.retrySync());
+    await flush();
+    expect(persist.saveWorkout).toHaveBeenCalledTimes(2);
+    expect(store.current.syncError).toBe(false);
+    expect(store.current.saving).toBe(false);
   });
 
   it("se salvar falhar, avisa com syncError", async () => {
