@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CardioProfile,
   CardioSession,
@@ -14,6 +14,7 @@ import type { SaveResult } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { uid } from "@/lib/storage";
 import { clampRest } from "@/lib/rest";
+import { applyPending, type PendingOp } from "@/lib/pending-saves";
 import { createSaveQueue, type SaveQueueState } from "@/lib/save-queue";
 import {
   clearDay,
@@ -55,16 +56,41 @@ export type Persistence = {
  * offer "Tentar de novo". `syncConflict` turns on when another device changed
  * the same thing.
  */
-export function useWorkoutStore(initial: AppData, persist: Persistence) {
-  const [sets, setSets] = useState(initial.sets);
-  const [workouts, setWorkouts] = useState(initial.workouts);
-  const [sessions, setSessions] = useState(initial.sessions);
-  const [cardioSessions, setCardioSessions] = useState(initial.cardioSessions);
-  const [cardioProfile, setCardioProfile] = useState(initial.cardioProfile);
-  const [schedule, setSchedule] = useState(initial.schedule);
-  const [restSeconds, setRestSecondsState] = useState(initial.restSeconds);
+/**
+ * Where the changes not saved yet are kept between visits (the browser, in the app):
+ * they survive a reload or a closed tab and are sent again on the next visit.
+ */
+export type PendingStorage = {
+  load: () => PendingOp[];
+  save: (ops: PendingOp[]) => void;
+};
+
+/** Calls the Server Action of one queued change. */
+const run = (persist: Persistence, op: PendingOp): Saving =>
+  (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
+
+export function useWorkoutStore(initial: AppData, persist: Persistence, storage?: PendingStorage) {
+  // Changes left from the last visit go on top of what the server sent, and are sent again.
+  const [restored] = useState(() => storage?.load() ?? []);
+  const [start] = useState(() => applyPending(initial, restored));
+  const [sets, setSets] = useState(start.sets);
+  const [workouts, setWorkouts] = useState(start.workouts);
+  const [sessions, setSessions] = useState(start.sessions);
+  const [cardioSessions, setCardioSessions] = useState(start.cardioSessions);
+  const [cardioProfile, setCardioProfile] = useState(start.cardioProfile);
+  const [schedule, setSchedule] = useState(start.schedule);
+  const [restSeconds, setRestSecondsState] = useState(start.restSeconds);
   const [syncState, setSyncState] = useState<SaveQueueState>({ pending: 0, failed: false, conflict: false });
-  const [queue] = useState(() => createSaveQueue(setSyncState));
+  const [queue] = useState(() =>
+    createSaveQueue<PendingOp>(setSyncState, { onQueueChange: (ops) => storage?.save(ops) }),
+  );
+  const replayed = useRef(false);
+
+  useEffect(() => {
+    if (replayed.current) return;
+    replayed.current = true;
+    for (const op of restored) queue.enqueue(() => run(persist, op), op);
+  }, [queue, restored, persist]);
 
   // A conexão voltou: tenta de novo o que ficou na fila, sem esperar a próxima tentativa.
   useEffect(() => {
@@ -73,16 +99,16 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
     return () => window.removeEventListener("online", retry);
   }, [queue]);
 
-  /** Queues a save. It runs only when its turn comes, so pass a function. */
-  const sync = useCallback((save: () => Saving) => queue.enqueue(save), [queue]);
+  /** Queues a change. It is sent when its turn comes and kept until the server has it. */
+  const sync = useCallback((op: PendingOp) => queue.enqueue(() => run(persist, op), op), [queue, persist]);
 
   const setRestSeconds = useCallback(
     (seconds: number) => {
       const next = clampRest(seconds);
       setRestSecondsState(next);
-      sync(() => persist.saveRestSeconds(next));
+      sync({ method: "saveRestSeconds", args: [next] });
     },
-    [persist, sync],
+    [sync],
   );
 
   /** Applies a schedule change and saves the result. */
@@ -90,9 +116,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
     (change: (prev: Schedule) => Schedule) => {
       const next = change(schedule);
       setSchedule(next);
-      sync(() => persist.saveSchedule(next, schedule));
+      sync({ method: "saveSchedule", args: [next, schedule] });
     },
-    [schedule, persist, sync],
+    [schedule, sync],
   );
 
   /* ---------- Sets ---------- */
@@ -116,10 +142,10 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
         createdAt: Date.now(),
       };
       setSets((prev) => [set, ...prev]);
-      sync(() => persist.saveSet(set));
+      sync({ method: "saveSet", args: [set] });
       return set;
     },
-    [persist, sync],
+    [sync],
   );
 
   const updateSet = useCallback(
@@ -133,17 +159,17 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
         note: "note" in patch ? patch.note?.trim() || undefined : current.note,
       };
       setSets((prev) => prev.map((s) => (s.id === id ? next : s)));
-      sync(() => persist.saveSet(next, current));
+      sync({ method: "saveSet", args: [next, current] });
     },
-    [sets, persist, sync],
+    [sets, sync],
   );
 
   const removeSet = useCallback(
     (id: string) => {
       setSets((prev) => prev.filter((s) => s.id !== id));
-      sync(() => persist.deleteSet(id));
+      sync({ method: "deleteSet", args: [id] });
     },
-    [persist, sync],
+    [sync],
   );
 
   /* ---------- Workouts ---------- */
@@ -158,10 +184,10 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
         createdAt: Date.now(),
       };
       setWorkouts((prev) => [workout, ...prev]);
-      sync(() => persist.saveWorkout(workout));
+      sync({ method: "saveWorkout", args: [workout] });
       return workout;
     },
-    [persist, sync],
+    [sync],
   );
 
   const updateWorkout = useCallback(
@@ -174,9 +200,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
         name: (patch.name ?? current.name).trim() || current.name,
       };
       setWorkouts((prev) => prev.map((w) => (w.id === id ? next : w)));
-      sync(() => persist.saveWorkout(next, current));
+      sync({ method: "saveWorkout", args: [next, current] });
     },
-    [workouts, persist, sync],
+    [workouts, sync],
   );
 
   const removeWorkout = useCallback(
@@ -184,9 +210,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
       setWorkouts((prev) => prev.filter((w) => w.id !== id));
       // the server removes it from the saved schedule, which may be newer than this one
       setSchedule((prev) => removeWorkoutFromSchedule(prev, id));
-      sync(() => persist.deleteWorkout(id));
+      sync({ method: "deleteWorkout", args: [id] });
     },
-    [persist, sync],
+    [sync],
   );
 
   /* ---------- Schedule ---------- */
@@ -222,10 +248,10 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
         finishedAt: null,
       };
       setSessions((prev) => [session, ...prev]);
-      sync(() => persist.saveSession(session));
+      sync({ method: "saveSession", args: [session] });
       return session;
     },
-    [activeSession, persist, sync],
+    [activeSession, sync],
   );
 
   const changeSession = useCallback(
@@ -234,9 +260,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
       if (!current) return;
       const next = change(current);
       setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
-      sync(() => persist.saveSession(next, current));
+      sync({ method: "saveSession", args: [next, current] });
     },
-    [sessions, persist, sync],
+    [sessions, sync],
   );
 
   const finishSession = useCallback(
@@ -254,9 +280,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
     (id: string) => {
       setSessions((prev) => prev.filter((s) => s.id !== id));
       setSets((prev) => prev.filter((s) => s.sessionId !== id));
-      sync(() => persist.deleteSession(id));
+      sync({ method: "deleteSession", args: [id] });
     },
-    [persist, sync],
+    [sync],
   );
 
   /* ---------- Cardio ---------- */
@@ -268,26 +294,26 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
         createdAt: Date.now(),
       };
       setCardioSessions((prev) => [session, ...prev]);
-      sync(() => persist.saveCardioSession(session));
+      sync({ method: "saveCardioSession", args: [session] });
       return session;
     },
-    [persist, sync],
+    [sync],
   );
 
   const removeCardioSession = useCallback(
     (id: string) => {
       setCardioSessions((prev) => prev.filter((s) => s.id !== id));
-      sync(() => persist.deleteCardioSession(id));
+      sync({ method: "deleteCardioSession", args: [id] });
     },
-    [persist, sync],
+    [sync],
   );
 
   const saveCardioProfile = useCallback(
     (profile: CardioProfile) => {
       setCardioProfile(profile);
-      sync(() => persist.saveCardioProfile(profile, cardioProfile ?? undefined));
+      sync({ method: "saveCardioProfile", args: [profile, cardioProfile ?? undefined] });
     },
-    [cardioProfile, persist, sync],
+    [cardioProfile, sync],
   );
 
   /* ---------- Bulk ---------- */
@@ -299,8 +325,8 @@ export function useWorkoutStore(initial: AppData, persist: Persistence) {
     setCardioSessions([]);
     setCardioProfile(null);
     setSchedule({ days: [], rules: [] });
-    sync(() => persist.clearAllData());
-  }, [persist, sync]);
+    sync({ method: "clearAllData", args: [] });
+  }, [sync]);
 
   /* ---------- Derived ---------- */
   const setsByExercise = useMemo(() => {

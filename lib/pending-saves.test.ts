@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { applyPending, readPending, type PendingOp } from "@/lib/pending-saves";
+import type { AppData } from "@/lib/schema";
+import type { WorkoutSet } from "@/types";
+
+const set = (id: string, load: number, sessionId?: string): WorkoutSet => ({
+  id,
+  exerciseId: "supino-reto",
+  sessionId,
+  loadType: "weight",
+  load,
+  reps: 10,
+  createdAt: 1,
+});
+
+const data = (overrides: Partial<AppData> = {}): AppData => ({
+  sets: [],
+  workouts: [],
+  sessions: [],
+  cardioSessions: [],
+  cardioProfile: null,
+  schedule: { days: [], rules: [] },
+  restSeconds: 90,
+  ...overrides,
+});
+
+describe("readPending", () => {
+  const ops: PendingOp[] = [
+    { method: "saveSet", args: [set("s1", 40)] },
+    { method: "deleteSet", args: ["s0"] },
+    { method: "saveRestSeconds", args: [120] },
+  ];
+
+  it("lê a fila guardada desta conta", () => {
+    expect(readPending({ owner: "ana", ops }, "ana")).toEqual(ops);
+  });
+
+  it("não reaplica a fila de outra conta", () => {
+    expect(readPending({ owner: "bia", ops }, "ana")).toEqual([]);
+  });
+
+  it("com qualquer item estragado, não reaplica nada (tudo ou nada)", () => {
+    expect(readPending({ owner: "ana", ops: [...ops, { method: "saveSet", args: [{ load: 1 }] }] }, "ana")).toEqual([]);
+    expect(readPending({ owner: "ana", ops: [{ method: "apagarTudo", args: [] }] }, "ana")).toEqual([]);
+    expect(readPending({ owner: "ana", ops: [{ method: "deleteSet", args: [""] }] }, "ana")).toEqual([]);
+    expect(readPending({ owner: "ana", ops: [{ method: "saveRestSeconds", args: [Number.NaN] }] }, "ana")).toEqual([]);
+    expect(readPending("lixo", "ana")).toEqual([]);
+    expect(readPending({ owner: "ana", ops: "x" }, "ana")).toEqual([]);
+  });
+});
+
+describe("applyPending", () => {
+  it("mostra a série nova primeiro e aplica a edição por cima da salva", () => {
+    const result = applyPending(data({ sets: [set("s1", 40)] }), [
+      { method: "saveSet", args: [set("s2", 50)] },
+      { method: "saveSet", args: [set("s1", 45), set("s1", 40)] },
+    ]);
+    expect(result.sets.map((s) => [s.id, s.load])).toEqual([
+      ["s2", 50],
+      ["s1", 45],
+    ]);
+  });
+
+  it("remover a sessão leva as séries dela, e remover o treino tira ele da agenda", () => {
+    const workout = { id: "w1", name: "Push", exerciseIds: [], createdAt: 1 };
+    const start = data({
+      sets: [set("s1", 40, "sess"), set("s2", 50)],
+      sessions: [{ id: "sess", workoutId: "w1", startedAt: 1 } as AppData["sessions"][number]],
+      workouts: [workout],
+      schedule: { days: [{ date: "2026-12-01", plan: { type: "workout", workoutId: "w1" } }], rules: [] },
+    });
+    const result = applyPending(start, [
+      { method: "deleteSession", args: ["sess"] },
+      { method: "deleteWorkout", args: ["w1"] },
+    ]);
+    expect(result.sets.map((s) => s.id)).toEqual(["s2"]);
+    expect(result.sessions).toEqual([]);
+    expect(result.workouts).toEqual([]);
+    expect(JSON.stringify(result.schedule)).not.toContain("w1");
+  });
+
+  it("apagar tudo limpa os registros e mantém o descanso", () => {
+    const result = applyPending(data({ sets: [set("s1", 40)], restSeconds: 120 }), [{ method: "clearAllData", args: [] }]);
+    expect(result).toEqual(data({ restSeconds: 120 }));
+  });
+
+  it("sem fila, devolve os dados como vieram", () => {
+    const start = data({ sets: [set("s1", 40)] });
+    expect(applyPending(start, [])).toBe(start);
+  });
+});

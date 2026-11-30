@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-11-22";
+const UPDATED_AT = "2026-11-30";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -56,7 +56,11 @@ export const PrivacyPage = () => (
               </p>
               <p>
                 Esses dados ficam num banco de dados Postgres, ligados à sua conta, e só são usados para o app
-                funcionar. No seu navegador ficam apenas o cookie de sessão e a escolha de tema claro ou escuro.
+                funcionar. No seu navegador ficam o cookie de sessão, a escolha de tema claro ou escuro e, só
+                enquanto não chegam ao banco (por exemplo, sem sinal na academia), as mudanças que você fez e ainda
+                não foram salvas. Elas são enviadas de novo quando a conexão volta ou na próxima vez que você abrir
+                o app, e saem do navegador assim que são salvas, quando você sai da conta ou quando outra conta entra
+                neste navegador.
               </p>
             </>
           ),
@@ -114,7 +118,8 @@ export const PrivacyPage = () => (
               Em Ajustes, &quot;Apagar todos os dados&quot; apaga treinos, séries, histórico e cardio e mantém a conta.
               &quot;Excluir conta&quot; apaga a conta e tudo o que está nela. Nos dois casos você não consegue
               recuperar. Cópias podem continuar por um tempo no histórico de recuperação do Neon e em cópias de
-              segurança feitas para manutenção. O contador de tentativas por IP não é apagado com a conta.
+              segurança feitas para manutenção. O contador de tentativas por IP não é apagado com a conta. Sair ou
+              excluir a conta também apaga deste navegador as mudanças que ainda não tinham sido salvas.
             </p>
           ),
         },

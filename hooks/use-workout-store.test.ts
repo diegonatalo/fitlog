@@ -356,3 +356,41 @@ describe("useWorkoutStore: geral", () => {
     expect(console.error).toHaveBeenCalled();
   });
 });
+
+describe("useWorkoutStore: fila guardada entre visitas", () => {
+  it("guarda no armazenamento o que ainda não foi salvo e apaga quando chega", async () => {
+    const persist = mockPersistence();
+    let finish: () => void = () => {};
+    vi.mocked(persist.saveWorkout).mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    const storage = { load: vi.fn(() => []), save: vi.fn() };
+    const { result } = renderHook(() => useWorkoutStore(EMPTY, persist, storage));
+    act(() => {
+      result.current.addWorkout("Peito", []);
+    });
+    expect(storage.save).toHaveBeenLastCalledWith([
+      { method: "saveWorkout", args: [expect.objectContaining({ name: "Peito" })] },
+    ]);
+    await act(async () => finish());
+    await flush();
+    expect(storage.save).toHaveBeenLastCalledWith([]);
+  });
+
+  it("mostra e reenvia o que ficou da última visita", async () => {
+    const persist = mockPersistence();
+    const set = {
+      id: "s-offline",
+      exerciseId: "supino-reto",
+      loadType: "weight" as const,
+      load: 42,
+      reps: 9,
+      createdAt: 1,
+    };
+    const storage = { load: () => [{ method: "saveSet" as const, args: [set] as [typeof set] }], save: vi.fn() };
+    const { result } = renderHook(() => useWorkoutStore(EMPTY, persist, storage));
+    expect(result.current.sets).toEqual([set]);
+    await flush();
+    expect(persist.saveSet).toHaveBeenCalledTimes(1);
+    expect(persist.saveSet).toHaveBeenCalledWith(set);
+    expect(storage.save).toHaveBeenLastCalledWith([]);
+  });
+});
