@@ -12,10 +12,12 @@ export type SaveQueueState = {
 
 type Timer = ReturnType<typeof setTimeout>;
 
-type Options = {
+type Options<T> = {
   wait?: (ms: number, run: () => void) => Timer;
   cancel?: (timer: Timer) => void;
   onError?: (error: unknown) => void;
+  /** Chamada a cada mudança na fila, com o que ainda falta salvar (para guardar no navegador). */
+  onQueueChange?: (items: T[]) => void;
 };
 
 /**
@@ -26,15 +28,16 @@ type Options = {
  * enquanto houver algo na fila, `pending` fica acima de zero e a tela segura o fechamento.
  * As Server Actions gravam pelo id, então repetir um salvamento é seguro.
  */
-export const createSaveQueue = (
+export const createSaveQueue = <T = undefined>(
   onChange: (state: SaveQueueState) => void,
   {
     wait = (ms, run) => setTimeout(run, ms),
     cancel = (timer) => clearTimeout(timer),
     onError = (error) => console.error(error),
-  }: Options = {},
+    onQueueChange,
+  }: Options<T> = {},
 ) => {
-  const queue: (() => Promise<unknown>)[] = [];
+  const queue: { save: () => Promise<unknown>; item: T }[] = [];
   let running = false;
   let failures = 0;
   let failed = false;
@@ -42,15 +45,17 @@ export const createSaveQueue = (
   let timer: Timer | undefined;
 
   const emit = () => onChange({ pending: queue.length, failed, conflict });
+  const changed = () => onQueueChange?.(queue.map((entry) => entry.item));
 
   const drain = async () => {
     if (running) return;
     running = true;
     while (queue.length > 0) {
       try {
-        const result = await queue[0]();
+        const result = await queue[0].save();
         if (result === "conflict") conflict = true;
         queue.shift();
+        changed();
         failures = 0;
         failed = false;
         emit();
@@ -73,8 +78,9 @@ export const createSaveQueue = (
 
   return {
     /** Põe a mudança na fila. Durante a espera de uma nova tentativa, ela aguarda a vez. */
-    enqueue(save: () => Promise<unknown>) {
-      queue.push(save);
+    enqueue(save: () => Promise<unknown>, item?: T) {
+      queue.push({ save, item: item as T });
+      changed();
       emit();
       if (!timer) void drain();
     },
@@ -89,4 +95,4 @@ export const createSaveQueue = (
   };
 };
 
-export type SaveQueue = ReturnType<typeof createSaveQueue>;
+export type SaveQueue<T = undefined> = ReturnType<typeof createSaveQueue<T>>;

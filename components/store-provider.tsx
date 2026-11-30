@@ -5,6 +5,7 @@ import { useWorkoutStore, type Persistence } from "@/hooks/use-workout-store";
 import { AccountContext, StoreContext, type Account } from "@/hooks/use-store";
 import type { AppData } from "@/lib/schema";
 import * as actions from "@/lib/data/actions";
+import { usePendingStorage } from "@/hooks/use-pending-storage";
 
 const noopSubscribe = () => () => {};
 
@@ -39,7 +40,8 @@ export const StoreProvider = ({ initialData, account: initialAccount, children }
   // congelada junto com o store, que também só lê os dados iniciais uma vez
   const [account] = useState(initialAccount);
   const [persistence] = useState(() => persistenceFor(account.id));
-  const store = useWorkoutStore(initialData, persistence);
+  const pendingStorage = usePendingStorage(account.id);
+  const store = useWorkoutStore(initialData, persistence, pendingStorage);
   const isClient = useSyncExternalStore(
     noopSubscribe,
     () => true,

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useAccount } from "@/hooks/use-store";
+import { clearPendingSaves } from "@/hooks/use-pending-storage";
 import { authClient } from "@/lib/auth-client";
 import { ACCOUNT_HEADER, deleteErrorMessage } from "@/lib/auth-form";
 
@@ -11,7 +12,11 @@ import { ACCOUNT_HEADER, deleteErrorMessage } from "@/lib/auth-form";
  * Navegação completa de propósito, não `router.push`: descarta o store e o
  * cache do roteador, para nada da conta ficar na memória da aba depois de sair.
  */
-const leave = () => window.location.assign(new URL("/", window.location.origin));
+// Ao sair ou excluir a conta, nada do que não foi salvo fica no aparelho.
+const leave = () => {
+  clearPendingSaves();
+  window.location.assign(new URL("/", window.location.origin));
+};
 
 export const AccountSection = () => {
   const account = useAccount();
