@@ -171,15 +171,30 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
             <span className="font-medium text-destructive">
               {store.syncConflict
                 ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
-                : "Não foi possível salvar suas últimas mudanças: a conexão falhou ou outra conta entrou neste navegador."}
+                : "Não foi possível salvar suas últimas mudanças: a conexão falhou ou outra conta entrou neste navegador. O app tenta de novo sozinho; recarregar descarta o que ainda não foi salvo."}
             </span>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="rounded-lg bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground hover:opacity-90"
-            >
-              Recarregar
-            </button>
+            <span className="flex gap-2">
+              {!store.syncConflict && (
+                <button
+                  type="button"
+                  onClick={store.retrySync}
+                  className="rounded-lg bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground hover:opacity-90"
+                >
+                  Tentar de novo
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className={
+                  store.syncConflict
+                    ? "rounded-lg bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground hover:opacity-90"
+                    : "rounded-lg border border-destructive/50 px-3 py-1.5 font-semibold text-destructive hover:bg-destructive/10"
+                }
+              >
+                Recarregar
+              </button>
+            </span>
           </div>
         )}
         {children}
