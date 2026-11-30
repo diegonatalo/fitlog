@@ -50,4 +50,15 @@ describe("LogForm", () => {
     await user.click(save);
     expect(onSave).toHaveBeenCalledWith(40, 8);
   });
+
+  it("avisa e não salva carga ou repetições acima do teto", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<Harness onSave={onSave} />);
+    await user.type(screen.getByLabelText("Peso (kg)"), "40");
+    await user.type(screen.getByLabelText("Repetições"), "99999999");
+    expect(screen.getByLabelText("Repetições")).toHaveValue(99999);
+    expect(screen.getByRole("alert")).toHaveTextContent("Use no máximo 2000 kg e 1000 repetições.");
+    expect(screen.getByRole("button", { name: /salvar/i })).toBeDisabled();
+  });
 });

@@ -3,6 +3,7 @@ import { CheckIcon, FloppyDiskIcon, TrophyIcon } from "@phosphor-icons/react";
 import type { Equipment } from "@/types";
 import { equipmentMeta, loadTypeMeta } from "@/types";
 import { EquipmentToggle } from "./equipment-toggle";
+import { SetLimitNotice } from "./set-limit-notice";
 import { Stepper } from "./stepper";
 import { cn } from "@/lib/cn";
 import { parseSetInput } from "@/lib/set-input";
@@ -58,7 +59,7 @@ export const LogForm = ({
   }
 
   const meta = loadTypeMeta(equipmentMeta(equipment).loadType);
-  const { load: loadNum, reps: repsNum, valid } = parseSetInput(load, reps, meta);
+  const { load: loadNum, reps: repsNum, valid, tooBig } = parseSetInput(load, reps, meta);
 
   const submit = () => {
     if (!valid) return;
@@ -101,11 +102,12 @@ export const LogForm = ({
           <Stepper
             label="Repetições"
             value={reps}
-            onChange={(v) => setReps(v.replace(/[^\d]/g, ""))}
+            onChange={(v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5))}
             step={1}
           />
         )}
       </div>
+      {tooBig && <SetLimitNotice meta={meta} />}
 
       <button
         onClick={submit}

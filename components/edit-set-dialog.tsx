@@ -5,6 +5,7 @@ import { loadTypeMeta } from "@/types";
 import { cn } from "@/lib/cn";
 import { parseSetInput } from "@/lib/set-input";
 import { LIMITS } from "@/lib/schema";
+import { SetLimitNotice } from "./set-limit-notice";
 import { Stepper } from "./stepper";
 
 type EditSetDialogProps = {
@@ -24,7 +25,7 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, onClose);
 
-  const { load: loadNum, reps: repsNum, valid } = parseSetInput(load, reps, meta);
+  const { load: loadNum, reps: repsNum, valid, tooBig } = parseSetInput(load, reps, meta);
 
   return (
     <div
@@ -57,11 +58,12 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
             <Stepper
               label="Repetições"
               value={reps}
-              onChange={(v) => setReps(v.replace(/[^\d]/g, ""))}
+              onChange={(v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5))}
               step={1}
             />
           )}
         </div>
+        {tooBig && <SetLimitNotice meta={meta} />}
 
         <label
           htmlFor="set-note"
