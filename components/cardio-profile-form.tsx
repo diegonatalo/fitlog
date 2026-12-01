@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CardioProfile, Sex } from "@/types";
 import { Stepper } from "./stepper";
+import { CARDIO_LIMITS, inRange } from "@/lib/cardio";
 import { cn } from "@/lib/cn";
 import { useStore } from "@/hooks/use-store";
 
@@ -9,8 +10,7 @@ const SEXES: { value: Sex; label: string }[] = [
   { value: "female", label: "Feminino" },
 ];
 
-const WEIGHT = { min: 30, max: 300 };
-const AGE = { min: 10, max: 100 };
+const { weightKg: WEIGHT, age: AGE } = CARDIO_LIMITS;
 
 function parse(
   weight: string,
@@ -19,8 +19,6 @@ function parse(
 ): CardioProfile | null {
   const weightKg = Number.parseFloat(weight);
   const years = Number.parseFloat(age);
-  const inRange = (n: number, r: { min: number; max: number }) =>
-    Number.isFinite(n) && n >= r.min && n <= r.max;
   if (!inRange(weightKg, WEIGHT) || !inRange(years, AGE) || !sex) return null;
   return { weightKg, age: years, sex };
 }

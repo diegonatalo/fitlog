@@ -13,6 +13,24 @@ const KCAL_PER_LITRE_O2 = 5;
 /** Typical adult resting heart rate, used because most people do not know theirs. */
 const RESTING_HR = 70;
 
+/**
+ * Faixas aceitas, iguais na tela e no servidor: a sessão na esteira, o perfil e a
+ * FC média (a estimativa fica entre a FC de repouso e a máxima, bem dentro dela).
+ */
+export const CARDIO_LIMITS = {
+  speedKmh: { min: 1, max: 25 },
+  inclinePct: { min: 0, max: 20 },
+  minutes: { min: 1, max: 300 },
+  weightKg: { min: 30, max: 300 },
+  age: { min: 10, max: 100 },
+  avgHr: { min: 30, max: 250 },
+} as const;
+
+export type Range = { min: number; max: number };
+
+export const inRange = (n: number, range: Range) =>
+  Number.isFinite(n) && n >= range.min && n <= range.max;
+
 export type CardioInput = {
   speedKmh: number;
   inclinePct: number;
@@ -62,13 +80,19 @@ export function zoneFor(intensity: number): Zone {
   return [...ZONES].reverse().find((z) => intensity >= z.from) ?? ZONES[0];
 }
 
+const kcalPerMinute = (vo2: number, weightKg: number) =>
+  (vo2 * weightKg * KCAL_PER_LITRE_O2) / 1000;
+
+/** Calorias da sessão: só dependem do esforço e do peso (o servidor recalcula com isto). */
+export const sessionKcal = (input: CardioInput, weightKg: number) =>
+  Math.round(kcalPerMinute(oxygenCost(input), weightKg) * input.minutes);
+
 export function estimate(
   input: CardioInput,
   profile: CardioProfile,
 ): CardioEstimate {
   const vo2 = oxygenCost(input);
-  const kcalPerMin =
-    (vo2 * profile.weightKg * KCAL_PER_LITRE_O2) / 1000;
+  const kcalPerMin = kcalPerMinute(vo2, profile.weightKg);
 
   const maxHr = maxHeartRate(profile.age, profile.sex);
   const rest = Math.min(RESTING_HR, maxHr - 1);
@@ -82,7 +106,7 @@ export function estimate(
 
   return {
     vo2,
-    kcal: Math.round(kcalPerMin * input.minutes),
+    kcal: sessionKcal(input, profile.weightKg),
     kcalPerMin,
     avgHr,
     maxHr,

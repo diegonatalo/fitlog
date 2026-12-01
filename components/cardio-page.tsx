@@ -14,7 +14,7 @@ import {
 } from "@phosphor-icons/react";
 import { CardioChart } from "@/components/cardio-chart";
 import { Stepper } from "@/components/stepper";
-import { ZONES, estimate, tips } from "@/lib/cardio";
+import { CARDIO_LIMITS, ZONES, estimate, inRange, tips } from "@/lib/cardio";
 import type { CardioInput } from "@/lib/cardio";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
@@ -27,12 +27,9 @@ function parseInput(speed: string, incline: string, minutes: string) {
     minutes: Number.parseFloat(minutes),
   };
   const valid =
-    input.speedKmh >= 1 &&
-    input.speedKmh <= 25 &&
-    input.inclinePct >= 0 &&
-    input.inclinePct <= 20 &&
-    input.minutes >= 1 &&
-    input.minutes <= 300;
+    inRange(input.speedKmh, CARDIO_LIMITS.speedKmh) &&
+    inRange(input.inclinePct, CARDIO_LIMITS.inclinePct) &&
+    inRange(input.minutes, CARDIO_LIMITS.minutes);
   return valid ? input : null;
 }
 
@@ -95,10 +92,10 @@ export const CardioPage = () => {
 
       <Card title="Sessão na esteira" icon={<PersonSimpleRunIcon size={18} />}>
         <div className="grid grid-cols-2 gap-3">
-          <Stepper label="Velocidade (km/h)" value={speed} onChange={setSpeed} step={0.1} min={1} />
+          <Stepper label="Velocidade (km/h)" value={speed} onChange={setSpeed} step={0.1} min={CARDIO_LIMITS.speedKmh.min} />
           <Stepper label="Inclinação (%)" value={incline} onChange={setIncline} step={1} />
           <div className="col-span-2">
-            <Stepper label="Tempo (min)" value={minutes} onChange={setMinutes} step={5} min={1} />
+            <Stepper label="Tempo (min)" value={minutes} onChange={setMinutes} step={5} min={CARDIO_LIMITS.minutes.min} />
           </div>
         </div>
       </Card>

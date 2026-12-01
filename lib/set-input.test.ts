@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSetInput } from "@/lib/set-input";
+import { checkSet, parseSetInput } from "@/lib/set-input";
 import { loadTypeMeta } from "@/types";
 
 const weight = loadTypeMeta("weight");
@@ -44,5 +44,16 @@ describe("tetos da série", () => {
   it("no exercício por tempo, o teto é um dia em segundos", () => {
     expect(parseSetInput("86400", "", time).valid).toBe(true);
     expect(parseSetInput("86401", "", time)).toMatchObject({ valid: false, tooBig: true });
+  });
+});
+
+describe("checkSet", () => {
+  it("aplica a mesma regra que parseSetInput, já em número", () => {
+    expect(checkSet(60, 10, weight)).toEqual({ valid: true, tooBig: false });
+    expect(checkSet(0, 10, weight).valid).toBe(false);
+    expect(checkSet(0, 10, bodyweight).valid).toBe(true);
+    expect(checkSet(60, 8.5, weight).valid).toBe(false);
+    expect(checkSet(5000, 1, weight)).toEqual({ valid: false, tooBig: true });
+    expect(checkSet(30, 1, time).valid).toBe(true);
   });
 });

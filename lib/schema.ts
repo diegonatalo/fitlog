@@ -11,8 +11,10 @@ import type {
   WorkoutSession,
   WorkoutSet,
 } from "@/types";
-import { EQUIPMENT, LOAD_TYPES, loadTypeMeta } from "@/types";
-import { SET_LIMITS, maxLoadFor } from "@/lib/set-input";
+import { EQUIPMENT, LOAD_TYPES, equipmentMeta, loadTypeMeta } from "@/types";
+import { CARDIO_LIMITS, inRange, sessionKcal } from "@/lib/cardio";
+import { getExercise } from "@/lib/exercises";
+import { SET_LIMITS, checkSet, maxLoadFor } from "@/lib/set-input";
 import { isDateKey } from "./dates";
 
 /**
@@ -55,6 +57,19 @@ const name = (v: unknown): string | undefined =>
 const num = (v: unknown): number | null =>
   typeof v === "number" && Number.isFinite(v) ? v : null;
 
+/** O app começou bem depois disto: datas anteriores não vêm dele. */
+const EARLIEST = Date.UTC(2000, 0, 1);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Um instante em ms, trazido para entre 2000 e amanhã. Um número absurdo (1e20) virava
+ * `Invalid Date` e derrubava o salvamento; um relógio adiantado não deve travar a fila.
+ */
+const instant = (v: unknown): number | null => {
+  const n = num(v);
+  return n === null ? null : Math.min(Math.max(n, EARLIEST), Date.now() + DAY_MS);
+};
+
 const optStr = (v: unknown, max: number): string | undefined => {
   const s = typeof v === "string" ? v.trim().slice(0, max).trim() : "";
   return s || undefined;
@@ -66,25 +81,40 @@ const loadType = (v: unknown): LoadType =>
 const equipment = (v: unknown): Equipment | undefined =>
   EQUIPMENT.find((e) => e.value === v)?.value;
 
-export function normalizeSet(v: unknown): WorkoutSet | null {
+/**
+ * Uma série. O tipo de carga vem do equipamento (quando há um), e o tempo não tem
+ * repetições. Com `strict` (o padrão, para o que chega da tela), a série tem de passar
+ * pela mesma regra da tela (`checkSet`) e o exercício e o equipamento têm de ser do
+ * catálogo. Sem ele (o "antes" de uma edição e o que já está salvo), só se arruma o
+ * registro: uma série antiga fora da regra não pode travar a fila de salvamentos.
+ */
+export function normalizeSet(v: unknown, { strict = true }: { strict?: boolean } = {}): WorkoutSet | null {
   if (!isRecord(v)) return null;
   const id = key(v.id);
   const exerciseId = key(v.exerciseId);
   const load = num(v.load);
-  const type = loadType(v.loadType);
-  if (!id || !exerciseId || load === null || load < 0 || load > maxLoadFor(loadTypeMeta(type))) return null;
-  const reps = num(v.reps);
-  if (reps !== null && reps > SET_LIMITS.reps) return null;
+  if (!id || !exerciseId || load === null) return null;
+  const gear = equipment(v.equipment);
+  const type = gear ? equipmentMeta(gear).loadType : loadType(v.loadType);
+  const meta = loadTypeMeta(type);
+  const rawReps = meta.hasReps ? num(v.reps) : 1;
+  if (strict) {
+    const exercise = getExercise(exerciseId);
+    if (!exercise || (gear && !exercise.equipments.includes(gear))) return null;
+    if (rawReps === null || !checkSet(load, rawReps, meta).valid) return null;
+  } else if (load < 0 || load > maxLoadFor(meta) || (rawReps !== null && rawReps > SET_LIMITS.reps)) {
+    return null;
+  }
   return {
     id,
     exerciseId,
     sessionId: key(v.sessionId) ?? undefined,
-    equipment: equipment(v.equipment),
+    equipment: gear,
     loadType: type,
     load,
-    reps: reps !== null && reps >= 1 ? Math.round(reps) : 1,
+    reps: rawReps !== null && rawReps >= 1 ? Math.round(rawReps) : 1,
     note: optStr(v.note, LIMITS.setNote),
-    createdAt: num(v.createdAt) ?? Date.now(),
+    createdAt: instant(v.createdAt) ?? Date.now(),
   };
 }
 
@@ -102,25 +132,30 @@ export function normalizeWorkout(v: unknown): Workout | null {
           LIMITS.exercisesPerWorkout,
         )
       : [],
-    createdAt: num(v.createdAt) ?? Date.now(),
+    createdAt: instant(v.createdAt) ?? Date.now(),
   };
 }
 
 export function normalizeSession(v: unknown): WorkoutSession | null {
   if (!isRecord(v)) return null;
   const id = key(v.id);
-  const startedAt = num(v.startedAt);
+  const startedAt = instant(v.startedAt);
   if (!id || startedAt === null) return null;
   return {
     id,
     workoutId: key(v.workoutId),
     name: name(v.name) ?? "Treino livre",
     startedAt,
-    finishedAt: num(v.finishedAt),
+    finishedAt: instant(v.finishedAt),
     note: optStr(v.note, LIMITS.sessionNote),
   };
 }
 
+/**
+ * Uma sessão na esteira, nas mesmas faixas da tela. As calorias são recalculadas aqui
+ * (só dependem da sessão e do peso); a FC média depende da idade e do sexo do perfil
+ * daquele momento, então só se confere a faixa.
+ */
 export function normalizeCardioSession(v: unknown): CardioSession | null {
   if (!isRecord(v)) return null;
   const id = key(v.id);
@@ -128,7 +163,6 @@ export function normalizeCardioSession(v: unknown): CardioSession | null {
   const inclinePct = num(v.inclinePct);
   const minutes = num(v.minutes);
   const weightKg = num(v.weightKg);
-  const kcal = num(v.kcal);
   const avgHr = num(v.avgHr);
   if (
     !id ||
@@ -136,27 +170,40 @@ export function normalizeCardioSession(v: unknown): CardioSession | null {
     inclinePct === null ||
     minutes === null ||
     weightKg === null ||
-    kcal === null ||
-    avgHr === null
+    num(v.kcal) === null ||
+    avgHr === null ||
+    !inRange(speedKmh, CARDIO_LIMITS.speedKmh) ||
+    !inRange(inclinePct, CARDIO_LIMITS.inclinePct) ||
+    !inRange(minutes, CARDIO_LIMITS.minutes) ||
+    !inRange(weightKg, CARDIO_LIMITS.weightKg) ||
+    !inRange(avgHr, CARDIO_LIMITS.avgHr)
   )
     return null;
   return {
     id,
-    createdAt: num(v.createdAt) ?? Date.now(),
+    createdAt: instant(v.createdAt) ?? Date.now(),
     speedKmh,
     inclinePct,
     minutes,
     weightKg,
-    kcal,
-    avgHr,
+    kcal: sessionKcal({ speedKmh, inclinePct, minutes }, weightKg),
+    avgHr: Math.round(avgHr),
   };
 }
 
+/** Peso, idade e sexo, nas mesmas faixas do formulário dos Ajustes. */
 export function normalizeCardioProfile(v: unknown): CardioProfile | null {
   if (!isRecord(v)) return null;
   const weightKg = num(v.weightKg);
   const age = num(v.age);
-  if (!weightKg || !age || (v.sex !== "male" && v.sex !== "female")) return null;
+  if (
+    weightKg === null ||
+    age === null ||
+    !inRange(weightKg, CARDIO_LIMITS.weightKg) ||
+    !inRange(age, CARDIO_LIMITS.age) ||
+    (v.sex !== "male" && v.sex !== "female")
+  )
+    return null;
   return { weightKg, age, sex: v.sex };
 }
 
