@@ -47,9 +47,24 @@ async function ensureAccountSetup(userId: string) {
   });
 }
 
-/** Tudo o que o app usa, da pessoa logada, do mais novo para o mais antigo. */
+/**
+ * Tudo o que o app usa, da pessoa logada, do mais novo para o mais antigo.
+ * Vem o histórico inteiro: os recordes e os gráficos de progresso dependem dele.
+ *
+ * Só lê: a transação que cria os dados iniciais roda apenas quando a linha de
+ * ajustes ainda não existe (a primeira visita), e depois a leitura se repete.
+ */
 export async function loadAppData(userId: string): Promise<AppData> {
+  const data = await readAppData(userId);
+  if (data) return data;
   await ensureAccountSetup(userId);
+  const created = await readAppData(userId);
+  if (!created) throw new Error("Não foi possível preparar a conta.");
+  return created;
+}
+
+/** Os dados da conta, ou null quando ela ainda não tem a linha de ajustes. */
+async function readAppData(userId: string): Promise<AppData | null> {
   const [sets, workoutRows, sessions, cardio, settings] = await Promise.all([
     db
       .select()
@@ -74,14 +89,15 @@ export async function loadAppData(userId: string): Promise<AppData> {
     db.select().from(userSettings).where(eq(userSettings.userId, userId)),
   ]);
   const prefs = settings[0];
+  if (!prefs) return null;
   return {
     sets: sets.map(setFromRow),
     workouts: workoutRows.map(workoutFromRow),
     sessions: sessions.map(sessionFromRow),
     cardioSessions: cardio.map(cardioFromRow),
-    cardioProfile: normalizeCardioProfile(prefs?.cardioProfile),
-    schedule: normalizeSchedule(prefs?.schedule),
+    cardioProfile: normalizeCardioProfile(prefs.cardioProfile),
+    schedule: normalizeSchedule(prefs.schedule),
     restSeconds:
-      prefs?.restSeconds != null ? clampRest(prefs.restSeconds) : DEFAULT_REST_SECONDS,
+      prefs.restSeconds != null ? clampRest(prefs.restSeconds) : DEFAULT_REST_SECONDS,
   };
 }
