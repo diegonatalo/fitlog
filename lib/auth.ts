@@ -47,6 +47,9 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 dias
     updateAge: 60 * 60 * 24, // renova uma vez por dia de uso
+    // cada salvamento confere a sessão: com o cache assinado no cookie, não vai ao
+    // banco por isso. Sair ou excluir a conta em outro aparelho vale em até 1 minuto.
+    cookieCache: { enabled: true, maxAge: 60 },
   },
   // limite de tentativas por IP (ligado em produção), contado no banco para
   // valer em todas as instâncias. Os testes E2E criam muitas contas seguidas
