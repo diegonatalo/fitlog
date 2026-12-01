@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   cardioSessions,
@@ -20,12 +20,14 @@ import {
 import { clampRest } from "@/lib/rest";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import {
+  atRecordLimit,
   normalizeCardioProfile,
   normalizeCardioSession,
   normalizeSchedule,
   normalizeSession,
   normalizeSet,
   normalizeWorkout,
+  type RecordKind,
 } from "@/lib/schema";
 import { getCurrentUser } from "@/lib/session";
 import {
@@ -82,6 +84,24 @@ function withAccountLock<T>(userId: string, run: (tx: Tx, settings: Settings | u
   });
 }
 
+/** As tabelas que crescem com o uso, cada uma com o seu teto por conta (RECORD_LIMITS). */
+const RECORD_TABLES = {
+  sets: workoutSets,
+  sessions: workoutSessions,
+  cardioSessions,
+  workouts,
+} satisfies Record<RecordKind, unknown>;
+
+/**
+ * Se a conta já tem o máximo de registros deste tipo. Só se pergunta antes de criar
+ * um novo, dentro da trava da conta, então dois salvamentos juntos não passam do teto.
+ */
+async function isFull(tx: Tx, userId: string, kind: RecordKind) {
+  const table = RECORD_TABLES[kind];
+  const [{ total }] = await tx.select({ total: count() }).from(table).where(eq(table.userId, userId));
+  return atRecordLimit(kind, total);
+}
+
 /** Como estava antes da edição; ausente para o que é novo. */
 function previous<T>(input: unknown, normalize: (value: unknown) => T | null): T | undefined {
   return input === undefined || input === null ? undefined : valid(normalize(input));
@@ -101,6 +121,7 @@ export async function saveSet(owner: unknown, input: unknown, before?: unknown):
       .where(and(eq(workoutSets.userId, userId), eq(workoutSets.id, next.id)));
     const merged = mergeSet(base, next, saved && valid(normalizeSet(setFromRow(saved), { strict: false })));
     if (!merged) return "conflict";
+    if (!saved && (await isFull(tx, userId, "sets"))) return "full";
     const row = setToRow(userId, merged);
     await tx
       .insert(workoutSets)
@@ -130,6 +151,7 @@ export async function saveWorkout(owner: unknown, input: unknown, before?: unkno
       .where(and(eq(workouts.userId, userId), eq(workouts.id, next.id)));
     const merged = mergeWorkout(base, next, saved && valid(normalizeWorkout(workoutFromRow(saved))));
     if (!merged) return "conflict";
+    if (!saved && (await isFull(tx, userId, "workouts"))) return "full";
     const row = workoutToRow(userId, merged);
     await tx
       .insert(workouts)
@@ -153,6 +175,15 @@ export async function deleteWorkout(owner: unknown, id: unknown) {
 
 /* ---------- Sessions ---------- */
 
+async function hasActiveSession(tx: Tx, userId: string) {
+  const open = await tx
+    .select({ id: workoutSessions.id })
+    .from(workoutSessions)
+    .where(and(eq(workoutSessions.userId, userId), isNull(workoutSessions.finishedAt)))
+    .limit(1);
+  return open.length > 0;
+}
+
 export async function saveSession(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
   const userId = await requireUserId(owner);
   const next = valid(normalizeSession(input));
@@ -164,6 +195,11 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
       .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.id, next.id)));
     const merged = mergeSession(base, next, saved && valid(normalizeSession(sessionFromRow(saved))));
     if (!merged) return "conflict";
+    if (!saved) {
+      // uma sessão em andamento por conta: o outro aparelho já começou uma, e esta não vale
+      if (merged.finishedAt === null && (await hasActiveSession(tx, userId))) return "conflict";
+      if (await isFull(tx, userId, "sessions")) return "full";
+    }
     const row = sessionToRow(userId, merged);
     await tx
       .insert(workoutSessions)
@@ -189,13 +225,21 @@ export async function deleteSession(owner: unknown, id: unknown) {
 
 /* ---------- Cardio ---------- */
 
-export async function saveCardioSession(owner: unknown, input: unknown) {
+export async function saveCardioSession(owner: unknown, input: unknown): Promise<SaveResult> {
   const userId = await requireUserId(owner);
   const row = cardioToRow(userId, valid(normalizeCardioSession(input)));
-  await db
-    .insert(cardioSessions)
-    .values(row)
-    .onConflictDoUpdate({ target: [cardioSessions.userId, cardioSessions.id], set: row });
+  return withAccountLock(userId, async (tx) => {
+    const [saved] = await tx
+      .select({ id: cardioSessions.id })
+      .from(cardioSessions)
+      .where(and(eq(cardioSessions.userId, userId), eq(cardioSessions.id, row.id)));
+    if (!saved && (await isFull(tx, userId, "cardioSessions"))) return "full";
+    await tx
+      .insert(cardioSessions)
+      .values(row)
+      .onConflictDoUpdate({ target: [cardioSessions.userId, cardioSessions.id], set: row });
+    return "saved";
+  });
 }
 
 export async function deleteCardioSession(owner: unknown, id: unknown) {

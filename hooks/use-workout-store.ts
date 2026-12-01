@@ -39,7 +39,7 @@ export type Persistence = {
   deleteWorkout: (id: string) => Promise<void>;
   saveSession: (session: WorkoutSession, before?: WorkoutSession) => Saving;
   deleteSession: (id: string) => Promise<void>;
-  saveCardioSession: (session: CardioSession) => Promise<void>;
+  saveCardioSession: (session: CardioSession) => Saving;
   deleteCardioSession: (id: string) => Promise<void>;
   saveSchedule: (schedule: Schedule, before: Schedule) => Saving;
   saveCardioProfile: (profile: CardioProfile, before?: CardioProfile) => Saving;
@@ -54,7 +54,7 @@ export type Persistence = {
  * at the gym), it stays at the head of the queue and is retried on its own, and
  * when the connection comes back; `syncError` is on meanwhile so the app can
  * offer "Tentar de novo". `syncConflict` turns on when another device changed
- * the same thing.
+ * the same thing, and `syncFull` when the account reached its record limit.
  */
 /**
  * Where the changes not saved yet are kept between visits (the browser, in the app):
@@ -80,7 +80,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
   const [cardioProfile, setCardioProfile] = useState(start.cardioProfile);
   const [schedule, setSchedule] = useState(start.schedule);
   const [restSeconds, setRestSecondsState] = useState(start.restSeconds);
-  const [syncState, setSyncState] = useState<SaveQueueState>({ pending: 0, failed: false, conflict: false });
+  const [syncState, setSyncState] = useState<SaveQueueState>({ pending: 0, failed: false, conflict: false, full: false });
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, { onQueueChange: (ops) => storage?.save(ops) }),
   );
@@ -395,6 +395,8 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     syncError: syncState.failed,
     /** true when another device changed what this screen tried to save */
     syncConflict: syncState.conflict,
+    /** true when the account reached its record limit and a new record was not saved */
+    syncFull: syncState.full,
     /** true while a change is still on its way to the server (or waiting to retry) */
     saving: syncState.pending > 0,
     /** retries the queue now ("Tentar de novo") */

@@ -2,8 +2,12 @@ import type { CardioProfile, Plan, Schedule, Workout, WorkoutSession, WorkoutSet
 import { LIMITS } from "@/lib/schema";
 import { CONFLICT, mergeList, mergeRecord, pick, same } from "@/lib/three-way";
 
-/** `conflict`: another device changed the same thing, and nothing was saved. */
-export type SaveResult = "saved" | "conflict";
+/**
+ * `conflict`: another device changed the same thing, and nothing was saved.
+ * `full`: the account reached its record limit (RECORD_LIMITS), and the new record was not saved.
+ * Both are final answers: sending the same change again would get the same one.
+ */
+export type SaveResult = "saved" | "conflict" | "full";
 
 export const mergeSet = mergeRecord<WorkoutSet>;
 

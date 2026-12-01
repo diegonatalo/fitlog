@@ -23,7 +23,7 @@ describe("createSaveQueue", () => {
     queue.enqueue(async () => order.push("apagar série"));
     await vi.runAllTimersAsync();
     expect(order).toEqual(["salvar série", "apagar série"]);
-    expect(last()).toEqual({ pending: 0, failed: false, conflict: false });
+    expect(last()).toEqual({ pending: 0, failed: false, conflict: false, full: false });
   });
 
   it("sem rede, guarda a mudança e tenta de novo sozinha, sem passar as seguintes na frente", async () => {
@@ -36,7 +36,7 @@ describe("createSaveQueue", () => {
     });
     queue.enqueue(async () => order.push("série 2"));
     await vi.advanceTimersByTimeAsync(0);
-    expect(last()).toEqual({ pending: 2, failed: true, conflict: false });
+    expect(last()).toEqual({ pending: 2, failed: true, conflict: false, full: false });
     expect(order).toEqual([]);
 
     // segunda falha: a espera cresce
@@ -46,7 +46,7 @@ describe("createSaveQueue", () => {
     online = true;
     await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[1]);
     expect(order).toEqual(["série 1", "série 2"]);
-    expect(last()).toEqual({ pending: 0, failed: false, conflict: false });
+    expect(last()).toEqual({ pending: 0, failed: false, conflict: false, full: false });
   });
 
   it("\"Tentar de novo\" não espera a próxima tentativa", async () => {
@@ -58,7 +58,7 @@ describe("createSaveQueue", () => {
     queue.retryNow();
     await vi.advanceTimersByTimeAsync(0);
     expect(save).toHaveBeenCalledTimes(2);
-    expect(last()).toEqual({ pending: 0, failed: false, conflict: false });
+    expect(last()).toEqual({ pending: 0, failed: false, conflict: false, full: false });
   });
 
   it("conflito avisa e segue com a fila", async () => {
@@ -68,6 +68,22 @@ describe("createSaveQueue", () => {
     queue.enqueue(next);
     await vi.runAllTimersAsync();
     expect(next).toHaveBeenCalled();
-    expect(last()).toEqual({ pending: 0, failed: false, conflict: true });
+    expect(last()).toEqual({ pending: 0, failed: false, conflict: true, full: false });
+  });
+
+  it("conta cheia avisa, não tenta de novo e tira a mudança da fila guardada", async () => {
+    const stored: string[][] = [];
+    const states: SaveQueueState[] = [];
+    const queue = createSaveQueue<string>((state) => states.push(state), {
+      onError: () => {},
+      onQueueChange: (items) => stored.push(items),
+    });
+    const save = vi.fn(async () => "full");
+    queue.enqueue(save, "nova série");
+    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(stored.at(-1)).toEqual([]);
+    expect(states.at(-1)).toEqual({ pending: 0, failed: false, conflict: false, full: true });
   });
 });
