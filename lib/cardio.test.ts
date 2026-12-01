@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARDIO_LIMITS,
   ZONES,
   compare,
   estimate,
+  inRange,
   maxHeartRate,
   oxygenCost,
+  sessionKcal,
   tips,
   zoneFor,
 } from "@/lib/cardio";
@@ -165,5 +168,24 @@ describe("tips", () => {
 
   it("avisa sobre sessões longas e intensas", () => {
     expect(titles({ speedKmh: 14, inclinePct: 10, minutes: 90 })).toContain("Sessão longa demais");
+  });
+});
+
+describe("sessionKcal", () => {
+  it("dá as mesmas calorias da estimativa da tela, sem depender de idade e sexo", () => {
+    const input = { speedKmh: 6.5, inclinePct: 8, minutes: 40 };
+    const male: CardioProfile = { weightKg: 82, age: 25, sex: "male" };
+    const female: CardioProfile = { weightKg: 82, age: 60, sex: "female" };
+    expect(sessionKcal(input, 82)).toBe(estimate(input, male).kcal);
+    expect(sessionKcal(input, 82)).toBe(estimate(input, female).kcal);
+  });
+});
+
+describe("inRange", () => {
+  it("aceita os extremos e recusa o que não é número", () => {
+    expect(inRange(1, CARDIO_LIMITS.speedKmh)).toBe(true);
+    expect(inRange(25, CARDIO_LIMITS.speedKmh)).toBe(true);
+    expect(inRange(25.1, CARDIO_LIMITS.speedKmh)).toBe(false);
+    expect(inRange(Number.NaN, CARDIO_LIMITS.speedKmh)).toBe(false);
   });
 });

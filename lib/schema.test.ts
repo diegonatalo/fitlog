@@ -9,42 +9,103 @@ import {
   normalizeSet,
   normalizeWorkout,
 } from "@/lib/schema";
+import { sessionKcal } from "@/lib/cardio";
+import { EXERCISES } from "@/lib/exercises";
+import { parseSetInput } from "@/lib/set-input";
+import { equipmentMeta, loadTypeMeta } from "@/types";
 
 describe("normalizeSet", () => {
-  const base = { id: "s1", exerciseId: "e1", load: 40, reps: 10, loadType: "weight", createdAt: 3 };
+  const base = {
+    id: "s1",
+    exerciseId: "ex-supino-reto",
+    equipment: "barbell",
+    load: 40,
+    reps: 10,
+    loadType: "weight",
+    createdAt: Date.UTC(2026, 0, 1),
+  };
+  const lenient = { strict: false };
 
-  it("mantém uma série válida e arredonda as repetições", () => {
-    expect(normalizeSet({ ...base, reps: 8.6 })).toMatchObject({ load: 40, reps: 9 });
+  it("mantém uma série válida", () => {
+    expect(normalizeSet(base)).toMatchObject({ load: 40, reps: 10, loadType: "weight", equipment: "barbell" });
   });
 
-  it("repetições inválidas viram 1", () => {
-    expect(normalizeSet({ ...base, reps: 0 })?.reps).toBe(1);
-    expect(normalizeSet({ ...base, reps: "x" })?.reps).toBe(1);
+  it("recusa repetições que a tela não aceita", () => {
+    expect(normalizeSet({ ...base, reps: 8.6 })).toBeNull();
+    expect(normalizeSet({ ...base, reps: 0 })).toBeNull();
+    expect(normalizeSet({ ...base, reps: "x" })).toBeNull();
   });
 
-  it("aceita carga zero, mas não negativa nem ausente", () => {
-    expect(normalizeSet({ ...base, load: 0 })?.load).toBe(0);
+  it("aceita carga zero só onde a tela aceita (corporal)", () => {
+    expect(normalizeSet({ ...base, load: 0 })).toBeNull();
+    expect(normalizeSet({ ...base, equipment: "machine", load: 0 })).toBeNull();
+    const pushUp = { ...base, exerciseId: "ex-flexao-de-braco", equipment: "bodyweight", loadType: "bodyweight" };
+    expect(normalizeSet({ ...pushUp, load: 0 })?.load).toBe(0);
     expect(normalizeSet({ ...base, load: -1 })).toBeNull();
     expect(normalizeSet({ ...base, load: undefined })).toBeNull();
+  });
+
+  it("tira o tipo de carga do equipamento", () => {
+    expect(normalizeSet({ ...base, equipment: "machine", loadType: "weight" })?.loadType).toBe("plates");
+    expect(normalizeSet({ ...base, equipment: undefined, loadType: "plates" })?.loadType).toBe("plates");
+  });
+
+  it("no tempo, a série tem sempre 1 repetição", () => {
+    const plank = { ...base, exerciseId: "ex-prancha", equipment: "time", loadType: "time", load: 2 };
+    expect(normalizeSet({ ...plank, reps: 12 })).toMatchObject({ loadType: "time", reps: 1 });
+    expect(normalizeSet({ ...plank, reps: undefined })?.reps).toBe(1);
   });
 
   it("recusa carga e repetições acima do teto, que estourariam o banco", () => {
     expect(normalizeSet({ ...base, load: 2000, reps: 1000 })).toMatchObject({ load: 2000, reps: 1000 });
     expect(normalizeSet({ ...base, load: 1e300 })).toBeNull();
     expect(normalizeSet({ ...base, reps: 99_999_999_999 })).toBeNull();
-    expect(normalizeSet({ ...base, loadType: "time", load: 86_400 })?.load).toBe(86_400);
-    expect(normalizeSet({ ...base, loadType: "time", load: 86_401 })).toBeNull();
+    const plank = { ...base, exerciseId: "ex-prancha", equipment: "time", loadType: "time" };
+    expect(normalizeSet({ ...plank, load: 86_400 })?.load).toBe(86_400);
+    expect(normalizeSet({ ...plank, load: 86_401 })).toBeNull();
   });
 
-  it("exige id e exercício", () => {
+  it("exige id e um exercício do catálogo, com um equipamento dele", () => {
     expect(normalizeSet({ ...base, id: "" })).toBeNull();
     expect(normalizeSet({ ...base, exerciseId: undefined })).toBeNull();
+    expect(normalizeSet({ ...base, exerciseId: "ex-inventado" })).toBeNull();
+    expect(normalizeSet({ ...base, equipment: "cable" })).toBeNull();
   });
 
-  it("mantém o equipamento válido e ignora o desconhecido", () => {
+  it("aceita série antiga sem equipamento e ignora o desconhecido", () => {
     expect(normalizeSet({ ...base, equipment: "dumbbell" })?.equipment).toBe("dumbbell");
     expect(normalizeSet({ ...base, equipment: "foguete" })?.equipment).toBeUndefined();
-    expect(normalizeSet(base)?.equipment).toBeUndefined();
+    expect(normalizeSet({ ...base, equipment: undefined })).toMatchObject({ loadType: "weight", equipment: undefined });
+  });
+
+  it("aceita toda série que a tela cria", () => {
+    for (const exercise of EXERCISES) {
+      for (const gear of exercise.equipments) {
+        const type = equipmentMeta(gear).loadType;
+        const meta = loadTypeMeta(type);
+        for (const load of meta.allowZero ? ["0", "1"] : ["0.5", "1"]) {
+          const input = parseSetInput(load, "1", meta);
+          expect(input.valid).toBe(true);
+          const set = { ...base, exerciseId: exercise.id, equipment: gear, loadType: type, load: input.load, reps: input.reps };
+          expect(normalizeSet(set), `${exercise.id} ${gear}`).not.toBeNull();
+        }
+      }
+    }
+  });
+
+  it("sem strict, só arruma uma série antiga fora da regra", () => {
+    const old = { ...base, exerciseId: "ex-sumido", load: 0, reps: 0 };
+    expect(normalizeSet(old)).toBeNull();
+    expect(normalizeSet(old, lenient)).toMatchObject({ load: 0, reps: 1 });
+    expect(normalizeSet({ ...base, load: -1 }, lenient)).toBeNull();
+    expect(normalizeSet({ ...base, load: 1e300 }, lenient)).toBeNull();
+  });
+
+  it("traz datas absurdas para uma faixa possível", () => {
+    const future = normalizeSet({ ...base, createdAt: 1e20 })!.createdAt;
+    expect(future).toBeLessThanOrEqual(Date.now() + 86_400_000);
+    expect(Number.isNaN(new Date(future).getTime())).toBe(false);
+    expect(normalizeSet({ ...base, createdAt: -5 })?.createdAt).toBe(Date.UTC(2000, 0, 1));
   });
 
   it("limpa observação vazia", () => {
@@ -88,7 +149,7 @@ describe("normalizeSession", () => {
 describe("cardio", () => {
   const session = {
     id: "c1",
-    createdAt: 1,
+    createdAt: Date.UTC(2026, 0, 1),
     speedKmh: 6,
     inclinePct: 5,
     minutes: 30,
@@ -97,8 +158,24 @@ describe("cardio", () => {
     avgHr: 130,
   };
 
-  it("normalizeCardioSession mantém uma sessão completa", () => {
-    expect(normalizeCardioSession(session)).toEqual(session);
+  it("normalizeCardioSession mantém uma sessão completa e recalcula as calorias", () => {
+    const kcal = sessionKcal(session, session.weightKg);
+    expect(normalizeCardioSession({ ...session, kcal })).toEqual({ ...session, kcal });
+    expect(normalizeCardioSession({ ...session, kcal: 99_999 })?.kcal).toBe(kcal);
+  });
+
+  it("normalizeCardioSession recusa valores fora das faixas da tela", () => {
+    expect(normalizeCardioSession({ ...session, speedKmh: -6 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, speedKmh: 26 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, inclinePct: -1 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, inclinePct: 21 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, minutes: 0 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, minutes: 301 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, weightKg: 1e6 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, avgHr: -130 })).toBeNull();
+    expect(normalizeCardioSession({ ...session, avgHr: 400 })).toBeNull();
+    const edge = { ...session, speedKmh: 25, inclinePct: 20, minutes: 300, weightKg: 300 };
+    expect(normalizeCardioSession(edge)).not.toBeNull();
   });
 
   it("normalizeCardioSession descarta sessão com campo faltando", () => {
@@ -113,6 +190,11 @@ describe("cardio", () => {
       sex: "female",
     });
     expect(normalizeCardioProfile({ weightKg: 0, age: 30, sex: "male" })).toBeNull();
+    expect(normalizeCardioProfile({ weightKg: -70, age: 30, sex: "male" })).toBeNull();
+    expect(normalizeCardioProfile({ weightKg: 1e6, age: 30, sex: "male" })).toBeNull();
+    expect(normalizeCardioProfile({ weightKg: 70, age: -30, sex: "male" })).toBeNull();
+    expect(normalizeCardioProfile({ weightKg: 70, age: 101, sex: "male" })).toBeNull();
+    expect(normalizeCardioProfile({ weightKg: 30, age: 10, sex: "male" })).not.toBeNull();
     expect(normalizeCardioProfile({ weightKg: 70, age: 30, sex: "x" })).toBeNull();
     expect(normalizeCardioProfile(null)).toBeNull();
   });
@@ -163,7 +245,7 @@ describe("limites", () => {
 
   it("corta nomes e anotações longas", () => {
     expect(normalizeWorkout({ id: "w", name: long(500) })?.name).toHaveLength(LIMITS.name);
-    const set = normalizeSet({ id: "s", exerciseId: "e", load: 1, reps: 1, note: long(1000) });
+    const set = normalizeSet({ id: "s", exerciseId: "ex-prancha", load: 1, reps: 1, note: long(1000) });
     expect(set?.note).toHaveLength(LIMITS.setNote);
     const session = normalizeSession({ id: "x", startedAt: 1, note: long(5000) });
     expect(session?.note).toHaveLength(LIMITS.sessionNote);

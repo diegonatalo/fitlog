@@ -92,13 +92,14 @@ function previous<T>(input: unknown, normalize: (value: unknown) => T | null): T
 export async function saveSet(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
   const userId = await requireUserId(owner);
   const next = valid(normalizeSet(input));
-  const base = previous(before, normalizeSet);
+  // o "antes" e o que está salvo podem ser séries antigas: só se arrumam, sem recusar
+  const base = previous(before, (value) => normalizeSet(value, { strict: false }));
   return withAccountLock(userId, async (tx) => {
     const [saved] = await tx
       .select()
       .from(workoutSets)
       .where(and(eq(workoutSets.userId, userId), eq(workoutSets.id, next.id)));
-    const merged = mergeSet(base, next, saved && valid(normalizeSet(setFromRow(saved))));
+    const merged = mergeSet(base, next, saved && valid(normalizeSet(setFromRow(saved), { strict: false })));
     if (!merged) return "conflict";
     const row = setToRow(userId, merged);
     await tx

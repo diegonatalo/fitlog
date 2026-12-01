@@ -230,7 +230,7 @@ public/           ícones, manifest, service worker e imagem Open Graph
 1. Inclua o valor em `LoadType` e uma entrada em `LOAD_TYPES`, em `types/index.ts` (rótulo, unidade, passo e se tem repetições).
 2. Associe um ícone em `ICONS`, em `components/load-type-toggle.tsx`.
 3. Se a unidade tiver formato especial, trate-a em `loadParts`, em `lib/format.ts`.
-4. O validador em `lib/schema.ts` já aceita qualquer valor de `LOAD_TYPES`.
+4. O validador em `lib/schema.ts` aceita qualquer valor de `LOAD_TYPES`, mas tira o tipo do equipamento: ligue o novo tipo a um equipamento em `EQUIPMENT` e use esse equipamento nos exercícios de `lib/exercises.ts`. A regra da carga e das repetições (`checkSet`, em `lib/set-input.ts`) é a mesma na tela e no servidor.
 
 ### 🔒 Seus dados
 
@@ -238,7 +238,7 @@ Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua co
 
 - Toda tabela do app tem chave `(user_id, id)` e cada Server Action confere a sessão antes de ler ou gravar: uma conta nunca alcança as linhas de outra.
 - A tela atualiza na hora e a mudança é salva em segundo plano. Se um salvamento falhar, aparece um aviso para recarregar. Fechar a aba no meio de um salvamento pede confirmação.
-- O que chega ao servidor é validado antes de ser gravado: dados inválidos são recusados, e nomes, anotações e listas têm tamanho máximo (`LIMITS` em `lib/schema.ts`).
+- O que chega ao servidor é validado antes de ser gravado: dados inválidos são recusados, nomes, anotações e listas têm tamanho máximo (`LIMITS` em `lib/schema.ts`), e séries e cardio seguem as mesmas faixas da tela (`SET_LIMITS` e `CARDIO_LIMITS`); as calorias do cardio são recalculadas no servidor.
 - Login e cadastro têm limite de tentativas por IP, contado no banco para valer em todas as instâncias da Vercel. Todas as páginas saem com cabeçalhos de segurança (`lib/security-headers.ts`), entre eles o que impede abrir o site dentro de um iframe de outro site.
 - No navegador ficam o cookie de sessão, a escolha de tema e, só até chegarem ao banco, as mudanças ainda não salvas (`fitlog:pending-saves:v1`): sem sinal, elas são reenviadas quando a conexão volta ou na próxima visita, e saem ao salvar, ao sair da conta ou quando outra conta entra. O service worker guarda em cache só arquivos estáticos e as páginas públicas, nunca as telas do app.
 
