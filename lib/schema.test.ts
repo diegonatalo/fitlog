@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   LIMITS,
+  RECORD_LIMITS,
+  atRecordLimit,
   normalizeCardioProfile,
   normalizeCardioSession,
   normalizeSchedule,
@@ -237,6 +239,13 @@ describe("normalizeList", () => {
 
 describe("limites", () => {
   const long = (n: number) => "a".repeat(n);
+
+  it("a conta guarda até o teto de cada tipo de registro, e não mais", () => {
+    expect(atRecordLimit("sets", RECORD_LIMITS.sets - 1)).toBe(false);
+    expect(atRecordLimit("sets", RECORD_LIMITS.sets)).toBe(true);
+    expect(atRecordLimit("cardioSessions", 0)).toBe(false);
+    expect(atRecordLimit("cardioSessions", RECORD_LIMITS.cardioSessions + 10)).toBe(true);
+  });
 
   it("recusa ids mais longos que o limite", () => {
     expect(normalizeWorkout({ id: long(LIMITS.id + 1), name: "A" })).toBeNull();

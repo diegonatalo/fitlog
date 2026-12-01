@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-11-30";
+const UPDATED_AT = "2026-12-01";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -56,7 +56,7 @@ export const PrivacyPage = () => (
               </p>
               <p>
                 Esses dados ficam num banco de dados Postgres, ligados à sua conta, e só são usados para o app
-                funcionar. No seu navegador ficam o cookie de sessão, a escolha de tema claro ou escuro e, só
+                funcionar. No seu navegador ficam os cookies de sessão, a escolha de tema claro ou escuro e, só
                 enquanto não chegam ao banco (por exemplo, sem sinal na academia), as mudanças que você fez e ainda
                 não foram salvas. Elas são enviadas de novo quando a conexão volta ou na próxima vez que você abrir
                 o app, e saem do navegador assim que são salvas, quando você sai da conta ou quando outra conta entra
@@ -93,7 +93,9 @@ export const PrivacyPage = () => (
                 suporte, manutenção e registros técnicos (transferência internacional, LGPD, art. 33).
               </p>
               <p>
-                O único cookie é o de sessão, necessário para manter você conectado. Não usamos estatísticas de
+                Os únicos cookies são os de sessão, necessários para manter você conectado: um identifica a
+                sessão, e o outro guarda por até um minuto uma cópia assinada dela (com seu nome e e-mail), para o
+                app não consultar o banco a cada salvamento. Não usamos estatísticas de
                 visita, propaganda nem cookies de rastreamento, e não vendemos nem compartilhamos dados com mais
                 ninguém.
               </p>

@@ -24,8 +24,9 @@ import { isDateKey } from "./dates";
  */
 
 /**
- * Limits on what is stored, so one account cannot fill the database. The
- * screens enforce the same text limits; longer text is cut, longer lists too.
+ * Limits on the size of each record. The screens enforce the same text
+ * limits; longer text is cut, longer lists too. How many records one account
+ * keeps is capped by RECORD_LIMITS.
  */
 export const LIMITS = {
   id: 64,
@@ -36,6 +37,24 @@ export const LIMITS = {
   scheduleDays: 3000,
   repeatRules: 500,
 } as const;
+
+/**
+ * How many records one account keeps, so a script cannot fill the database.
+ * Far above real use: 50 thousand sets are 20 sets a day, four days a week,
+ * for twelve years. Editing what exists is always allowed; only new records
+ * are refused, with a message on the screen.
+ */
+export const RECORD_LIMITS = {
+  sets: 50_000,
+  sessions: 5_000,
+  cardioSessions: 5_000,
+  workouts: 500,
+} as const;
+
+export type RecordKind = keyof typeof RECORD_LIMITS;
+
+/** Whether one more record of this kind would go over the account's limit. */
+export const atRecordLimit = (kind: RecordKind, count: number) => count >= RECORD_LIMITS[kind];
 
 type Raw = Record<string, unknown>;
 

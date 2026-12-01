@@ -1,4 +1,9 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseEnv } from "node:util";
 import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { assertDevDatabase } from "@/lib/dev-database";
 
 export const PASSWORD = "senha-de-teste-123";
 
@@ -51,3 +56,24 @@ export const createWorkout = async (page: Page, name: string, exercises: string[
 
 export const title = (page: Page, name: string) =>
   page.getByRole("heading", { level: 1, name, exact: true });
+
+/**
+ * Acesso direto ao banco do servidor de teste, para montar situações que pela tela
+ * levariam horas. O mesmo banco do `next start`: DATABASE_URL (CI) ou o .env.local.
+ */
+export const withDatabase = async <T>(run: (db: Client) => Promise<T>) => {
+  const env = { ...readLocalEnv(), ...process.env };
+  assertDevDatabase(env, ["DATABASE_URL"]);
+  const db = new Client({ connectionString: env.DATABASE_URL });
+  await db.connect();
+  try {
+    return await run(db);
+  } finally {
+    await db.end();
+  }
+};
+
+const readLocalEnv = (): Record<string, string | undefined> => {
+  const file = join(process.cwd(), ".env.local");
+  return existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {};
+};

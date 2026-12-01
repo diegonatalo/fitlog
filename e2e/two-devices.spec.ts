@@ -146,3 +146,23 @@ test("editar a série numa tela desatualizada mantém a carga que o outro salvou
   await expect(dialog(page).getByRole("spinbutton", { name: "Repetições" })).toHaveValue("8");
   await context.close();
 });
+
+test("só uma sessão em andamento: a do segundo aparelho é recusada", async ({ page, browser, baseURL }) => {
+  await createWorkout(page, NAME, ["Supino reto"]);
+  const workoutUrl = page.url();
+  const { context, other } = await secondDevice(page, browser, baseURL!);
+  await expect(other.getByRole("main").getByRole("button", { name: "Iniciar treino" })).toBeVisible();
+
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(page);
+
+  await other.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(warning(other)).toBeVisible();
+
+  // recarregado, o segundo aparelho continua a sessão que o primeiro começou
+  await other.goto(workoutUrl);
+  await other.getByRole("main").getByRole("button", { name: "Continuar treino" }).click();
+  await expect(other).toHaveURL(page.url());
+  await context.close();
+});

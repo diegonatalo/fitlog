@@ -8,6 +8,8 @@ export type SaveQueueState = {
   failed: boolean;
   /** Algum salvamento voltou com conflito (outro aparelho mudou a mesma coisa). */
   conflict: boolean;
+  /** Algum registro novo foi recusado porque a conta chegou ao limite (RECORD_LIMITS). */
+  full: boolean;
 };
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -27,6 +29,8 @@ type Options<T> = {
  * de novo sozinha, com esperas crescentes; as seguintes esperam por ela. Nada é descartado:
  * enquanto houver algo na fila, `pending` fica acima de zero e a tela segura o fechamento.
  * As Server Actions gravam pelo id, então repetir um salvamento é seguro.
+ * Uma recusa do servidor ("conflict" ou "full") não é falha de rede: repetir daria a
+ * mesma resposta, então a mudança sai da fila e só fica o aviso.
  */
 export const createSaveQueue = <T = undefined>(
   onChange: (state: SaveQueueState) => void,
@@ -42,9 +46,10 @@ export const createSaveQueue = <T = undefined>(
   let failures = 0;
   let failed = false;
   let conflict = false;
+  let full = false;
   let timer: Timer | undefined;
 
-  const emit = () => onChange({ pending: queue.length, failed, conflict });
+  const emit = () => onChange({ pending: queue.length, failed, conflict, full });
   const changed = () => onQueueChange?.(queue.map((entry) => entry.item));
 
   const drain = async () => {
@@ -54,6 +59,7 @@ export const createSaveQueue = <T = undefined>(
       try {
         const result = await queue[0].save();
         if (result === "conflict") conflict = true;
+        if (result === "full") full = true;
         queue.shift();
         changed();
         failures = 0;

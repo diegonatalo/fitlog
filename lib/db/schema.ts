@@ -132,7 +132,8 @@ export const workoutSessions = pgTable(
     finishedAt: at("finished_at"),
     note: text("note"),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+  // the app loads them newest first
+  (t) => [primaryKey({ columns: [t.userId, t.id] }), index("workout_sessions_started_idx").on(t.userId, t.startedAt)],
 );
 
 export const workoutSets = pgTable(
@@ -152,6 +153,7 @@ export const workoutSets = pgTable(
   (t) => [
     primaryKey({ columns: [t.userId, t.id] }),
     index("workout_sets_session_idx").on(t.userId, t.sessionId),
+    index("workout_sets_created_idx").on(t.userId, t.createdAt),
   ],
 );
 
@@ -168,7 +170,7 @@ export const cardioSessions = pgTable(
     kcal: doublePrecision("kcal").notNull(),
     avgHr: doublePrecision("avg_hr").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+  (t) => [primaryKey({ columns: [t.userId, t.id] }), index("cardio_sessions_created_idx").on(t.userId, t.createdAt)],
 );
 
 /** One row per person, created on the first visit together with the sample workouts. */

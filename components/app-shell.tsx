@@ -101,6 +101,8 @@ const WIDE_PATTERNS = [patterns.home, patterns.schedule, patterns.workouts, patt
 export const AppShell = ({ children }: { children: ReactNode }) => {
   const { theme, toggle: onToggleTheme } = useTheme(THEME_KEY, THEME_COLORS);
   const store = useStore();
+  // o servidor recusou (outro aparelho ou conta cheia): tentar de novo daria a mesma resposta
+  const refused = store.syncConflict || store.syncFull;
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const today = useToday();
@@ -163,18 +165,20 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
           wide && "md:max-w-[1160px] md:px-10 md:pt-6",
         )}
       >
-        {(store.syncError || store.syncConflict) && (
+        {(store.syncError || refused) && (
           <div
             role="alert"
             className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm"
           >
             <span className="font-medium text-destructive">
-              {store.syncConflict
+              {store.syncFull
+                ? "Sua conta chegou ao limite de registros, e o último não foi salvo. Apague registros antigos que não usa mais para liberar espaço e recarregue."
+                : store.syncConflict
                 ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
                 : "Não foi possível salvar suas últimas mudanças: a conexão falhou ou outra conta entrou neste navegador. O app tenta de novo sozinho; recarregar descarta o que ainda não foi salvo."}
             </span>
             <span className="flex gap-2">
-              {!store.syncConflict && (
+              {!refused && (
                 <button
                   type="button"
                   onClick={store.retrySync}
@@ -187,7 +191,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
                 type="button"
                 onClick={() => window.location.reload()}
                 className={
-                  store.syncConflict
+                  refused
                     ? "rounded-lg bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground hover:opacity-90"
                     : "rounded-lg border border-destructive/50 px-3 py-1.5 font-semibold text-destructive hover:bg-destructive/10"
                 }

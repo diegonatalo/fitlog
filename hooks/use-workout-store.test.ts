@@ -326,6 +326,18 @@ describe("useWorkoutStore: geral", () => {
     expect(store.current.syncError).toBe(false);
   });
 
+  it("com a conta no limite de registros, avisa com syncFull e não tenta de novo", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.saveCardioSession).mockResolvedValueOnce("full");
+    act(() => {
+      store.current.addCardioSession({ speedKmh: 6, inclinePct: 2, minutes: 30, weightKg: 80, kcal: 200, avgHr: 120 });
+    });
+    await waitFor(() => expect(store.current.syncFull).toBe(true));
+    expect(store.current.syncError).toBe(false);
+    expect(store.current.saving).toBe(false);
+    expect(persist.saveCardioSession).toHaveBeenCalledTimes(1);
+  });
+
   it("sem rede, guarda a mudança (a tela segura o fechamento) e salva ao tentar de novo", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { store, persist } = setup();
