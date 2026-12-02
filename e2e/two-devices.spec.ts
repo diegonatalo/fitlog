@@ -21,11 +21,11 @@ const warning = (page: Page) => page.getByRole("alert").filter({ hasText: "mudou
 
 const editWorkout = async (page: Page) => {
   await page.getByRole("link", { name: "Editar treino", exact: true }).click();
-  await expect(page.getByLabel("Nome do treino")).toHaveValue(NAME);
+  await expect(page.getByRole("textbox", { name: "Nome do treino" })).toHaveValue(NAME);
 };
 
 const addExercise = async (page: Page, exercise: string) => {
-  await page.getByLabel("Buscar exercício").fill(exercise);
+  await page.getByRole("textbox", { name: "Buscar exercício" }).fill(exercise);
   await page.getByRole("button", { name: new RegExp(exercise), pressed: false }).first().click();
 };
 
@@ -40,7 +40,7 @@ test("mudar os exercícios numa tela desatualizada mantém o nome que o outro sa
   await editWorkout(other);
 
   await editWorkout(page);
-  await page.getByLabel("Nome do treino").fill("Nome novo");
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill("Nome novo");
   await saveWorkout(page);
   await saved(page);
 
@@ -60,11 +60,11 @@ test("o mesmo campo mudado nos dois avisa em vez de sobrescrever", async ({ page
   await editWorkout(other);
 
   await editWorkout(page);
-  await page.getByLabel("Nome do treino").fill("Nome do primeiro");
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill("Nome do primeiro");
   await saveWorkout(page);
   await saved(page);
 
-  await other.getByLabel("Nome do treino").fill("Nome do segundo");
+  await other.getByRole("textbox", { name: "Nome do treino" }).fill("Nome do segundo");
   await saveWorkout(other);
   await expect(warning(other)).toBeVisible();
 
@@ -165,4 +165,14 @@ test("só uma sessão em andamento: a do segundo aparelho é recusada", async ({
   await other.getByRole("main").getByRole("button", { name: "Continuar treino" }).click();
   await expect(other).toHaveURL(page.url());
   await context.close();
+});
+
+test("a primeira visita em várias abas ao mesmo tempo mostra os treinos de exemplo em todas", async ({ page }) => {
+  // A conta acabou de ser criada: nenhuma tela leu os dados ainda.
+  const tabs = [page, ...(await Promise.all(Array.from({ length: 5 }, () => page.context().newPage())))];
+  await Promise.all(tabs.map((tab) => tab.goto("/app/treinos")));
+  for (const tab of tabs) {
+    await expect(title(tab, "Treinos")).toBeVisible();
+    await expect(tab.getByRole("link", { name: /Push/ })).toBeVisible();
+  }
 });
