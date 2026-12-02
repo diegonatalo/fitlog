@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Navigate, useNavigate, useParams } from "@/lib/router";
 import { BarbellIcon, CaretRightIcon, CheckIcon, FlagIcon } from "@phosphor-icons/react";
 import type { Exercise } from "@/types";
@@ -23,6 +23,7 @@ import { cn } from "@/lib/cn";
 const nowMs = () => Date.now();
 
 export const SessionScreen = () => {
+  const noteId = useId();
   const store = useStore();
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -186,13 +187,13 @@ export const SessionScreen = () => {
 
       <div className="lg:col-start-2">
         <label
-          htmlFor="session-note"
+          htmlFor={noteId}
           className="mb-1.5 block text-xs font-medium text-muted-foreground"
         >
           Observações do treino (opcional)
         </label>
         <textarea
-          id="session-note"
+          id={noteId}
           value={session.note ?? ""}
           onChange={(e) =>
             store.updateSession(session.id, { note: e.target.value })

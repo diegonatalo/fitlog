@@ -4,7 +4,7 @@ import { PASSWORD, createWorkout, expect, signUpByApi, test, title } from "./fix
 
 test("o treino criado na aba de A não é gravado na conta de B", async ({ page, baseURL }) => {
   await page.goto("/app/treino/novo");
-  await page.getByLabel("Nome do treino").fill("Treino da conta A");
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill("Treino da conta A");
 
   await page.context().clearCookies();
   await signUpByApi(page.request, baseURL!);
