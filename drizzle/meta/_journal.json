@@ -22,6 +22,13 @@
       "when": 1796129277860,
       "tag": "0002_history_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796247637024,
+      "tag": "0003_deleted_records",
+      "breakpoints": true
     }
   ]
 }

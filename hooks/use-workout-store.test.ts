@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useWorkoutStore, type Persistence } from "@/hooks/use-workout-store";
+import { useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
+import type { PendingOp } from "@/lib/pending-saves";
 import type { AppData } from "@/lib/schema";
 
 const EMPTY: AppData = {
@@ -374,7 +375,7 @@ describe("useWorkoutStore: fila guardada entre visitas", () => {
     const persist = mockPersistence();
     let finish: () => void = () => {};
     vi.mocked(persist.saveWorkout).mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
-    const storage = { load: vi.fn(() => []), save: vi.fn() };
+    const storage = { start: vi.fn(() => () => {}), save: vi.fn() };
     const { result } = renderHook(() => useWorkoutStore(EMPTY, persist, storage));
     act(() => {
       result.current.addWorkout("Peito", []);
@@ -397,12 +398,45 @@ describe("useWorkoutStore: fila guardada entre visitas", () => {
       reps: 9,
       createdAt: 1,
     };
-    const storage = { load: () => [{ method: "saveSet" as const, args: [set] as [typeof set] }], save: vi.fn() };
+    const storage: PendingStorage = {
+      start: (restore) => {
+        restore([{ method: "saveSet", args: [set] }]);
+        return () => {};
+      },
+      save: vi.fn(),
+    };
     const { result } = renderHook(() => useWorkoutStore(EMPTY, persist, storage));
     expect(result.current.sets).toEqual([set]);
     await flush();
     expect(persist.saveSet).toHaveBeenCalledTimes(1);
     expect(persist.saveSet).toHaveBeenCalledWith(set);
     expect(storage.save).toHaveBeenLastCalledWith([]);
+  });
+
+  it("adota depois a fila de uma aba que fechou, por cima do que já está na tela", async () => {
+    const persist = mockPersistence();
+    let restore: (ops: PendingOp[]) => void = () => {};
+    const stop = vi.fn();
+    const storage: PendingStorage = {
+      start: (callback) => {
+        restore = callback;
+        return stop;
+      },
+      save: vi.fn(),
+    };
+    const { result, unmount } = renderHook(() => useWorkoutStore(EMPTY, persist, storage));
+    act(() => {
+      result.current.addWorkout("Peito", []);
+    });
+    const set = { id: "s-outra-aba", exerciseId: "supino-reto", loadType: "weight" as const, load: 30, reps: 8, createdAt: 2 };
+    act(() => restore([{ method: "saveSet", args: [set] }, { method: "saveRestSeconds", args: [120] }]));
+    expect(result.current.workouts.map((w) => w.name)).toEqual(["Peito"]);
+    expect(result.current.sets).toEqual([set]);
+    expect(result.current.restSeconds).toBe(120);
+    await flush();
+    expect(persist.saveSet).toHaveBeenCalledWith(set);
+    expect(persist.saveRestSeconds).toHaveBeenCalledWith(120);
+    unmount();
+    expect(stop).toHaveBeenCalled();
   });
 });
