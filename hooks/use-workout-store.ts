@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   CardioProfile,
   CardioSession,
@@ -58,10 +58,16 @@ export type Persistence = {
  */
 /**
  * Where the changes not saved yet are kept between visits (the browser, in the app):
- * they survive a reload or a closed tab and are sent again on the next visit.
+ * they survive a reload or a closed tab and are sent again by the next tab.
  */
 export type PendingStorage = {
-  load: () => PendingOp[];
+  /**
+   * Starts keeping this tab's queue. `restore` gets changes left by a tab that is
+   * gone (this one before a reload, or another that was closed), now or later, to
+   * show and send. Returns a function that stops it.
+   */
+  start: (restore: (ops: PendingOp[]) => void) => () => void;
+  /** Keeps what this tab still has to save. */
   save: (ops: PendingOp[]) => void;
 };
 
@@ -70,27 +76,38 @@ const run = (persist: Persistence, op: PendingOp): Saving =>
   (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
 
 export function useWorkoutStore(initial: AppData, persist: Persistence, storage?: PendingStorage) {
-  // Changes left from the last visit go on top of what the server sent, and are sent again.
-  const [restored] = useState(() => storage?.load() ?? []);
-  const [start] = useState(() => applyPending(initial, restored));
-  const [sets, setSets] = useState(start.sets);
-  const [workouts, setWorkouts] = useState(start.workouts);
-  const [sessions, setSessions] = useState(start.sessions);
-  const [cardioSessions, setCardioSessions] = useState(start.cardioSessions);
-  const [cardioProfile, setCardioProfile] = useState(start.cardioProfile);
-  const [schedule, setSchedule] = useState(start.schedule);
-  const [restSeconds, setRestSecondsState] = useState(start.restSeconds);
+  const [sets, setSets] = useState(initial.sets);
+  const [workouts, setWorkouts] = useState(initial.workouts);
+  const [sessions, setSessions] = useState(initial.sessions);
+  const [cardioSessions, setCardioSessions] = useState(initial.cardioSessions);
+  const [cardioProfile, setCardioProfile] = useState(initial.cardioProfile);
+  const [schedule, setSchedule] = useState(initial.schedule);
+  const [restSeconds, setRestSecondsState] = useState(initial.restSeconds);
   const [syncState, setSyncState] = useState<SaveQueueState>({ pending: 0, failed: false, conflict: false, full: false });
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, { onQueueChange: (ops) => storage?.save(ops) }),
   );
-  const replayed = useRef(false);
 
+  // Changes left by a tab that is gone go on top of what is on screen, and are sent again.
+  const [filler] = useState(initial);
   useEffect(() => {
-    if (replayed.current) return;
-    replayed.current = true;
-    for (const op of restored) queue.enqueue(() => run(persist, op), op);
-  }, [queue, restored, persist]);
+    if (!storage) return;
+    return storage.start((ops) => {
+      // each field changes on its own, so the rest of `filler` is not used
+      const over =
+        <K extends keyof AppData>(key: K) =>
+        (prev: AppData[K]) =>
+          applyPending({ ...filler, [key]: prev }, ops)[key];
+      setSets(over("sets"));
+      setWorkouts(over("workouts"));
+      setSessions(over("sessions"));
+      setCardioSessions(over("cardioSessions"));
+      setCardioProfile(over("cardioProfile"));
+      setSchedule(over("schedule"));
+      setRestSecondsState(over("restSeconds"));
+      for (const op of ops) queue.enqueue(() => run(persist, op), op);
+    });
+  }, [storage, queue, persist, filler]);
 
   // A conexão voltou: tenta de novo o que ficou na fila, sem esperar a próxima tentativa.
   useEffect(() => {

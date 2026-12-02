@@ -7,8 +7,28 @@ import type { ThemeColors } from "@/lib/theme";
  */
 export const THEME_KEY = "fitlog:theme:v1";
 
-/** Mudanças ainda não salvas, com a conta dona delas. Sai do navegador assim que chegam ao banco. */
+/**
+ * Mudanças ainda não salvas, com a conta dona delas, uma fila por aba
+ * (`fitlog:pending-saves:v1:<aba>`): uma aba nunca grava nem apaga a fila de outra.
+ * Sai do navegador assim que chega ao banco.
+ */
 export const PENDING_SAVES_KEY = "fitlog:pending-saves:v1";
+
+/** A chave da fila de uma aba (`""`: a chave única das versões antigas). */
+export const pendingSavesKey = (tabId: string) => (tabId ? `${PENDING_SAVES_KEY}:${tabId}` : PENDING_SAVES_KEY);
+
+/**
+ * A aba dona de uma chave da fila: o id, `""` para a chave de uma aba só das versões
+ * antigas (`fitlog:pending-saves:v1`), ou `null` se a chave não é da fila.
+ */
+export const pendingSavesTab = (key: string): string | null => {
+  if (key === PENDING_SAVES_KEY) return "";
+  const prefix = `${PENDING_SAVES_KEY}:`;
+  return key.startsWith(prefix) && key.length > prefix.length ? key.slice(prefix.length) : null;
+};
+
+/** O id desta aba (no sessionStorage, que sobrevive a recarregar e é só desta aba). */
+export const TAB_ID_KEY = "fitlog:tab-id:v1";
 
 /** Cor da barra do navegador em cada tema (fundo do app). */
 export const THEME_COLORS: ThemeColors = { dark: "#0b0d10", light: "#f3f4ef" };

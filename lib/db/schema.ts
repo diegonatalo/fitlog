@@ -180,3 +180,19 @@ export const userSettings = pgTable("user_settings", {
   cardioProfile: jsonb("cardio_profile").$type<CardioProfile>(),
   schedule: jsonb("schedule").$type<Schedule>().notNull(),
 });
+
+/**
+ * Ids of deleted sets, workouts, sessions and cardio sessions. A change queued before
+ * the delete and sent later (a tab that was offline, or a queue adopted from a closed
+ * tab) would create the record again: saving something new with one of these ids is
+ * refused instead. Ids are random, so a real new record never reuses one.
+ */
+export const deletedRecords = pgTable(
+  "deleted_records",
+  {
+    userId: owner(),
+    id: text("id").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+);

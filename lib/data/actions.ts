@@ -1,9 +1,10 @@
 "use server";
 
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   cardioSessions,
+  deletedRecords,
   userSettings,
   workoutSessions,
   workoutSets,
@@ -102,6 +103,38 @@ async function isFull(tx: Tx, userId: string, kind: RecordKind) {
   return atRecordLimit(kind, total);
 }
 
+/**
+ * Guarda os ids apagados. Um "criar" que chega depois do "apagar" (de uma aba que
+ * estava sem sinal, ou da fila de uma aba fechada adotada por outra) é recusado em
+ * vez de trazer o registro de volta.
+ */
+async function bury(tx: Tx, userId: string, ids: string[]) {
+  if (ids.length === 0) return;
+  await tx
+    .insert(deletedRecords)
+    .values(ids.map((id) => ({ userId, id })))
+    .onConflictDoNothing();
+}
+
+/** Se um registro com este id já foi apagado (então salvá-lo como novo o traria de volta). */
+async function wasDeleted(tx: Tx, userId: string, id: string) {
+  const [row] = await tx
+    .select({ id: deletedRecords.id })
+    .from(deletedRecords)
+    .where(and(eq(deletedRecords.userId, userId), eq(deletedRecords.id, id)));
+  return row !== undefined;
+}
+
+/** Apaga as linhas da conta com estes ids e guarda os ids apagados, dentro da trava. */
+async function deleteRows(tx: Tx, userId: string, table: (typeof RECORD_TABLES)[RecordKind], ids: string[]) {
+  const gone = await tx
+    .delete(table)
+    .where(and(eq(table.userId, userId), inArray(table.id, ids)))
+    .returning({ id: table.id });
+  // o id vai mesmo sem linha: o "criar" pode ainda estar na fila de outra aba
+  await bury(tx, userId, [...new Set([...ids, ...gone.map((row) => row.id)])]);
+}
+
 /** Como estava antes da edição; ausente para o que é novo. */
 function previous<T>(input: unknown, normalize: (value: unknown) => T | null): T | undefined {
   return input === undefined || input === null ? undefined : valid(normalize(input));
@@ -121,6 +154,7 @@ export async function saveSet(owner: unknown, input: unknown, before?: unknown):
       .where(and(eq(workoutSets.userId, userId), eq(workoutSets.id, next.id)));
     const merged = mergeSet(base, next, saved && valid(normalizeSet(setFromRow(saved), { strict: false })));
     if (!merged) return "conflict";
+    if (!saved && (await wasDeleted(tx, userId, next.id))) return "conflict";
     if (!saved && (await isFull(tx, userId, "sets"))) return "full";
     const row = setToRow(userId, merged);
     await tx
@@ -133,9 +167,8 @@ export async function saveSet(owner: unknown, input: unknown, before?: unknown):
 
 export async function deleteSet(owner: unknown, id: unknown) {
   const userId = await requireUserId(owner);
-  await db
-    .delete(workoutSets)
-    .where(and(eq(workoutSets.userId, userId), eq(workoutSets.id, validId(id))));
+  const setId = validId(id);
+  await withAccountLock(userId, (tx) => deleteRows(tx, userId, workoutSets, [setId]));
 }
 
 /* ---------- Workouts ---------- */
@@ -151,6 +184,7 @@ export async function saveWorkout(owner: unknown, input: unknown, before?: unkno
       .where(and(eq(workouts.userId, userId), eq(workouts.id, next.id)));
     const merged = mergeWorkout(base, next, saved && valid(normalizeWorkout(workoutFromRow(saved))));
     if (!merged) return "conflict";
+    if (!saved && (await wasDeleted(tx, userId, next.id))) return "conflict";
     if (!saved && (await isFull(tx, userId, "workouts"))) return "full";
     const row = workoutToRow(userId, merged);
     await tx
@@ -166,7 +200,7 @@ export async function deleteWorkout(owner: unknown, id: unknown) {
   const userId = await requireUserId(owner);
   const workoutId = validId(id);
   await withAccountLock(userId, async (tx, settings) => {
-    await tx.delete(workouts).where(and(eq(workouts.userId, userId), eq(workouts.id, workoutId)));
+    await deleteRows(tx, userId, workouts, [workoutId]);
     if (!settings) return;
     const schedule = removeWorkoutFromSchedule(normalizeSchedule(settings.schedule), workoutId);
     await tx.update(userSettings).set({ schedule }).where(eq(userSettings.userId, userId));
@@ -196,6 +230,7 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
     const merged = mergeSession(base, next, saved && valid(normalizeSession(sessionFromRow(saved))));
     if (!merged) return "conflict";
     if (!saved) {
+      if (await wasDeleted(tx, userId, next.id)) return "conflict";
       // uma sessão em andamento por conta: o outro aparelho já começou uma, e esta não vale
       if (merged.finishedAt === null && (await hasActiveSession(tx, userId))) return "conflict";
       if (await isFull(tx, userId, "sessions")) return "full";
@@ -213,13 +248,13 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
 export async function deleteSession(owner: unknown, id: unknown) {
   const userId = await requireUserId(owner);
   const sessionId = validId(id);
-  await db.transaction(async (tx) => {
-    await tx
+  await withAccountLock(userId, async (tx) => {
+    const sets = await tx
       .delete(workoutSets)
-      .where(and(eq(workoutSets.userId, userId), eq(workoutSets.sessionId, sessionId)));
-    await tx
-      .delete(workoutSessions)
-      .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.id, sessionId)));
+      .where(and(eq(workoutSets.userId, userId), eq(workoutSets.sessionId, sessionId)))
+      .returning({ id: workoutSets.id });
+    await bury(tx, userId, sets.map((set) => set.id));
+    await deleteRows(tx, userId, workoutSessions, [sessionId]);
   });
 }
 
@@ -233,6 +268,7 @@ export async function saveCardioSession(owner: unknown, input: unknown): Promise
       .select({ id: cardioSessions.id })
       .from(cardioSessions)
       .where(and(eq(cardioSessions.userId, userId), eq(cardioSessions.id, row.id)));
+    if (!saved && (await wasDeleted(tx, userId, row.id))) return "conflict";
     if (!saved && (await isFull(tx, userId, "cardioSessions"))) return "full";
     await tx
       .insert(cardioSessions)
@@ -244,9 +280,8 @@ export async function saveCardioSession(owner: unknown, input: unknown): Promise
 
 export async function deleteCardioSession(owner: unknown, id: unknown) {
   const userId = await requireUserId(owner);
-  await db
-    .delete(cardioSessions)
-    .where(and(eq(cardioSessions.userId, userId), eq(cardioSessions.id, validId(id))));
+  const sessionId = validId(id);
+  await withAccountLock(userId, (tx) => deleteRows(tx, userId, cardioSessions, [sessionId]));
 }
 
 /* ---------- Preferences ---------- */
@@ -293,8 +328,18 @@ export async function saveRestSeconds(owner: unknown, input: unknown) {
 /** "Apagar todos os dados": limpa os registros e mantém a conta e o descanso. */
 export async function clearAllData(owner: unknown) {
   const userId = await requireUserId(owner);
-  await db.transaction(async (tx) => {
+  await withAccountLock(userId, async (tx) => {
     for (const table of [workoutSets, workouts, workoutSessions, cardioSessions]) {
+      // os ids ficam guardados, para um "criar" antigo na fila não trazer nada de volta
+      await tx
+        .insert(deletedRecords)
+        .select(
+          tx
+            .select({ userId: table.userId, id: table.id, deletedAt: sql<Date>`now()`.as("deleted_at") })
+            .from(table)
+            .where(eq(table.userId, userId)),
+        )
+        .onConflictDoNothing();
       await tx.delete(table).where(eq(table.userId, userId));
     }
     await tx
