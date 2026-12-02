@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -27,6 +27,8 @@ export const WorkoutForm = () => {
 };
 
 const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
+  // id por instância: o Next guarda telas anteriores escondidas na página
+  const nameId = useId();
   const store = useStore();
   const navigate = useNavigate();
   const editing = workoutId
@@ -82,11 +84,11 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
   return (
     <div className="flex flex-col gap-5 pb-20">
       <div>
-        <label className="mb-2 block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground" htmlFor="wk-name">
+        <label className="mb-2 block font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground" htmlFor={nameId}>
           Nome do treino
         </label>
         <input
-          id="wk-name"
+          id={nameId}
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={LIMITS.name}

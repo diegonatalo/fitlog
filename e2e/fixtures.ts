@@ -40,12 +40,17 @@ export { expect };
 /** Espera as mudanças chegarem ao banco (o app salva em segundo plano). */
 export const saved = (page: Page) => expect(page.locator("[data-saving]")).toHaveCount(0);
 
-/** Cria um treino pela tela "Novo treino" com exercícios da biblioteca. */
+/**
+ * Cria um treino pela tela "Novo treino" com exercícios da biblioteca.
+ *
+ * Campos do app por papel (getByRole), não por rótulo: o Next guarda as telas
+ * anteriores escondidas na página, e getByLabel também acha os campos delas.
+ */
 export const createWorkout = async (page: Page, name: string, exercises: string[]) => {
   await page.goto("/app/treino/novo");
-  await page.getByLabel("Nome do treino").fill(name);
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill(name);
   for (const exercise of exercises) {
-    await page.getByLabel("Buscar exercício").fill(exercise);
+    await page.getByRole("textbox", { name: "Buscar exercício" }).fill(exercise);
     await page.getByRole("button", { name: new RegExp(exercise), pressed: false }).first().click();
   }
   await page.getByRole("button", { name: "Criar treino" }).click();

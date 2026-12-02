@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { WorkoutSet } from "@/types";
 import { loadTypeMeta } from "@/types";
@@ -17,6 +17,7 @@ type EditSetDialogProps = {
 };
 
 export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogProps) => {
+  const noteId = useId();
   const meta = loadTypeMeta(set.loadType);
   const [load, setLoad] = useState(String(set.load));
   const [reps, setReps] = useState(String(set.reps));
@@ -66,13 +67,13 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
         {tooBig && <SetLimitNotice meta={meta} />}
 
         <label
-          htmlFor="set-note"
+          htmlFor={noteId}
           className="mb-1.5 mt-4 block text-xs font-semibold text-muted-foreground"
         >
           Observação (opcional)
         </label>
         <input
-          id="set-note"
+          id={noteId}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={LIMITS.setNote}

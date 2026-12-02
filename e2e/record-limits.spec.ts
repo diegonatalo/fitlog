@@ -26,8 +26,8 @@ test("com a conta no limite de treinos, o novo não é salvo e a tela avisa", as
   });
 
   await page.goto("/app/treino/novo");
-  await page.getByLabel("Nome do treino").fill("Treino a mais");
-  await page.getByLabel("Buscar exercício").fill("Supino reto");
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill("Treino a mais");
+  await page.getByRole("textbox", { name: "Buscar exercício" }).fill("Supino reto");
   await page.getByRole("button", { name: /Supino reto/, pressed: false }).first().click();
   await page.getByRole("button", { name: "Criar treino" }).click();
 

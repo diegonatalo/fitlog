@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useAccount } from "@/hooks/use-store";
@@ -19,6 +19,7 @@ const leave = () => {
 };
 
 export const AccountSection = () => {
+  const passwordId = useId();
   const account = useAccount();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,11 +103,11 @@ export const AccountSection = () => {
           onCancel={closeDelete}
           confirmDisabled={!password}
         >
-          <label htmlFor="delete-password" className="text-sm font-semibold">
+          <label htmlFor={passwordId} className="text-sm font-semibold">
             Sua senha
           </label>
           <input
-            id="delete-password"
+            id={passwordId}
             type="password"
             autoComplete="current-password"
             value={password}

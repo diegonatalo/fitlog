@@ -63,9 +63,19 @@ export async function loadAppData(userId: string): Promise<AppData> {
   return created;
 }
 
-/** Os dados da conta, ou null quando ela ainda não tem a linha de ajustes. */
+/**
+ * Os dados da conta, ou null quando ela ainda não tem a linha de ajustes.
+ *
+ * Os ajustes vêm antes do resto, de propósito: eles e os treinos de exemplo são
+ * gravados na mesma transação, então ajustes presentes garantem que o resto já
+ * está gravado. Lidos em paralelo (cada consulta numa conexão), a dos treinos
+ * podia sair vazia antes do commit de outra primeira visita, e a dos ajustes
+ * já encontrar a linha depois dele.
+ */
 async function readAppData(userId: string): Promise<AppData | null> {
-  const [sets, workoutRows, sessions, cardio, settings] = await Promise.all([
+  const [prefs] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
+  if (!prefs) return null;
+  const [sets, workoutRows, sessions, cardio] = await Promise.all([
     db
       .select()
       .from(workoutSets)
@@ -86,10 +96,7 @@ async function readAppData(userId: string): Promise<AppData | null> {
       .from(cardioSessions)
       .where(eq(cardioSessions.userId, userId))
       .orderBy(desc(cardioSessions.createdAt)),
-    db.select().from(userSettings).where(eq(userSettings.userId, userId)),
   ]);
-  const prefs = settings[0];
-  if (!prefs) return null;
   return {
     sets: sets.map(setFromRow),
     workouts: workoutRows.map(workoutFromRow),
