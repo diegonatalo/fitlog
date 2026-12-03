@@ -17,6 +17,12 @@ const secondDevice = async (page: Page, browser: Browser, baseURL: string, url =
   return { context, other };
 };
 
+/** Corta as Server Actions só desta página, como uma queda de sinal. */
+const goOffline = (page: Page) =>
+  page.route("**/*", (route) =>
+    route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.continue(),
+  );
+
 const warning = (page: Page) => page.getByRole("alert").filter({ hasText: "mudou em outro aparelho" });
 
 const editWorkout = async (page: Page) => {
@@ -156,14 +162,34 @@ test("só uma sessão em andamento: a do segundo aparelho é recusada", async ({
   await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
   await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
   await saved(page);
+  const sessionUrl = page.url();
 
+  // O segundo aparelho, sem sinal, começa a própria sessão e registra uma série nela.
+  await goOffline(other);
   await other.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
-  await expect(warning(other)).toBeVisible();
+  await expect(other).toHaveURL(/\/sessao\/[^/]+$/);
+  await other.getByRole("spinbutton", { name: "Peso (kg)" }).fill("33");
+  await other.getByRole("spinbutton", { name: "Repetições" }).fill("11");
+  await other.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(other.getByRole("alert").filter({ hasText: "Não foi possível salvar" })).toBeVisible();
+
+  // O sinal volta: a sessão é recusada e sai da tela, e a série fica sem sessão.
+  await other.unrouteAll({ behavior: "ignoreErrors" });
+  await other.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(other.getByRole("alert").filter({ hasText: "treino em andamento em outro aparelho" })).toBeVisible();
+  await expect(other).not.toHaveURL(/\/sessao\//);
+  await saved(other);
+
+  // A série está no histórico do exercício, mas não na sessão do primeiro aparelho.
+  await page.reload();
+  await expect(page.getByText("0 séries registradas")).toBeVisible();
+  await page.goto("/app/exercicio/ex-supino-reto");
+  await expect(page.getByRole("button", { name: /^Editar registro: 33/ })).toHaveCount(1);
 
   // recarregado, o segundo aparelho continua a sessão que o primeiro começou
   await other.goto(workoutUrl);
   await other.getByRole("main").getByRole("button", { name: "Continuar treino" }).click();
-  await expect(other).toHaveURL(page.url());
+  await expect(other).toHaveURL(sessionUrl);
   await context.close();
 });
 

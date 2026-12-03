@@ -34,17 +34,17 @@ type Saving = Promise<SaveResult | void>;
  */
 export type Persistence = {
   saveSet: (set: WorkoutSet, before?: WorkoutSet) => Saving;
-  deleteSet: (id: string) => Promise<void>;
+  deleteSet: (id: string) => Saving;
   saveWorkout: (workout: Workout, before?: Workout) => Saving;
-  deleteWorkout: (id: string) => Promise<void>;
+  deleteWorkout: (id: string) => Saving;
   saveSession: (session: WorkoutSession, before?: WorkoutSession) => Saving;
-  deleteSession: (id: string) => Promise<void>;
+  deleteSession: (id: string) => Saving;
   saveCardioSession: (session: CardioSession) => Saving;
-  deleteCardioSession: (id: string) => Promise<void>;
+  deleteCardioSession: (id: string) => Saving;
   saveSchedule: (schedule: Schedule, before: Schedule) => Saving;
   saveCardioProfile: (profile: CardioProfile, before?: CardioProfile) => Saving;
-  saveRestSeconds: (seconds: number) => Promise<void>;
-  clearAllData: () => Promise<void>;
+  saveRestSeconds: (seconds: number) => Saving;
+  clearAllData: () => Saving;
 };
 
 /**
@@ -54,7 +54,10 @@ export type Persistence = {
  * at the gym), it stays at the head of the queue and is retried on its own, and
  * when the connection comes back; `syncError` is on meanwhile so the app can
  * offer "Tentar de novo". `syncConflict` turns on when another device changed
- * the same thing, and `syncFull` when the account reached its record limit.
+ * the same thing, `syncFull` when the account reached its record limit, and
+ * `syncInvalid` when the server refused a change. `sessionRefused` turns on when
+ * a session started here was refused because another device already has one open:
+ * it leaves the screen, and its sets stay without a session, as on the server.
  */
 /**
  * Where the changes not saved yet are kept between visits (the browser, in the app):
@@ -83,9 +86,27 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
   const [cardioProfile, setCardioProfile] = useState(initial.cardioProfile);
   const [schedule, setSchedule] = useState(initial.schedule);
   const [restSeconds, setRestSecondsState] = useState(initial.restSeconds);
-  const [syncState, setSyncState] = useState<SaveQueueState>({ pending: 0, failed: false, conflict: false, full: false });
+  const [syncState, setSyncState] = useState<SaveQueueState>({
+    pending: 0,
+    failure: null,
+    stuck: false,
+    conflict: false,
+    full: false,
+    invalid: false,
+  });
+  const [sessionRefused, setSessionRefused] = useState(false);
   const [queue] = useState(() =>
-    createSaveQueue<PendingOp>(setSyncState, { onQueueChange: (ops) => storage?.save(ops) }),
+    createSaveQueue<PendingOp>(setSyncState, {
+      onQueueChange: (ops) => storage?.save(ops),
+      onResult: (op, result) => {
+        // only a new session is refused for being the second one open (or for having been deleted)
+        if (result !== "conflict" || op.method !== "saveSession" || op.args.length !== 1) return;
+        const { id } = op.args[0];
+        setSessions((prev) => prev.filter((s) => s.id !== id));
+        setSets((prev) => prev.map((s) => (s.sessionId === id ? { ...s, sessionId: undefined } : s)));
+        setSessionRefused(true);
+      },
+    }),
   );
 
   // Changes left by a tab that is gone go on top of what is on screen, and are sent again.
@@ -408,8 +429,16 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     updateSession,
     removeSession,
     clearAll,
-    /** true while the change at the head of the queue failed and waits for a retry */
-    syncError: syncState.failed,
+    /** true while the change at the head of the queue was not saved and waits for a retry */
+    syncError: syncState.failure !== null,
+    /** why it waits: no connection, too many saves, or this browser left the account */
+    syncFailure: syncState.failure,
+    /** the change at the head keeps failing: it can be discarded (`discardStuck`) */
+    syncStuck: syncState.stuck,
+    /** true when the server refused the data of a change (or one was discarded) */
+    syncInvalid: syncState.invalid,
+    /** true when a session started here was refused (another device has one open) */
+    sessionRefused,
     /** true when another device changed what this screen tried to save */
     syncConflict: syncState.conflict,
     /** true when the account reached its record limit and a new record was not saved */
@@ -418,5 +447,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     saving: syncState.pending > 0,
     /** retries the queue now ("Tentar de novo") */
     retrySync: queue.retryNow,
+    /** drops the change that keeps failing and goes on with the rest */
+    discardStuck: queue.discardStuck,
   };
 }

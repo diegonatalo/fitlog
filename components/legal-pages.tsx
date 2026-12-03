@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-02";
+const UPDATED_AT = "2026-12-03";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -47,7 +47,8 @@ export const PrivacyPage = () => (
               <p>
                 Da sua conta: <strong>nome e e-mail</strong>, e a senha, guardada só como hash (não dá para ler a senha
                 a partir dele). Para manter você conectado, também o endereço IP e o navegador de cada sessão. Para
-                limitar tentativas de login, um contador por endereço IP, que não fica ligado à conta.
+                limitar tentativas de login, um contador por endereço IP, que não fica ligado à conta. Para limitar
+                o volume de gravações, um contador por conta, só com o número de gravações do último minuto.
               </p>
               <p>
                 Do app: seus treinos, a agenda da semana, as séries registradas (carga e repetições), o histórico das
@@ -66,7 +67,8 @@ export const PrivacyPage = () => (
               <p>
                 Quando você apaga uma série, um treino, uma sessão ou um cardio, a conta guarda só o identificador
                 aleatório do que foi apagado e a data, sem o conteúdo, para uma mudança antiga que ainda estava a
-                caminho (de uma aba ou de um aparelho sem sinal) não trazer o registro de volta.
+                caminho (de uma aba ou de um aparelho sem sinal) não trazer o registro de volta. Esses
+                identificadores são apagados sozinhos depois de 13 meses.
               </p>
             </>
           ),
@@ -126,7 +128,8 @@ export const PrivacyPage = () => (
               Em Ajustes, &quot;Apagar todos os dados&quot; apaga treinos, séries, histórico e cardio e mantém a conta.
               &quot;Excluir conta&quot; apaga a conta e tudo o que está nela. Nos dois casos você não consegue
               recuperar. &quot;Apagar todos os dados&quot; mantém só os identificadores do que foi apagado, sem o
-              conteúdo, e &quot;Excluir conta&quot; apaga também esses identificadores. Cópias podem continuar por um tempo no histórico de recuperação do Neon e em cópias de
+              conteúdo (por até 13 meses), e &quot;Excluir conta&quot; apaga também esses identificadores e o contador
+              de gravações da conta. Cópias podem continuar por um tempo no histórico de recuperação do Neon e em cópias de
               segurança feitas para manutenção. O contador de tentativas por IP não é apagado com a conta. Sair ou
               excluir a conta também apaga deste navegador as mudanças que ainda não tinham sido salvas.
             </p>
