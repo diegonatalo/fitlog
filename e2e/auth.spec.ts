@@ -8,7 +8,7 @@ test("sem login, o app manda para entrar e volta para a página pedida depois", 
   await page.goto("/app/historico");
   await expect(page).toHaveURL("/entrar?de=%2Fapp%2Fhistorico");
 
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL("/app/historico");
@@ -18,8 +18,8 @@ test("sem login, o app manda para entrar e volta para a página pedida depois", 
 test("cria a conta pela tela, os dados ficam na conta e voltam ao entrar de novo", async ({ page }) => {
   const email = uniqueEmail();
   await page.goto("/cadastro");
-  await page.getByLabel("Nome").fill("Ana");
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Ana");
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page).toHaveURL("/app");
@@ -39,7 +39,7 @@ test("cria a conta pela tela, os dados ficam na conta e voltam ao entrar de novo
   await page.goto("/app");
   await expect(page).toHaveURL("/entrar");
 
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL("/app");
@@ -51,7 +51,7 @@ test("senha errada mostra o erro e não entra", async ({ page, baseURL }) => {
   const email = await signUpByApi(page.request, baseURL!);
   await page.context().clearCookies();
   await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill("senha-errada-000");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("E-mail ou senha incorretos.");
@@ -62,8 +62,8 @@ test("não cria duas contas com o mesmo e-mail", async ({ page, baseURL }) => {
   const email = await signUpByApi(page.request, baseURL!);
   await page.context().clearCookies();
   await page.goto("/cadastro");
-  await page.getByLabel("Nome").fill("Outra pessoa");
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("textbox", { name: "Nome", exact: true }).fill("Outra pessoa");
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Criar conta" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Já existe uma conta com esse e-mail");
@@ -95,7 +95,7 @@ test("excluir a conta apaga tudo e não deixa entrar de novo", async ({ page, ba
   await expect(page).toHaveURL("/");
 
   await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(email);
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
   await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("E-mail ou senha incorretos.");

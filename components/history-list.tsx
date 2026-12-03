@@ -1,4 +1,6 @@
-import { useState } from "react";
+"use client";
+
+import { useId, useState } from "react";
 import type { WorkoutSet } from "@/types";
 import { dateKey, parseKey } from "@/lib/dates";
 import { formatSet } from "@/lib/format";
@@ -16,6 +18,7 @@ const MONTH = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "O
 
 /** Os registros de um exercício, um card por dia, com cada série como um chip que abre a edição. */
 export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps) => {
+  const titleId = useId();
   const [editing, setEditing] = useState<WorkoutSet | null>(null);
   const records = recordIds(sets);
 
@@ -29,9 +32,9 @@ export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps
   }
 
   return (
-    <section aria-labelledby="registros" className="flex flex-col gap-2.5">
+    <section aria-labelledby={titleId} className="flex flex-col gap-2.5">
       <h2
-        id="registros"
+        id={titleId}
         className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground"
       >
         Registros

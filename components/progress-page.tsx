@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { CaretRightIcon, FireIcon, TrophyIcon } from "@phosphor-icons/react";
 import { Link } from "@/lib/router";
 import { cn } from "@/lib/cn";
@@ -30,6 +30,9 @@ const shortVolume = (kg: number) =>
   kg >= 1000 ? `${(kg / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} t` : `${kg.toLocaleString("pt-BR")}`;
 
 export const ProgressPage = () => {
+  const volumeId = useId();
+  const consistencyId = useId();
+  const recordsId = useId();
   const store = useStore();
   const today = useToday();
 
@@ -54,10 +57,10 @@ export const ProgressPage = () => {
   return (
     // telas largas: volume e consistência lado a lado, recordes numa tabela embaixo
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-5">
-      <section aria-labelledby="volume" className={card}>
+      <section aria-labelledby={volumeId} className={card}>
         <div className="flex items-end justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <h2 id="volume" className="text-xs font-semibold text-muted-foreground">
+            <h2 id={volumeId} className="text-xs font-semibold text-muted-foreground">
               Volume nas últimas {VOLUME_WEEKS} semanas
             </h2>
             <p className="font-mono text-4xl leading-none font-bold lg:text-5xl">
@@ -106,9 +109,9 @@ export const ProgressPage = () => {
         </ol>
       </section>
 
-      <section aria-labelledby="consistencia" className={cn(card, "flex flex-col gap-4")}>
+      <section aria-labelledby={consistencyId} className={cn(card, "flex flex-col gap-4")}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="consistencia" className="text-xs font-semibold text-muted-foreground">
+          <h2 id={consistencyId} className="text-xs font-semibold text-muted-foreground">
             Consistência · {GRID_WEEKS} semanas
           </h2>
           <p className="flex items-center gap-1 text-[13px] font-bold">
@@ -139,11 +142,11 @@ export const ProgressPage = () => {
       </section>
 
       <section
-        aria-labelledby="recordes"
+        aria-labelledby={recordsId}
         className="mt-3 flex flex-col gap-2.5 lg:col-span-2 lg:mt-0 lg:gap-0 lg:overflow-hidden lg:rounded-[28px] lg:border lg:border-border lg:bg-card"
       >
         <h2
-          id="recordes"
+          id={recordsId}
           className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground lg:px-6 lg:pt-5 lg:pb-3"
         >
           Recordes recentes
