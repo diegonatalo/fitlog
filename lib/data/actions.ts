@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   cardioSessions,
@@ -21,7 +21,6 @@ import {
 import { clampRest } from "@/lib/rest";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import {
-  DELETED_KEEP_MS,
   atRecordLimit,
   isStaleCreate,
   normalizeCardioProfile,
@@ -42,6 +41,7 @@ import {
   workoutFromRow,
   workoutToRow,
 } from "./rows";
+import { pruneDeletedRecords } from "./deleted-records";
 import { countWrite } from "./write-limit";
 
 /*
@@ -80,7 +80,7 @@ function validId(id: unknown): string {
  * navegador, a resposta é "signed-out": a mudança espera na fila até a pessoa entrar de
  * novo. Passando do limite de gravações, "limited": ela espera e vai de novo.
  */
-async function write(owner: unknown, run: (userId: string) => Promise<SaveResult | void>): Promise<SaveResult> {
+async function requireUserWrite(owner: unknown, run: (userId: string) => Promise<SaveResult | void>): Promise<SaveResult> {
   const user = await getCurrentUser();
   if (!user || user.id !== owner) return "signed-out";
   if (!(await countWrite(user.id))) return "limited";
@@ -125,20 +125,12 @@ async function isFull(tx: Tx, userId: string, kind: RecordKind) {
 }
 
 /**
- * Apaga as marcas mais velhas que DELETED_KEEP_MS, de todas as contas (o índice por data
- * deixa isso barato). Roda a cada exclusão: sem cron nem segredo a mais.
- */
-async function pruneDeleted(tx: Tx) {
-  await tx.delete(deletedRecords).where(lt(deletedRecords.deletedAt, new Date(Date.now() - DELETED_KEEP_MS)));
-}
-
-/**
  * Guarda os ids apagados. Um "criar" que chega depois do "apagar" (de uma aba que
  * estava sem sinal, ou da fila de uma aba fechada adotada por outra) é recusado em
  * vez de trazer o registro de volta.
  */
 async function bury(tx: Tx, userId: string, ids: string[]) {
-  await pruneDeleted(tx);
+  await pruneDeletedRecords(tx);
   if (ids.length === 0) return;
   await tx
     .insert(deletedRecords)
@@ -186,7 +178,7 @@ async function sessionExists(tx: Tx, userId: string, id: string) {
 }
 
 export async function saveSet(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const next = valid(normalizeSet(input));
     // o "antes" e o que está salvo podem ser séries antigas: só se arrumam, sem recusar
     const base = previous(before, (value) => normalizeSet(value, { strict: false }));
@@ -216,7 +208,7 @@ export async function saveSet(owner: unknown, input: unknown, before?: unknown):
 }
 
 export async function deleteSet(owner: unknown, id: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const setId = validId(id);
     await withAccountLock(userId, (tx) => deleteRows(tx, userId, workoutSets, [setId]));
   });
@@ -225,7 +217,7 @@ export async function deleteSet(owner: unknown, id: unknown): Promise<SaveResult
 /* ---------- Workouts ---------- */
 
 export async function saveWorkout(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const next = valid(normalizeWorkout(input));
     const base = previous(before, normalizeWorkout);
     return withAccountLock(userId, async (tx) => {
@@ -249,7 +241,7 @@ export async function saveWorkout(owner: unknown, input: unknown, before?: unkno
 
 /** Apaga o treino e tira da agenda salva, que pode ser mais nova que a da tela. */
 export async function deleteWorkout(owner: unknown, id: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const workoutId = validId(id);
     await withAccountLock(userId, async (tx, settings) => {
       await deleteRows(tx, userId, workouts, [workoutId]);
@@ -272,7 +264,7 @@ async function hasActiveSession(tx: Tx, userId: string) {
 }
 
 export async function saveSession(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const next = valid(normalizeSession(input));
     const base = previous(before, normalizeSession);
     return withAccountLock(userId, async (tx) => {
@@ -301,7 +293,7 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
 
 /** Apaga a sessão e as séries feitas nela. */
 export async function deleteSession(owner: unknown, id: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const sessionId = validId(id);
     await withAccountLock(userId, async (tx) => {
       const sets = await tx
@@ -317,7 +309,7 @@ export async function deleteSession(owner: unknown, id: unknown): Promise<SaveRe
 /* ---------- Cardio ---------- */
 
 export async function saveCardioSession(owner: unknown, input: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const row = cardioToRow(userId, valid(normalizeCardioSession(input)));
     return withAccountLock(userId, async (tx) => {
       const [saved] = await tx
@@ -336,7 +328,7 @@ export async function saveCardioSession(owner: unknown, input: unknown): Promise
 }
 
 export async function deleteCardioSession(owner: unknown, id: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const sessionId = validId(id);
     await withAccountLock(userId, (tx) => deleteRows(tx, userId, cardioSessions, [sessionId]));
   });
@@ -345,7 +337,7 @@ export async function deleteCardioSession(owner: unknown, id: unknown): Promise<
 /* ---------- Preferences ---------- */
 
 export async function saveSchedule(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     // sem o "antes" (aba de uma versão antiga), não dá para saber o que mudou
     if (before === undefined) return "conflict";
     const [base, next] = [normalizeSchedule(before), normalizeSchedule(input)];
@@ -362,7 +354,7 @@ export async function saveSchedule(owner: unknown, input: unknown, before?: unkn
 }
 
 export async function saveCardioProfile(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     const next = valid(normalizeCardioProfile(input));
     const base = previous(before, normalizeCardioProfile);
     return withAccountLock(userId, async (tx, settings) => {
@@ -375,7 +367,7 @@ export async function saveCardioProfile(owner: unknown, input: unknown, before?:
 }
 
 export async function saveRestSeconds(owner: unknown, input: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     if (typeof input !== "number" || !Number.isFinite(input)) throw new InvalidInput("Dados inválidos.");
     await db
       .update(userSettings)
@@ -388,9 +380,9 @@ export async function saveRestSeconds(owner: unknown, input: unknown): Promise<S
 
 /** "Apagar todos os dados": limpa os registros e mantém a conta e o descanso. */
 export async function clearAllData(owner: unknown): Promise<SaveResult> {
-  return write(owner, async (userId) => {
+  return requireUserWrite(owner, async (userId) => {
     await withAccountLock(userId, async (tx) => {
-      await pruneDeleted(tx);
+      await pruneDeletedRecords(tx);
       for (const table of [workoutSets, workouts, workoutSessions, cardioSessions]) {
         // os ids ficam guardados, para um "criar" antigo na fila não trazer nada de volta
         await tx
