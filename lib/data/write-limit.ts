@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { rateLimit } from "@/lib/db/schema";
@@ -22,7 +23,9 @@ export async function countWrite(userId: string, now = Date.now()): Promise<bool
   const expired = sql`${rateLimit.lastRequest} <= ${now - WRITE_LIMIT.windowMs}`;
   const [row] = await db
     .insert(rateLimit)
-    .values({ id: key, key, count: 1, lastRequest: now })
+    .values({ id: randomUUID(), key, count: 1, lastRequest: now })
+    // `id` aleatório: só a `key` decide o conflito (com `id = key`, duas primeiras
+    // gravações simultâneas colidiam também na chave primária e uma falhava)
     .onConflictDoUpdate({
       target: rateLimit.key,
       set: {
