@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DELETED_KEEP_MS,
   LIMITS,
   RECORD_LIMITS,
+  STALE_CREATE_MS,
+  WRITE_LIMIT,
   atRecordLimit,
+  isStaleCreate,
   normalizeCardioProfile,
   normalizeCardioSession,
   normalizeSchedule,
@@ -245,6 +249,22 @@ describe("limites", () => {
     expect(atRecordLimit("sets", RECORD_LIMITS.sets)).toBe(true);
     expect(atRecordLimit("cardioSessions", 0)).toBe(false);
     expect(atRecordLimit("cardioSessions", RECORD_LIMITS.cardioSessions + 10)).toBe(true);
+  });
+
+  it("um registro novo criado há mais de um ano é velho demais para ser aceito", () => {
+    const now = Date.UTC(2026, 11, 3);
+    expect(isStaleCreate(now, now)).toBe(false);
+    expect(isStaleCreate(now - STALE_CREATE_MS, now)).toBe(false);
+    expect(isStaleCreate(now - STALE_CREATE_MS - 1, now)).toBe(true);
+  });
+
+  it("a marca do apagado dura mais que o prazo do registro novo, com folga para relógio atrasado", () => {
+    expect(DELETED_KEEP_MS - STALE_CREATE_MS).toBeGreaterThanOrEqual(30 * 24 * 60 * 60 * 1000);
+  });
+
+  it("o limite de gravações passa de uma série a cada poucos segundos", () => {
+    // 20 séries por minuto, cada uma com a edição da sessão, ainda cabem com folga
+    expect(WRITE_LIMIT.max / (WRITE_LIMIT.windowMs / 60_000)).toBeGreaterThanOrEqual(40 * 5);
   });
 
   it("recusa ids mais longos que o limite", () => {

@@ -1,0 +1,134 @@
+import { test, type Page } from "@playwright/test";
+import { WRITE_LIMIT } from "@/lib/schema";
+import { PASSWORD, expect, saved, signUpByApi, title, withDatabase } from "./fixtures";
+
+// O que o servidor responde além de "salvo": recusas finais, o limite de gravações por
+// conta e a limpeza das marcas de registros apagados.
+
+const PREFIX = "fitlog:pending-saves:v1";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Abre o app numa conta nova e devolve o id dela. */
+const openAccount = async (page: Page, baseURL: string) => {
+  const email = await signUpByApi(page.request, baseURL);
+  await page.goto("/app/treinos");
+  await expect(title(page, "Treinos")).toBeVisible();
+  return withDatabase(async (db) => {
+    const { rows } = await db.query<{ id: string }>(`select id from "user" where email = $1`, [email]);
+    return rows[0].id;
+  });
+};
+
+/** Deixa no navegador a fila de uma aba que fechou, que a aba aberta adota e envia. */
+const leaveQueue = async (page: Page, owner: string, ops: unknown[]) => {
+  await page.evaluate(
+    ([key, value]) => localStorage.setItem(key, value),
+    [`${PREFIX}:aba-fechada`, JSON.stringify({ owner, ops })],
+  );
+  await page.reload();
+};
+
+const queues = (page: Page) =>
+  page.evaluate((prefix) => Object.keys(localStorage).filter((key) => key.startsWith(prefix)), PREFIX);
+
+const alert = (page: Page) => page.getByRole("main").getByRole("alert");
+
+const workout = (id: string, name: string, createdAt: number) => ({ id, name, exerciseIds: [], createdAt });
+
+test("dado recusado sai da fila com um aviso e não trava as mudanças seguintes", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  await leaveQueue(page, owner, [
+    // exercício fora do catálogo: o servidor responde "invalid" em vez de lançar exceção
+    {
+      method: "saveSet",
+      args: [{ id: "serie-invalida", exerciseId: "nao-existe", loadType: "weight", load: 10, reps: 5, createdAt: Date.now() }],
+    },
+    { method: "saveWorkout", args: [workout("treino-depois", "Treino depois da recusa", Date.now())] },
+  ]);
+
+  await expect(alert(page)).toContainText("o servidor a recusou");
+  await expect(alert(page).getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+  await saved(page);
+  await expect.poll(() => queues(page)).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Treino depois da recusa/ })).toBeVisible();
+});
+
+test("um registro novo criado há mais de um ano não é aceito", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  await leaveQueue(page, owner, [
+    { method: "saveWorkout", args: [workout("treino-velho", "Treino de outra época", Date.now() - 400 * DAY_MS)] },
+  ]);
+
+  await expect(alert(page)).toContainText("mudou em outro aparelho");
+  await saved(page);
+  await page.reload();
+  await expect(title(page, "Treinos")).toBeVisible();
+  await expect(page.getByText("Treino de outra época")).toHaveCount(0);
+});
+
+test("passando do limite de gravações, a mudança espera e é salva depois", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  const key = `fitlog:writes:${owner}`;
+  await withDatabase((db) =>
+    db.query(
+      `insert into rate_limit (id, key, count, last_request) values ($1, $1, $2, $3)
+       on conflict (key) do update set count = excluded.count, last_request = excluded.last_request`,
+      [key, WRITE_LIMIT.max, Date.now()],
+    ),
+  );
+
+  await page.goto("/app/treino/novo");
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill("Treino na espera");
+  await page.getByRole("textbox", { name: "Buscar exercício" }).fill("Supino reto");
+  await page.getByRole("button", { name: /Supino reto/, pressed: false }).first().click();
+  await page.getByRole("button", { name: "Criar treino" }).click();
+  await expect(alert(page)).toContainText("Muitas mudanças em pouco tempo");
+
+  // a janela acaba: a próxima tentativa passa
+  await withDatabase((db) => db.query(`update rate_limit set last_request = 0 where key = $1`, [key]));
+  await alert(page).getByRole("button", { name: "Tentar de novo" }).click();
+  await saved(page);
+  await page.goto("/app/treinos");
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Treino na espera/ })).toBeVisible();
+
+  // excluir a conta apaga também a contagem (a linha não tem chave estrangeira)
+  await page.goto("/app/ajustes");
+  await page.getByRole("button", { name: "Excluir conta" }).click();
+  await page.getByRole("alertdialog").getByLabel("Sua senha").fill(PASSWORD);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir conta" }).click();
+  await expect(page).toHaveURL("/");
+  const left = await withDatabase((db) => db.query(`select 1 from rate_limit where key = $1`, [key]));
+  expect(left.rowCount).toBe(0);
+});
+
+test("apagar guarda a marca do apagado e limpa as marcas antigas", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  await withDatabase((db) =>
+    db.query(
+      `insert into deleted_records (user_id, id, deleted_at) values
+         ($1, 'marca-velha', now() - interval '2 years'), ($1, 'marca-recente', now() - interval '6 months')`,
+      [owner],
+    ),
+  );
+
+  await page.getByRole("link", { name: /Push/ }).click();
+  await page.getByRole("button", { name: "Excluir treino" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
+  await expect(title(page, "Treinos")).toBeVisible();
+  await saved(page);
+
+  const marks = await withDatabase(async (db) => {
+    const { rows } = await db.query<{ id: string }>(
+      `select id from deleted_records where user_id = $1 and id like 'marca-%' order by id`,
+      [owner],
+    );
+    const { rows: all } = await db.query(`select 1 from deleted_records where user_id = $1`, [owner]);
+    return { kept: rows.map((row) => row.id), total: all.length };
+  });
+  expect(marks.kept).toEqual(["marca-recente"]);
+  // a recente e a do treino apagado agora
+  expect(marks.total).toBe(2);
+});

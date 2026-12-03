@@ -244,6 +244,45 @@ describe("useWorkoutStore: sessões", () => {
   });
 });
 
+describe("useWorkoutStore: sessão recusada", () => {
+  it("outro aparelho já tinha uma sessão aberta: a daqui sai da tela e as séries ficam sem sessão", async () => {
+    const { store, persist } = setup();
+    let finish: (result: "conflict") => void = () => {};
+    vi.mocked(persist.saveSession).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    let id = "";
+    act(() => {
+      id = store.current.startSession(null).id;
+    });
+    act(() => {
+      store.current.addSet("supino-reto", "barbell", "weight", 40, 10, id);
+    });
+    expect(store.current.activeSession?.id).toBe(id);
+
+    await act(async () => finish("conflict"));
+    await flush();
+    expect(store.current.sessionRefused).toBe(true);
+    expect(store.current.sessions).toEqual([]);
+    expect(store.current.activeSession).toBeNull();
+    expect(store.current.sets).toHaveLength(1);
+    expect(store.current.sets[0].sessionId).toBeUndefined();
+    expect(store.current.setsByExercise.get("supino-reto")).toHaveLength(1);
+  });
+
+  it("o conflito de uma edição da sessão não a tira da tela", async () => {
+    const { store, persist } = setup();
+    let id = "";
+    act(() => {
+      id = store.current.startSession(null).id;
+    });
+    await flush();
+    vi.mocked(persist.saveSession).mockResolvedValueOnce("conflict");
+    act(() => store.current.updateSession(id, { note: "nota" }));
+    await waitFor(() => expect(store.current.syncConflict).toBe(true));
+    expect(store.current.sessionRefused).toBe(false);
+    expect(store.current.sessions.map((s) => s.id)).toEqual([id]);
+  });
+});
+
 describe("useWorkoutStore: cardio", () => {
   it("salva sessões e o perfil, e remove sessões", async () => {
     const { store, persist } = setup();
@@ -353,6 +392,33 @@ describe("useWorkoutStore: geral", () => {
     await flush();
     expect(persist.saveWorkout).toHaveBeenCalledTimes(2);
     expect(store.current.syncError).toBe(false);
+    expect(store.current.saving).toBe(false);
+  });
+
+  it("dado recusado pelo servidor avisa com syncInvalid e não tenta de novo", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.saveWorkout).mockResolvedValueOnce("invalid");
+    act(() => {
+      store.current.addWorkout("Peito", []);
+    });
+    await waitFor(() => expect(store.current.syncInvalid).toBe(true));
+    expect(store.current.syncError).toBe(false);
+    expect(store.current.saving).toBe(false);
+    expect(persist.saveWorkout).toHaveBeenCalledTimes(1);
+  });
+
+  it("fora da conta, a mudança espera (syncFailure) e é salva ao tentar de novo", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.saveWorkout).mockResolvedValueOnce("signed-out");
+    act(() => {
+      store.current.addWorkout("Peito", []);
+    });
+    await waitFor(() => expect(store.current.syncFailure).toBe("signed-out"));
+    expect(store.current.saving).toBe(true);
+    act(() => store.current.retrySync());
+    await flush();
+    expect(persist.saveWorkout).toHaveBeenCalledTimes(2);
+    expect(store.current.syncFailure).toBeNull();
     expect(store.current.saving).toBe(false);
   });
 

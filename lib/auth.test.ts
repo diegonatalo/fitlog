@@ -8,6 +8,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {} }));
+// a contagem de gravações da conta (rate_limit) sai junto com a conta
+const forgetWrites = vi.hoisted(() => vi.fn<(userId: string) => Promise<void>>(async () => {}));
+vi.mock("@/lib/data/write-limit", () => ({ forgetWrites }));
 
 const store = vi.hoisted(() => ({}) as Record<string, Record<string, unknown>[]>);
 vi.mock("better-auth/adapters/drizzle", async () => {
@@ -96,7 +99,9 @@ describe("excluir a conta", () => {
 
   it("com a senha certa, apaga a conta", async () => {
     const { cookie } = await signUp();
+    const [{ id }] = users();
     expect((await remove({ password: PASSWORD }, cookie)).status).toBe(200);
     expect(users()).toHaveLength(0);
+    expect(forgetWrites).toHaveBeenCalledWith(id);
   });
 });

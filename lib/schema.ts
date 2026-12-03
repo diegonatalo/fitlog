@@ -56,6 +56,33 @@ export type RecordKind = keyof typeof RECORD_LIMITS;
 /** Whether one more record of this kind would go over the account's limit. */
 export const atRecordLimit = (kind: RecordKind, count: number) => count >= RECORD_LIMITS[kind];
 
+/**
+ * How many saves (any Server Action that writes) one account makes per window, counted
+ * in the database (`rate_limit`, the same table as the login limit) so every server
+ * instance shares the count. Far above real use: a set every few seconds is 20 a minute,
+ * and a queue kept offline for a whole workout is replayed in well under 300 saves.
+ * Past it, the save waits and is sent again; nothing is lost.
+ */
+export const WRITE_LIMIT = { windowMs: 60_000, max: 300 } as const;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * A new record created on a device longer ago than this is refused as a conflict. A
+ * create only arrives that late from a queue left in a browser for a year, and by then
+ * the id of a record deleted since might no longer be in `deleted_records`.
+ */
+export const STALE_CREATE_MS = 365 * DAY_MS;
+
+/**
+ * How long the id of a deleted record stays in `deleted_records`: a month past
+ * STALE_CREATE_MS, for a device clock that is behind. Older ids are pruned.
+ */
+export const DELETED_KEEP_MS = STALE_CREATE_MS + 30 * DAY_MS;
+
+/** Whether a new record created at `createdAt` is too old to be accepted (STALE_CREATE_MS). */
+export const isStaleCreate = (createdAt: number, now: number) => createdAt < now - STALE_CREATE_MS;
+
 type Raw = Record<string, unknown>;
 
 const isRecord = (v: unknown): v is Raw =>
@@ -78,7 +105,6 @@ const num = (v: unknown): number | null =>
 
 /** O app começou bem depois disto: datas anteriores não vêm dele. */
 const EARLIEST = Date.UTC(2000, 0, 1);
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Um instante em ms, trazido para entre 2000 e amanhã. Um número absurdo (1e20) virava

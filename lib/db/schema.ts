@@ -86,8 +86,9 @@ export const verification = pgTable(
 );
 
 /**
- * Tentativas de login e cadastro por IP. No banco, e não na memória, para o
- * limite valer entre todas as instâncias do servidor na Vercel.
+ * Tentativas de login e cadastro por IP e, com chave própria, as gravações de cada
+ * conta (lib/data/write-limit.ts). No banco, e não na memória, para o limite valer
+ * entre todas as instâncias do servidor na Vercel.
  */
 export const rateLimit = pgTable("rate_limit", {
   id: text("id").primaryKey(),
@@ -186,6 +187,7 @@ export const userSettings = pgTable("user_settings", {
  * the delete and sent later (a tab that was offline, or a queue adopted from a closed
  * tab) would create the record again: saving something new with one of these ids is
  * refused instead. Ids are random, so a real new record never reuses one.
+ * Ids older than DELETED_KEEP_MS (lib/schema.ts) are pruned on each delete, by date.
  */
 export const deletedRecords = pgTable(
   "deleted_records",
@@ -194,5 +196,5 @@ export const deletedRecords = pgTable(
     id: text("id").notNull(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.id] })],
+  (t) => [primaryKey({ columns: [t.userId, t.id] }), index("deleted_records_deleted_at_idx").on(t.deletedAt)],
 );

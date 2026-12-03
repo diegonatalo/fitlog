@@ -3,11 +3,19 @@ import { LIMITS } from "@/lib/schema";
 import { CONFLICT, mergeList, mergeRecord, pick, same } from "@/lib/three-way";
 
 /**
- * `conflict`: another device changed the same thing, and nothing was saved.
- * `full`: the account reached its record limit (RECORD_LIMITS), and the new record was not saved.
- * Both are final answers: sending the same change again would get the same one.
+ * What a Server Action answers (lib/save-queue.ts decides what to do with each one).
+ *
+ * Final answers, where sending the same change again would get the same one:
+ * - `conflict`: another device changed the same thing, and nothing was saved.
+ * - `full`: the account reached its record limit (RECORD_LIMITS), and the new record was not saved.
+ * - `invalid`: the server refused the data, and nothing was saved.
+ *
+ * Answers that pass with time, where the change waits and is sent again:
+ * - `limited`: too many saves in a short time (WRITE_LIMIT).
+ * - `signed-out`: this browser is no longer signed in to the account of the screen
+ *   (the session expired, or another account signed in).
  */
-export type SaveResult = "saved" | "conflict" | "full";
+export type SaveResult = "saved" | "conflict" | "full" | "invalid" | "limited" | "signed-out";
 
 export const mergeSet = mergeRecord<WorkoutSet>;
 
