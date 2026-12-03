@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   CaretRightIcon,
   MagnifyingGlassIcon,
@@ -18,6 +18,7 @@ import { bestSet } from "@/lib/stats";
 import { useStore } from "@/hooks/use-store";
 
 export const LibraryPage = () => {
+  const groupId = useId();
   const store = useStore();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<MuscleGroup | "all">("all");
@@ -91,9 +92,9 @@ export const LibraryPage = () => {
       ) : (
         <div className="flex flex-col gap-6">
           {groups.map((g) => (
-            <section key={g.value} aria-labelledby={`grupo-${g.value}`}>
+            <section key={g.value} aria-labelledby={`${groupId}-${g.value}`}>
               <h2
-                id={`grupo-${g.value}`}
+                id={`${groupId}-${g.value}`}
                 className="mb-2.5 flex justify-between font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground"
               >
                 <span>{g.label}</span>

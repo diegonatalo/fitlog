@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { CaretRightIcon, PlayIcon, TrophyIcon } from "@phosphor-icons/react";
 import { Link, useNavigate } from "@/lib/router";
 import type { MuscleGroup } from "@/types";
@@ -20,6 +20,7 @@ import { weekStrip } from "@/lib/week";
 import { cn } from "@/lib/cn";
 
 export const HomePage = () => {
+  const progressTitleId = useId();
   const store = useStore();
   const navigate = useNavigate();
   const today = useToday();
@@ -171,9 +172,9 @@ export const HomePage = () => {
       )}
 
       {stats && (
-        <section aria-labelledby="progresso" className="mt-3 flex flex-col gap-3 lg:mt-0">
+        <section aria-labelledby={progressTitleId} className="mt-3 flex flex-col gap-3 lg:mt-0">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="progresso" className="text-xl font-extrabold font-stretch-semi-expanded">
+            <h2 id={progressTitleId} className="text-xl font-extrabold font-stretch-semi-expanded">
               Seu ritmo
             </h2>
             {hasData && (

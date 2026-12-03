@@ -13,6 +13,7 @@ import { BrandLink } from "@/components/landing/brand-link";
 import { LandingThemeToggle } from "@/components/landing/landing-theme-toggle";
 import { Logo } from "@/components/logo";
 import { SiteFooter } from "@/components/site-footer";
+import { InPageLink } from "@/components/skip-link";
 import {
   FACTS,
   FAQ,
@@ -68,15 +69,15 @@ export const LandingPage = () => (
     <header className={`${WRAP} flex flex-wrap items-center gap-4 py-5`}>
       <BrandLink />
       <nav aria-label="Seções" className="flex flex-1 justify-center gap-6 text-sm font-semibold max-md:hidden">
-        <a href="#como-funciona" className="text-muted-foreground hover:text-foreground">
+        <InPageLink href="#como-funciona" className="text-muted-foreground hover:text-foreground">
           Como funciona
-        </a>
-        <a href="#recursos" className="text-muted-foreground hover:text-foreground">
+        </InPageLink>
+        <InPageLink href="#recursos" className="text-muted-foreground hover:text-foreground">
           Recursos
-        </a>
-        <a href="#perguntas" className="text-muted-foreground hover:text-foreground">
+        </InPageLink>
+        <InPageLink href="#perguntas" className="text-muted-foreground hover:text-foreground">
           Perguntas
-        </a>
+        </InPageLink>
       </nav>
       <div className="ml-auto flex items-center gap-2">
         <LandingThemeToggle className="bg-card text-foreground hover:bg-muted" />
@@ -90,13 +91,12 @@ export const LandingPage = () => (
     </header>
 
     <main id="conteudo" className="flex flex-1 flex-col">
-      <section className={`${WRAP} flex flex-wrap items-center gap-14 pt-12 pb-18`} aria-labelledby="titulo">
+      <section className={`${WRAP} flex flex-wrap items-center gap-14 pt-12 pb-18`} aria-label={HERO.title}>
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-6">
           <p className="flex items-center gap-2 font-mono text-[13px] font-bold uppercase tracking-[0.12em] text-accent-text">
             <span aria-hidden="true">●</span> {HERO.kicker}
           </p>
           <h1
-            id="titulo"
             className="text-[clamp(2.6rem,6vw,4.75rem)] leading-[0.98] font-extrabold tracking-tight text-balance font-stretch-expanded"
           >
             {HERO.title}
@@ -107,12 +107,12 @@ export const LandingPage = () => (
               Abrir o app
               <ArrowRightIcon size={18} weight="bold" aria-hidden="true" />
             </Link>
-            <a
+            <InPageLink
               href="#como-funciona"
               className="inline-flex h-15 items-center rounded-[18px] border border-input px-6 font-bold hover:bg-muted"
             >
               Como funciona
-            </a>
+            </InPageLink>
           </div>
           <p className="text-sm text-muted-foreground">{HERO.note}</p>
         </div>
@@ -167,8 +167,8 @@ export const LandingPage = () => (
         </ul>
       </div>
 
-      <section id="como-funciona" className={`${WRAP} scroll-mt-6 pt-24`} aria-labelledby="titulo-como">
-        <h2 id="titulo-como" className={`${SECTION_TITLE} mb-10`}>
+      <section id="como-funciona" className={`${WRAP} scroll-mt-6 pt-24`} aria-label="Como funciona">
+        <h2 className={`${SECTION_TITLE} mb-10`}>
           Como funciona
         </h2>
         <ol className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-4">
@@ -182,8 +182,8 @@ export const LandingPage = () => (
         </ol>
       </section>
 
-      <section id="recursos" className={`${WRAP} scroll-mt-6 pt-24`} aria-labelledby="titulo-recursos">
-        <h2 id="titulo-recursos" className={`${SECTION_TITLE} mb-10`}>
+      <section id="recursos" className={`${WRAP} scroll-mt-6 pt-24`} aria-label="Recursos">
+        <h2 className={`${SECTION_TITLE} mb-10`}>
           Recursos
         </h2>
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] border-t border-l border-border">
@@ -202,8 +202,8 @@ export const LandingPage = () => (
         </ul>
       </section>
 
-      <section className={`${WRAP} pt-24`} aria-labelledby="titulo-telas">
-        <h2 id="titulo-telas" className={`${SECTION_TITLE} mb-10`}>
+      <section className={`${WRAP} pt-24`} aria-label={GALLERY_TITLE}>
+        <h2 className={`${SECTION_TITLE} mb-10`}>
           {GALLERY_TITLE}
         </h2>
         <div className="flex flex-wrap justify-center gap-6">
@@ -234,8 +234,8 @@ export const LandingPage = () => (
         </div>
       </section>
 
-      <section id="perguntas" className="mx-auto w-full max-w-[860px] scroll-mt-6 px-6 pt-24" aria-labelledby="titulo-faq">
-        <h2 id="titulo-faq" className={`${SECTION_TITLE} mb-8`}>
+      <section id="perguntas" className="mx-auto w-full max-w-[860px] scroll-mt-6 px-6 pt-24" aria-label="Perguntas">
+        <h2 className={`${SECTION_TITLE} mb-8`}>
           Perguntas
         </h2>
         <div className="flex flex-col gap-2.5">
@@ -253,10 +253,9 @@ export const LandingPage = () => (
         </div>
       </section>
 
-      <section className={`${WRAP} pt-24`} aria-labelledby="titulo-final">
+      <section className={`${WRAP} pt-24`} aria-label={FINAL_CTA.title}>
         <div className="flex flex-wrap items-end justify-between gap-7 rounded-[36px] bg-accent p-[clamp(32px,6vw,72px)] text-accent-foreground">
           <h2
-            id="titulo-final"
             className="max-w-2xl text-[clamp(2.2rem,5vw,4rem)] leading-[0.98] font-extrabold font-stretch-expanded"
           >
             {FINAL_CTA.title}
