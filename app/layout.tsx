@@ -5,6 +5,7 @@ import "./globals.css";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { THEME_COLORS, THEME_KEY } from "@/lib/storage";
 import { themeScript } from "@/lib/theme";
+import { SkipLink } from "@/components/skip-link";
 
 // "wdth" deixa usar a largura expandida nos títulos e na marca
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--nf-archivo", display: "swap" });
@@ -79,6 +80,7 @@ export default function RootLayout({
           {themeScript(THEME_KEY, THEME_COLORS)}
         </Script>
         <noscript>O FitLog precisa de JavaScript para funcionar.</noscript>
+        <SkipLink className="sr-only rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50" />
         {children}
       </body>
     </html>

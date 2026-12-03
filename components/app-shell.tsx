@@ -160,6 +160,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
       />
 
       <main
+        id="conteudo"
         className={cn(
           "mx-auto w-full max-w-2xl flex-1 px-4 pb-32 pt-4 md:pb-14",
           wide && "md:max-w-[1160px] md:px-10 md:pt-6",
