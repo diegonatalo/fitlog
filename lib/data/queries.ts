@@ -66,45 +66,50 @@ export async function loadAppData(userId: string): Promise<AppData> {
 /**
  * Os dados da conta, ou null quando ela ainda não tem a linha de ajustes.
  *
- * Os ajustes vêm antes do resto, de propósito: eles e os treinos de exemplo são
- * gravados na mesma transação, então ajustes presentes garantem que o resto já
- * está gravado. Lidos em paralelo (cada consulta numa conexão), a dos treinos
- * podia sair vazia antes do commit de outra primeira visita, e a dos ajustes
- * já encontrar a linha depois dele.
+ * Tudo num retrato só do banco: uma transação REPEATABLE READ READ ONLY, numa conexão,
+ * com as consultas em sequência. Em paralelo (cada consulta numa conexão do pool), um
+ * "apagar sessão" de outro aparelho entre elas trazia séries de uma sessão que já não
+ * existe, ou sessões sem as séries; e a dos treinos podia sair vazia antes do commit de
+ * outra primeira visita, com a dos ajustes já encontrando a linha depois dele.
+ *
+ * Os ajustes vêm primeiro: eles e os treinos de exemplo são gravados na mesma transação,
+ * então, no mesmo retrato, ajustes presentes garantem que o resto já está lá.
  */
 async function readAppData(userId: string): Promise<AppData | null> {
-  const [prefs] = await db.select().from(userSettings).where(eq(userSettings.userId, userId));
-  if (!prefs) return null;
-  const [sets, workoutRows, sessions, cardio] = await Promise.all([
-    db
-      .select()
-      .from(workoutSets)
-      .where(eq(workoutSets.userId, userId))
-      .orderBy(desc(workoutSets.createdAt)),
-    db
-      .select()
-      .from(workouts)
-      .where(eq(workouts.userId, userId))
-      .orderBy(desc(workouts.createdAt)),
-    db
-      .select()
-      .from(workoutSessions)
-      .where(eq(workoutSessions.userId, userId))
-      .orderBy(desc(workoutSessions.startedAt)),
-    db
-      .select()
-      .from(cardioSessions)
-      .where(eq(cardioSessions.userId, userId))
-      .orderBy(desc(cardioSessions.createdAt)),
-  ]);
-  return {
-    sets: sets.map(setFromRow),
-    workouts: workoutRows.map(workoutFromRow),
-    sessions: sessions.map(sessionFromRow),
-    cardioSessions: cardio.map(cardioFromRow),
-    cardioProfile: normalizeCardioProfile(prefs.cardioProfile),
-    schedule: normalizeSchedule(prefs.schedule),
-    restSeconds:
-      prefs.restSeconds != null ? clampRest(prefs.restSeconds) : DEFAULT_REST_SECONDS,
-  };
+  return db.transaction(
+    async (tx) => {
+      const [prefs] = await tx.select().from(userSettings).where(eq(userSettings.userId, userId));
+      if (!prefs) return null;
+      const sets = await tx
+        .select()
+        .from(workoutSets)
+        .where(eq(workoutSets.userId, userId))
+        .orderBy(desc(workoutSets.createdAt));
+      const workoutRows = await tx
+        .select()
+        .from(workouts)
+        .where(eq(workouts.userId, userId))
+        .orderBy(desc(workouts.createdAt));
+      const sessions = await tx
+        .select()
+        .from(workoutSessions)
+        .where(eq(workoutSessions.userId, userId))
+        .orderBy(desc(workoutSessions.startedAt));
+      const cardio = await tx
+        .select()
+        .from(cardioSessions)
+        .where(eq(cardioSessions.userId, userId))
+        .orderBy(desc(cardioSessions.createdAt));
+      return {
+        sets: sets.map(setFromRow),
+        workouts: workoutRows.map(workoutFromRow),
+        sessions: sessions.map(sessionFromRow),
+        cardioSessions: cardio.map(cardioFromRow),
+        cardioProfile: normalizeCardioProfile(prefs.cardioProfile),
+        schedule: normalizeSchedule(prefs.schedule),
+        restSeconds: prefs.restSeconds != null ? clampRest(prefs.restSeconds) : DEFAULT_REST_SECONDS,
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
