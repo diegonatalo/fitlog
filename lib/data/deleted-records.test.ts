@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { deletedRecords } from "@/lib/db/schema";
-import { DELETED_KEEP_MS } from "@/lib/schema";
+import { DELETED_KEEP_MS } from "@/lib/validation";
 
 vi.mock("server-only", () => ({}));
 

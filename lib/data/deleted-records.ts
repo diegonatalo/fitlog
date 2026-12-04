@@ -2,7 +2,7 @@ import "server-only";
 import { lt } from "drizzle-orm";
 import type { db } from "@/lib/db";
 import { deletedRecords } from "@/lib/db/schema";
-import { DELETED_KEEP_MS } from "@/lib/schema";
+import { DELETED_KEEP_MS } from "@/lib/validation";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

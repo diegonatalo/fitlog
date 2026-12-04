@@ -10,7 +10,7 @@ import { paths } from "@/lib/paths";
 import { formatClock, formatSet } from "@/lib/format";
 import { previousSessionSets } from "@/lib/workout-stats";
 import { isNewRecord } from "@/lib/stats";
-import { LIMITS } from "@/lib/schema";
+import { LIMITS } from "@/lib/validation";
 import { useStore } from "@/hooks/use-store";
 import { useNow } from "@/hooks/use-now";
 import { ConfirmDialog } from "@/components/confirm-dialog";

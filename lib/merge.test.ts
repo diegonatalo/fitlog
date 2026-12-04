@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mergeProfile, mergeSchedule, mergeSession, mergeSet, mergeWorkout } from "@/lib/merge";
-import { LIMITS } from "@/lib/schema";
+import { LIMITS } from "@/lib/validation";
 import type { Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
 
 const workout: Workout = { id: "w", name: "Push", exerciseIds: ["a", "b"], createdAt: 1 };

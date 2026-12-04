@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
 import { ACCOUNT_HEADER, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth-form";
 import { guardAccountRoutes, limitUser } from "@/lib/auth-guard";
-import { writeLimitKey } from "@/lib/schema";
+import { writeLimitKey } from "@/lib/validation";
 import { SITE_URL } from "@/lib/site";
 
 /**

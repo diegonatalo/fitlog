@@ -13,7 +13,7 @@ import { MuscleBadge } from "@/components/muscle-badge";
 import { EXERCISES, getExercise } from "@/lib/exercises";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
-import { LIMITS } from "@/lib/schema";
+import { LIMITS } from "@/lib/validation";
 import { useStore } from "@/hooks/use-store";
 
 export const WorkoutForm = () => {

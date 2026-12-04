@@ -4,7 +4,7 @@ import type { WorkoutSet } from "@/types";
 import { loadTypeMeta } from "@/types";
 import { cn } from "@/lib/cn";
 import { parseSetInput } from "@/lib/set-input";
-import { LIMITS } from "@/lib/schema";
+import { LIMITS } from "@/lib/validation";
 import { SetLimitNotice } from "./set-limit-notice";
 import { Stepper } from "./stepper";
 
