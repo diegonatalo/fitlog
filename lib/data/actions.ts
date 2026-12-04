@@ -22,18 +22,15 @@ import {
 import { clampRest } from "@/lib/rest";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import {
-  atRecordLimit,
-  isStaleCreate,
+  idSchema,
   normalizeCardioProfile,
   normalizeCardioSession,
   normalizeSchedule,
   normalizeSession,
   normalizeSet,
   normalizeWorkout,
-  type RecordKind,
-  WRITE_LIMIT,
-  writeLimitKey,
 } from "@/lib/schema";
+import { atRecordLimit, isStaleCreate, type RecordKind, WRITE_LIMIT, writeLimitKey } from "@/lib/validation";
 import { getCurrentUser } from "@/lib/session";
 import {
   cardioToRow,
@@ -73,8 +70,9 @@ function valid<T>(value: T | null): T {
 }
 
 function validId(id: unknown): string {
-  if (typeof id !== "string" || !id) throw new InvalidInput("Dados inválidos.");
-  return id;
+  const parsed = idSchema.safeParse(id);
+  if (!parsed.success) throw new InvalidInput("Dados inválidos.");
+  return parsed.data;
 }
 
 /**

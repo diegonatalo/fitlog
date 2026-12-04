@@ -1,5 +1,5 @@
 import { test, type Page } from "@playwright/test";
-import { WRITE_LIMIT, writeLimitKey } from "@/lib/schema";
+import { WRITE_LIMIT, writeLimitKey } from "@/lib/validation";
 import { PASSWORD, expect, saved, signUpByApi, title, withDatabase } from "./fixtures";
 
 // O que o servidor responde além de "salvo": recusas finais, o limite de gravações por

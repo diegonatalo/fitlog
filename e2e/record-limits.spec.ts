@@ -1,4 +1,4 @@
-import { RECORD_LIMITS } from "@/lib/schema";
+import { RECORD_LIMITS } from "@/lib/validation";
 import { test } from "@playwright/test";
 import { expect, saved, signUpByApi, title, withDatabase } from "./fixtures";
 

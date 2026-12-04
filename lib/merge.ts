@@ -1,5 +1,5 @@
 import type { CardioProfile, Plan, Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
-import { LIMITS } from "@/lib/schema";
+import { LIMITS } from "@/lib/validation";
 import { CONFLICT, mergeList, mergeRecord, pick, same } from "@/lib/three-way";
 
 /**
