@@ -1,6 +1,7 @@
 "use server";
 
 import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { consumeRateLimit } from "@/lib/account-rate-limit";
 import { db } from "@/lib/db";
 import {
   cardioSessions,
@@ -30,6 +31,8 @@ import {
   normalizeSet,
   normalizeWorkout,
   type RecordKind,
+  WRITE_LIMIT,
+  writeLimitKey,
 } from "@/lib/schema";
 import { getCurrentUser } from "@/lib/session";
 import {
@@ -42,7 +45,6 @@ import {
   workoutToRow,
 } from "./rows";
 import { pruneDeletedRecords } from "./deleted-records";
-import { countWrite } from "./write-limit";
 
 /*
  * Cada ação confere a sessão de novo e valida o que chegou: elas são endpoints
@@ -83,7 +85,7 @@ function validId(id: unknown): string {
 async function requireUserWrite(owner: unknown, run: (userId: string) => Promise<SaveResult | void>): Promise<SaveResult> {
   const user = await getCurrentUser();
   if (!user || user.id !== owner) return "signed-out";
-  if (!(await countWrite(user.id))) return "limited";
+  if (!(await consumeRateLimit(writeLimitKey(user.id), WRITE_LIMIT))) return "limited";
   try {
     return (await run(user.id)) ?? "saved";
   } catch (error) {

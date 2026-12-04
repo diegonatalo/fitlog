@@ -6,6 +6,7 @@ import {
   STALE_CREATE_MS,
   WRITE_LIMIT,
   atRecordLimit,
+  writeLimitKey,
   isStaleCreate,
   normalizeCardioProfile,
   normalizeCardioSession,
@@ -265,6 +266,10 @@ describe("limites", () => {
   it("o limite de gravações passa de uma série a cada poucos segundos", () => {
     // 20 séries por minuto, cada uma com a edição da sessão, ainda cabem com folga
     expect(WRITE_LIMIT.max / (WRITE_LIMIT.windowMs / 60_000)).toBeGreaterThanOrEqual(40 * 5);
+  });
+
+  it("o contador de gravações da conta tem chave própria do fitlog em rate_limit", () => {
+    expect(writeLimitKey("u1")).toBe("fitlog:writes:u1");
   });
 
   it("recusa ids mais longos que o limite", () => {

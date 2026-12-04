@@ -65,6 +65,9 @@ export const atRecordLimit = (kind: RecordKind, count: number) => count >= RECOR
  */
 export const WRITE_LIMIT = { windowMs: 60_000, max: 300 } as const;
 
+/** The account's counter in `rate_limit` (Better Auth's own keys start with an IP). */
+export const writeLimitKey = (userId: string) => `fitlog:writes:${userId}`;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**

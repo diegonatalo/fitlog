@@ -87,7 +87,7 @@ export const verification = pgTable(
 
 /**
  * Tentativas de login e cadastro por IP e, com chave própria, as gravações de cada
- * conta (lib/data/write-limit.ts). No banco, e não na memória, para o limite valer
+ * conta (lib/account-rate-limit.ts). No banco, e não na memória, para o limite valer
  * entre todas as instâncias do servidor na Vercel.
  */
 export const rateLimit = pgTable("rate_limit", {

@@ -1,5 +1,5 @@
 import { test, type Page } from "@playwright/test";
-import { WRITE_LIMIT } from "@/lib/schema";
+import { WRITE_LIMIT, writeLimitKey } from "@/lib/schema";
 import { PASSWORD, expect, saved, signUpByApi, title, withDatabase } from "./fixtures";
 
 // O que o servidor responde além de "salvo": recusas finais, o limite de gravações por
@@ -70,7 +70,7 @@ test("um registro novo criado há mais de um ano não é aceito", async ({ page,
 
 test("passando do limite de gravações, a mudança espera e é salva depois", async ({ page, baseURL }) => {
   const owner = await openAccount(page, baseURL!);
-  const key = `fitlog:writes:${owner}`;
+  const key = writeLimitKey(owner);
   await withDatabase((db) =>
     db.query(
       `insert into rate_limit (id, key, count, last_request) values ($1, $1, $2, $3)
