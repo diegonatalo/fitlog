@@ -2,11 +2,12 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { clearRateLimit } from "@/lib/account-rate-limit";
 import { db } from "@/lib/db";
-import { forgetWrites } from "@/lib/data/write-limit";
 import * as schema from "@/lib/db/schema";
 import { ACCOUNT_HEADER, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN } from "@/lib/auth-form";
 import { guardAccountRoutes, limitUser } from "@/lib/auth-guard";
+import { writeLimitKey } from "@/lib/schema";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -45,7 +46,7 @@ export const auth = betterAuth({
   },
   // excluir a conta apaga tudo em cascata (user_id nas tabelas do app); a contagem de
   // gravações (rate_limit) não tem chave estrangeira e sai aqui
-  user: { deleteUser: { enabled: true, afterDelete: (user) => forgetWrites(user.id) } },
+  user: { deleteUser: { enabled: true, afterDelete: (user) => clearRateLimit(writeLimitKey(user.id)) } },
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 dias
     updateAge: 60 * 60 * 24, // renova uma vez por dia de uso
