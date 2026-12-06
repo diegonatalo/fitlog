@@ -52,10 +52,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * A new record created on a device longer ago than this is refused as a conflict. A
- * create only arrives that late from a queue left in a browser for a year, and by then
- * the id of a record deleted since might no longer be in `deleted_records`.
+ * create only arrives that late from a queue left in a browser without signal for a
+ * month, and by then the id of a record deleted since might no longer be in
+ * `deleted_records`.
  */
-export const STALE_CREATE_MS = 365 * DAY_MS;
+export const STALE_CREATE_MS = 30 * DAY_MS;
 
 /**
  * How long the id of a deleted record stays in `deleted_records`: a month past

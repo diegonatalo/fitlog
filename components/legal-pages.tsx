@@ -68,7 +68,7 @@ export const PrivacyPage = () => (
                 Quando você apaga uma série, um treino, uma sessão ou um cardio, a conta guarda só o identificador
                 aleatório do que foi apagado e a data, sem o conteúdo, para uma mudança antiga que ainda estava a
                 caminho (de uma aba ou de um aparelho sem sinal) não trazer o registro de volta. Esses
-                identificadores são apagados sozinhos depois de 13 meses.
+                identificadores são apagados sozinhos depois de 2 meses.
               </p>
             </>
           ),
@@ -128,7 +128,7 @@ export const PrivacyPage = () => (
               Em Ajustes, &quot;Apagar todos os dados&quot; apaga treinos, séries, histórico e cardio e mantém a conta.
               &quot;Excluir conta&quot; apaga a conta e tudo o que está nela. Nos dois casos você não consegue
               recuperar. &quot;Apagar todos os dados&quot; mantém só os identificadores do que foi apagado, sem o
-              conteúdo (por até 13 meses), e &quot;Excluir conta&quot; apaga também esses identificadores e o contador
+              conteúdo (por até 2 meses), e &quot;Excluir conta&quot; apaga também esses identificadores e o contador
               de gravações da conta. Cópias podem continuar por um tempo no histórico de recuperação do Neon e em cópias de
               segurança feitas para manutenção. O contador de tentativas por IP não é apagado com a conta. Sair ou
               excluir a conta também apaga deste navegador as mudanças que ainda não tinham sido salvas.

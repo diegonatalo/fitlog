@@ -254,7 +254,7 @@ describe("limites", () => {
     expect(atRecordLimit("cardioSessions", RECORD_LIMITS.cardioSessions + 10)).toBe(true);
   });
 
-  it("um registro novo criado há mais de um ano é velho demais para ser aceito", () => {
+  it("um registro novo criado há mais de 30 dias é velho demais para ser aceito", () => {
     const now = Date.UTC(2026, 11, 3);
     expect(isStaleCreate(now, now)).toBe(false);
     expect(isStaleCreate(now - STALE_CREATE_MS, now)).toBe(false);
