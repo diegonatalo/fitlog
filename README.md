@@ -163,11 +163,11 @@ Veja [`.env.example`](.env.example).
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem a calculadora de cardio, as estatísticas e recordes de carga, a normalização e o schema dos dados, o store (com a persistência simulada), a conversão entre linhas do banco e registros do app, a validação dos formulários de login e os formatadores de data e duração.
+Usa [Vitest](https://vitest.dev). Os testes cobrem a calculadora de cardio, as estatísticas e recordes de carga, a normalização e o schema dos dados, o store (com a persistência simulada), a fila de salvamentos e a junção das mudanças de dois aparelhos, a conversão entre linhas do banco e registros do app, a validação dos formulários de login e os formatadores de data e duração.
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
-Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros: criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta, montar um treino e registrar uma série, recarregar no meio do treino, apagar todos os dados, abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
+Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros: criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta, montar um treino e registrar uma série, recarregar no meio do treino, salvar sem sinal, dois aparelhos e duas abas na mesma conta, as recusas do servidor (dado inválido, registro novo antigo demais, limite de registros e de gravações), apagar todos os dados, abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
 
 ```bash
 pnpm exec playwright install chromium   # só na primeira vez
@@ -189,15 +189,19 @@ No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nu
 │                 /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
-├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-store, use-theme,
-│                 use-theme-choice, use-today, use-now
+├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
+│                 mudanças não salvas, uma por aba), use-store, use-theme, use-theme-choice, use-today, use-now
 ├── lib/
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
-│   ├── data/         consultas, Server Actions e conversão entre linhas do banco e registros do app
+│   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
+│   │                 do banco e registros do app
 │   ├── auth.ts       configuração do Better Auth (e-mail e senha)
 │   ├── auth-form.ts  validação dos formulários de entrar e criar conta
 │   ├── schema.ts     schemas zod dos dados que chegam ao servidor
-│   ├── validation.ts limites de tamanho e de registros por conta
+│   ├── validation.ts limites de tamanho, de registros e de gravações por conta e prazos da sincronização
+│   ├── account-rate-limit.ts  limite de gravações por conta, contado no banco (`rate_limit`)
+│   ├── save-queue.ts fila de salvamentos: ordem, novas tentativas e recusas do servidor
+│   ├── merge.ts      junta as mudanças feitas em dois aparelhos
 │   ├── defaults.ts   treinos de exemplo de cada conta nova
 │   ├── stats.ts      recordes, 1RM e série histórica
 │   ├── dashboard.ts  números da tela inicial
@@ -238,10 +242,10 @@ public/           ícones, manifest, service worker e imagem Open Graph
 Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com).
 
 - Toda tabela do app tem chave `(user_id, id)` e cada Server Action confere a sessão antes de ler ou gravar: uma conta nunca alcança as linhas de outra.
-- A tela atualiza na hora e a mudança é salva em segundo plano. Sem conexão, ela fica guardada no aparelho e é enviada de novo sozinha (recarregar a página não a perde); com a sessão expirada ou outra conta no navegador, ela espera você entrar de novo. Toda Server Action responde com um resultado em vez de lançar exceção: uma recusa (dado inválido, conflito com outro aparelho, conta cheia) sai da fila com um aviso para recarregar, em vez de ser repetida para sempre e travar as mudanças seguintes. Uma mudança que falha várias vezes seguidas pode ser descartada pelo aviso. Fechar a aba no meio de um salvamento pede confirmação.
+- A tela atualiza na hora e a mudança é salva em segundo plano. Sem conexão, ela fica guardada no aparelho e é enviada de novo sozinha (recarregar a página não a perde); com a sessão expirada ou outra conta no navegador, ela espera você entrar de novo. Toda Server Action responde com um resultado em vez de lançar exceção: uma recusa (dado inválido, conflito com outro aparelho, mudança que chegou tarde demais, conta cheia) sai da fila com um aviso para recarregar, em vez de ser repetida para sempre e travar as mudanças seguintes. Uma mudança que falha várias vezes seguidas pode ser descartada pelo aviso. Fechar a aba no meio de um salvamento pede confirmação.
 - O que chega ao servidor é validado antes de ser gravado: dados inválidos são recusados, nomes, anotações e listas têm tamanho máximo (`LIMITS` em `lib/validation.ts`), e séries e cardio seguem as mesmas faixas da tela (`SET_LIMITS` e `CARDIO_LIMITS`); as calorias do cardio são recalculadas no servidor. Cada conta guarda até 50 mil séries, 5 mil sessões, 5 mil cardios e 500 treinos (`RECORD_LIMITS`): passando disso, o registro novo é recusado com um aviso na tela. E só um treino fica em andamento por conta, mesmo com dois aparelhos abertos: o que foi começado no segundo sai da tela, e as séries feitas nele ficam no histórico do exercício, sem sessão.
 - Login e cadastro têm limite de tentativas por IP, e cada conta tem limite de gravações (300 por minuto, `WRITE_LIMIT`), os dois contados no banco (`rate_limit`) para valer em todas as instâncias da Vercel. Passando do limite de gravações, a mudança espera e é enviada de novo. Todas as páginas saem com cabeçalhos de segurança (`lib/security-headers.ts`), entre eles o que impede abrir o site dentro de um iframe de outro site.
-- No navegador ficam os cookies de sessão (um deles guarda por até um minuto uma cópia assinada da sessão, para cada salvamento não consultar o banco), a escolha de tema e, só até chegarem ao banco, as mudanças ainda não salvas, uma fila por aba (`fitlog:pending-saves:v1:<aba>`, com o id da aba em `fitlog:tab-id:v1` no `sessionStorage`): sem sinal, elas são reenviadas quando a conexão volta ou na próxima visita, e saem ao salvar, ao sair da conta ou quando outra conta entra. Uma aba nunca grava nem reenvia a fila de outra aberta: cada uma segura uma trava (Web Locks) com o seu id, e a fila de uma aba fechada passa para outra aba aberta. Os ids do que foi apagado ficam no banco (`deleted_records`) por 2 meses, e um "criar" antigo que chega depois do "apagar" é recusado em vez de trazer o registro de volta; um registro novo criado há mais de 30 dias (uma mudança que ficou um mês na fila sem sinal) também é recusado, porque a marca do apagado pode já ter saído. O service worker guarda em cache só arquivos estáticos e as páginas públicas, nunca as telas do app.
+- No navegador ficam os cookies de sessão (um deles guarda por até um minuto uma cópia assinada da sessão, para cada salvamento não consultar o banco), a escolha de tema e, só até chegarem ao banco, as mudanças ainda não salvas, uma fila por aba (`fitlog:pending-saves:v1:<aba>`, com o id da aba em `fitlog:tab-id:v1` no `sessionStorage`): sem sinal, elas são reenviadas quando a conexão volta ou na próxima visita, e saem ao salvar, ao sair da conta ou quando outra conta entra. Uma aba nunca grava nem reenvia a fila de outra aberta: cada uma segura uma trava (Web Locks) com o seu id, e a fila de uma aba fechada passa para outra aba aberta. Os ids do que foi apagado ficam no banco (`deleted_records`) por 2 meses, e um "criar" antigo que chega depois do "apagar" é recusado em vez de trazer o registro de volta; um registro novo criado há mais de 30 dias (uma mudança que ficou um mês na fila sem sinal) também é recusado, com um aviso próprio, porque a marca do apagado pode já ter saído. O service worker guarda em cache só arquivos estáticos e as páginas públicas, nunca as telas do app.
 
 > [!NOTE]
 > Em **Ajustes**, **Apagar todos os dados** limpa a conta, e **Excluir conta** (com a sua senha) apaga a conta e tudo o que está nela.
@@ -274,13 +278,9 @@ Publicado na [Vercel](https://vercel.com) em [dn-fitlog.vercel.app](https://dn-f
 
 ### 🧭 Próximos passos
 
-- [ ] Testes para as regras do store (hoje os testes cobrem só `lib/`)
 - [ ] Séries de aquecimento e *drop sets*
 - [ ] Medidas corporais e peso ao longo do tempo
 - [ ] Calculadora de cardio para outros equipamentos (bicicleta, elíptico)
-- [ ] Sincronização opcional entre dispositivos
-
-> Hoje não há CI, e os dados existem apenas no aparelho onde foram registrados.
 
 ### 📄 Créditos e licença
 

@@ -3,15 +3,19 @@
 │                 /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
-├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-store, use-theme,
-│                 use-theme-choice, use-today, use-now
+├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
+│                 mudanças não salvas, uma por aba), use-store, use-theme, use-theme-choice, use-today, use-now
 ├── lib/
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
-│   ├── data/         consultas, Server Actions e conversão entre linhas do banco e registros do app
+│   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
+│   │                 do banco e registros do app
 │   ├── auth.ts       configuração do Better Auth (e-mail e senha)
 │   ├── auth-form.ts  validação dos formulários de entrar e criar conta
 │   ├── schema.ts     schemas zod dos dados que chegam ao servidor
-│   ├── validation.ts limites de tamanho e de registros por conta
+│   ├── validation.ts limites de tamanho, de registros e de gravações por conta e prazos da sincronização
+│   ├── account-rate-limit.ts  limite de gravações por conta, contado no banco (`rate_limit`)
+│   ├── save-queue.ts fila de salvamentos: ordem, novas tentativas e recusas do servidor
+│   ├── merge.ts      junta as mudanças feitas em dois aparelhos
 │   ├── defaults.ts   treinos de exemplo de cada conta nova
 │   ├── stats.ts      recordes, 1RM e série histórica
 │   ├── dashboard.ts  números da tela inicial
