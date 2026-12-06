@@ -21,7 +21,7 @@ Para testar no celular, abra o endereço de rede que o `pnpm dev` mostra (o IP d
 | `pnpm db:generate` | Gera uma migração SQL em `drizzle/` depois de mudar `lib/db/schema.ts` |
 | `pnpm db:migrate` | Aplica as migrações pendentes no banco do `.env.local` |
 
-### 🔑 Variáveis de ambiente
+### Variáveis de ambiente
 
 Veja [`.env.example`](.env.example).
 

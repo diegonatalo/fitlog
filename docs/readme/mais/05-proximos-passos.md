@@ -1,4 +1,4 @@
-### 🧭 Próximos passos
+### Próximos passos
 
 - [ ] Séries de aquecimento e *drop sets*
 - [ ] Medidas corporais e peso ao longo do tempo

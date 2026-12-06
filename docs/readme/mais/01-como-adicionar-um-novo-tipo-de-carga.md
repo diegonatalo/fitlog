@@ -1,4 +1,4 @@
-### 🧩 Como adicionar um novo tipo de carga
+### Como adicionar um novo tipo de carga
 
 1. Inclua o valor em `LoadType` e uma entrada em `LOAD_TYPES`, em `types/index.ts` (rótulo, unidade, passo e se tem repetições).
 2. Associe um ícone em `ICONS`, em `components/load-type-toggle.tsx`.
