@@ -51,7 +51,7 @@ export const writeLimitKey = (userId: string) => `fitlog:writes:${userId}`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * A new record created on a device longer ago than this is refused as a conflict. A
+ * A new record created on a device longer ago than this is refused as "expired". A
  * create only arrives that late from a queue left in a browser without signal for a
  * month, and by then the id of a record deleted since might no longer be in
  * `deleted_records`.

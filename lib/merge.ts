@@ -7,6 +7,8 @@ import { CONFLICT, mergeList, mergeRecord, pick, same } from "@/lib/three-way";
  *
  * Final answers, where sending the same change again would get the same one:
  * - `conflict`: another device changed the same thing, and nothing was saved.
+ * - `expired`: a new record reached the server longer than STALE_CREATE_MS after it was
+ *   created (an offline queue or a device clock far behind), and it was not saved.
  * - `full`: the account reached its record limit (RECORD_LIMITS), and the new record was not saved.
  * - `invalid`: the server refused the data, and nothing was saved.
  *
