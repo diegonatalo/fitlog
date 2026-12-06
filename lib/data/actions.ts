@@ -139,16 +139,22 @@ async function bury(tx: Tx, userId: string, ids: string[]) {
 }
 
 /**
- * Se salvar este registro como novo o traria de volta: o id foi apagado, ou ele foi
- * criado há tanto tempo (STALE_CREATE_MS) que a marca do apagado pode já ter saído.
+ * Por que este registro não pode entrar como novo, ou null se pode: "expired" quando foi
+ * criado há tanto tempo (STALE_CREATE_MS) que a marca do apagado pode já ter saído, e
+ * "conflict" quando o id foi apagado (salvar o traria de volta).
  */
-async function wasDeleted(tx: Tx, userId: string, id: string, createdAt: number) {
-  if (isStaleCreate(createdAt, Date.now())) return true;
+async function createRefusal(
+  tx: Tx,
+  userId: string,
+  id: string,
+  createdAt: number,
+): Promise<"expired" | "conflict" | null> {
+  if (isStaleCreate(createdAt, Date.now())) return "expired";
   const [row] = await tx
     .select({ id: deletedRecords.id })
     .from(deletedRecords)
     .where(and(eq(deletedRecords.userId, userId), eq(deletedRecords.id, id)));
-  return row !== undefined;
+  return row === undefined ? null : "conflict";
 }
 
 /** Apaga as linhas da conta com estes ids e guarda os ids apagados, dentro da trava. */
@@ -189,7 +195,8 @@ export async function saveSet(owner: unknown, input: unknown, before?: unknown):
         .where(and(eq(workoutSets.userId, userId), eq(workoutSets.id, next.id)));
       const merged = mergeSet(base, next, saved && valid(normalizeSet(setFromRow(saved), { strict: false })));
       if (!merged) return "conflict";
-      if (!saved && (await wasDeleted(tx, userId, next.id, next.createdAt))) return "conflict";
+      const refusal = saved ? null : await createRefusal(tx, userId, next.id, next.createdAt);
+      if (refusal) return refusal;
       if (!saved && (await isFull(tx, userId, "sets"))) return "full";
       // a sessão foi recusada (outro aparelho já tinha uma aberta) ou apagada: a série
       // fica no histórico do exercício, sem apontar para uma sessão que não existe
@@ -227,7 +234,8 @@ export async function saveWorkout(owner: unknown, input: unknown, before?: unkno
         .where(and(eq(workouts.userId, userId), eq(workouts.id, next.id)));
       const merged = mergeWorkout(base, next, saved && valid(normalizeWorkout(workoutFromRow(saved))));
       if (!merged) return "conflict";
-      if (!saved && (await wasDeleted(tx, userId, next.id, next.createdAt))) return "conflict";
+      const refusal = saved ? null : await createRefusal(tx, userId, next.id, next.createdAt);
+      if (refusal) return refusal;
       if (!saved && (await isFull(tx, userId, "workouts"))) return "full";
       const row = workoutToRow(userId, merged);
       await tx
@@ -275,7 +283,8 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
       const merged = mergeSession(base, next, saved && valid(normalizeSession(sessionFromRow(saved))));
       if (!merged) return "conflict";
       if (!saved) {
-        if (await wasDeleted(tx, userId, next.id, next.startedAt)) return "conflict";
+        const refusal = await createRefusal(tx, userId, next.id, next.startedAt);
+        if (refusal) return refusal;
         // uma sessão em andamento por conta: o outro aparelho já começou uma, e esta não
         // vale (a tela tira a sessão recusada, e as séries dela ficam sem sessão)
         if (merged.finishedAt === null && (await hasActiveSession(tx, userId))) return "conflict";
@@ -316,7 +325,8 @@ export async function saveCardioSession(owner: unknown, input: unknown): Promise
         .select({ id: cardioSessions.id })
         .from(cardioSessions)
         .where(and(eq(cardioSessions.userId, userId), eq(cardioSessions.id, row.id)));
-      if (!saved && (await wasDeleted(tx, userId, row.id, row.createdAt.getTime()))) return "conflict";
+      const refusal = saved ? null : await createRefusal(tx, userId, row.id, row.createdAt.getTime());
+      if (refusal) return refusal;
       if (!saved && (await isFull(tx, userId, "cardioSessions"))) return "full";
       await tx
         .insert(cardioSessions)

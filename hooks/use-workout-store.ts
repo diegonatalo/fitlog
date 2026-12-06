@@ -54,7 +54,8 @@ export type Persistence = {
  * at the gym), it stays at the head of the queue and is retried on its own, and
  * when the connection comes back; `syncError` is on meanwhile so the app can
  * offer "Tentar de novo". `syncConflict` turns on when another device changed
- * the same thing, `syncFull` when the account reached its record limit, and
+ * the same thing, `syncExpired` when a new record reached the server too late
+ * (STALE_CREATE_MS), `syncFull` when the account reached its record limit, and
  * `syncInvalid` when the server refused a change. `sessionRefused` turns on when
  * a session started here was refused because another device already has one open:
  * it leaves the screen, and its sets stay without a session, as on the server.
@@ -91,6 +92,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     failure: null,
     stuck: false,
     conflict: false,
+    expired: false,
     full: false,
     invalid: false,
   });
@@ -441,6 +443,8 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     sessionRefused,
     /** true when another device changed what this screen tried to save */
     syncConflict: syncState.conflict,
+    /** true when a new record reached the server too late (STALE_CREATE_MS) and was refused */
+    syncExpired: syncState.expired,
     /** true when the account reached its record limit and a new record was not saved */
     syncFull: syncState.full,
     /** true while a change is still on its way to the server (or waiting to retry) */

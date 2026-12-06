@@ -55,13 +55,13 @@ test("dado recusado sai da fila com um aviso e não trava as mudanças seguintes
   await expect(page.getByRole("link", { name: /Treino depois da recusa/ })).toBeVisible();
 });
 
-test("um registro novo criado há mais de um ano não é aceito", async ({ page, baseURL }) => {
+test("um registro novo criado há mais de 30 dias não é aceito", async ({ page, baseURL }) => {
   const owner = await openAccount(page, baseURL!);
   await leaveQueue(page, owner, [
-    { method: "saveWorkout", args: [workout("treino-velho", "Treino de outra época", Date.now() - 400 * DAY_MS)] },
+    { method: "saveWorkout", args: [workout("treino-velho", "Treino de outra época", Date.now() - 40 * DAY_MS)] },
   ]);
 
-  await expect(alert(page)).toContainText("mudou em outro aparelho");
+  await expect(alert(page)).toContainText("mais de 30 dias para chegar ao servidor");
   await saved(page);
   await page.reload();
   await expect(title(page, "Treinos")).toBeVisible();
@@ -109,7 +109,7 @@ test("apagar guarda a marca do apagado e limpa as marcas antigas", async ({ page
   await withDatabase((db) =>
     db.query(
       `insert into deleted_records (user_id, id, deleted_at) values
-         ($1, 'marca-velha', now() - interval '2 years'), ($1, 'marca-recente', now() - interval '6 months')`,
+         ($1, 'marca-velha', now() - interval '3 months'), ($1, 'marca-recente', now() - interval '20 days')`,
       [owner],
     ),
   );

@@ -26,6 +26,8 @@ export type SaveQueueState = {
   stuck: boolean;
   /** Algum salvamento voltou com conflito (outro aparelho mudou a mesma coisa). */
   conflict: boolean;
+  /** Algum registro novo chegou tarde demais (STALE_CREATE_MS) e foi recusado. */
+  expired: boolean;
   /** Algum registro novo foi recusado porque a conta chegou ao limite (RECORD_LIMITS). */
   full: boolean;
   /** O servidor recusou os dados de alguma mudança. */
@@ -45,7 +47,7 @@ type Options<T> = {
 };
 
 /** Respostas finais: repetir a mudança daria a mesma resposta. */
-const REFUSALS = ["conflict", "full", "invalid"] as const;
+const REFUSALS = ["conflict", "expired", "full", "invalid"] as const;
 type Refusal = (typeof REFUSALS)[number];
 
 /** Respostas que passam com o tempo: a mudança espera e é enviada de novo. */
@@ -60,7 +62,7 @@ const isRefusal = (result: unknown): result is Refusal => (REFUSALS as readonly 
  * de novo sozinha, com esperas crescentes; as seguintes esperam por ela. Nada é descartado
  * sem a pessoa pedir: enquanto houver algo na fila, `pending` fica acima de zero e a tela
  * segura o fechamento. As Server Actions gravam pelo id, então repetir um salvamento é seguro.
- * Uma recusa do servidor ("conflict", "full" ou "invalid") não é falha de rede: repetir daria a
+ * Uma recusa do servidor ("conflict", "expired", "full" ou "invalid") não é falha de rede: repetir daria a
  * mesma resposta, então a mudança sai da fila e só fica o aviso.
  */
 export const createSaveQueue = <T = undefined>(
@@ -77,7 +79,7 @@ export const createSaveQueue = <T = undefined>(
   let running = false;
   let failures = 0;
   let failure: SaveFailure | null = null;
-  const refused: Record<Refusal, boolean> = { conflict: false, full: false, invalid: false };
+  const refused: Record<Refusal, boolean> = { conflict: false, expired: false, full: false, invalid: false };
   let timer: Timer | undefined;
 
   const emit = () =>
