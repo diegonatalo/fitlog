@@ -1,4 +1,4 @@
-### 🔒 Seus dados
+### Seus dados
 
 Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com).
 

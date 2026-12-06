@@ -1,4 +1,4 @@
-### 🧪 Testes
+### Testes
 
 ```bash
 pnpm test
@@ -8,7 +8,12 @@ Usa [Vitest](https://vitest.dev). Os testes cobrem a calculadora de cardio, as e
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
-Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros: criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta, montar um treino e registrar uma série, recarregar no meio do treino, salvar sem sinal, dois aparelhos e duas abas na mesma conta, as recusas do servidor (dado inválido, registro novo antigo demais, limite de registros e de gravações), apagar todos os dados, abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
+Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros:
+
+- criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta;
+- montar um treino e registrar uma série, recarregar no meio do treino, salvar sem sinal, dois aparelhos e duas abas na mesma conta;
+- as recusas do servidor (dado inválido, registro novo antigo demais, limite de registros e de gravações) e apagar todos os dados;
+- abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
 
 ```bash
 pnpm exec playwright install chromium   # só na primeira vez

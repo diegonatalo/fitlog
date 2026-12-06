@@ -40,54 +40,64 @@
       "color": "c6f24e"
     }
   ],
+  "highlights": [
+    {
+      "title": "Funciona sem sinal",
+      "desc": "A tela atualiza na hora e cada mudança vai para uma fila no aparelho, reenviada sozinha quando a conexão volta."
+    },
+    {
+      "title": "Dados isolados por conta",
+      "desc": "Toda tabela tem chave (user_id, id) e cada Server Action confere a sessão antes de ler ou gravar."
+    },
+    {
+      "title": "Validação no servidor",
+      "desc": "Tamanhos, faixas e limites por conta são conferidos antes de gravar, e as calorias do cardio são recalculadas no servidor."
+    },
+    {
+      "title": "Estimativas com base científica",
+      "desc": "Equações da ACSM para calorias, 1RM de Epley e FC máxima de Tanaka ou Gulati, conforme o sexo."
+    },
+    {
+      "title": "E2E com acessibilidade",
+      "desc": "Playwright percorre os fluxos com banco de verdade e roda o axe (WCAG 2.1 A e AA) nos temas claro e escuro."
+    }
+  ],
   "features": [
     {
-      "title": "Funcionalidade 01",
-      "desc": "Treinos e agenda. Agrupe exercícios em treinos (Push, Pull, Legs…), defina a ordem, coloque cada um num dia da semana (com repetição semanal) e veja na tela inicial o treino de hoje."
+      "title": "Treinos e agenda",
+      "desc": "Agrupe exercícios em treinos (Push, Pull, Legs…), defina a ordem, ponha cada um num dia da semana e veja o treino de hoje no início."
     },
     {
-      "title": "Funcionalidade 02",
-      "desc": "Sessão ao vivo. Um exercício por vez, com as séries numa tabela ao lado das da sessão anterior, cronômetro do treino e observações da sessão e de cada série."
+      "title": "Sessão ao vivo",
+      "desc": "Um exercício por vez, séries ao lado das da sessão anterior, cronômetro do treino e observações da sessão e de cada série."
     },
     {
-      "title": "Funcionalidade 03",
-      "desc": "Timer de descanso. Contagem regressiva de 60, 90, 120 ou 180 s depois de cada série, com vibração ao terminar."
+      "title": "Timer de descanso",
+      "desc": "Contagem regressiva de 60, 90, 120 ou 180 s depois de cada série, com vibração ao terminar."
     },
     {
-      "title": "Funcionalidade 04",
-      "desc": "Carga sugerida. A última série do exercício já vem preenchida, então você só ajusta o que mudou."
+      "title": "Quatro tipos de carga",
+      "desc": "Peso (kg), placas, peso corporal (com carga extra opcional) e tempo. A última série já vem preenchida: você só ajusta o que mudou."
     },
     {
-      "title": "Funcionalidade 05",
-      "desc": "Quatro tipos de carga. Peso (kg), placas, peso corporal (com carga extra opcional) e tempo, para exercícios cronometrados."
+      "title": "Calculadora de cardio",
+      "desc": "Velocidade, inclinação e duração na esteira viram calorias, FC estimada e zona de esforço, usando peso, idade e sexo salvos em Ajustes."
     },
     {
-      "title": "Funcionalidade 06",
-      "desc": "Calculadora de cardio. Informe velocidade, inclinação e duração na esteira e veja calorias e frequência cardíaca estimadas, a zona de esforço e dicas para a intensidade."
+      "title": "Comparador de esteira",
+      "desc": "Gráfico com as curvas de 0%, 6%, 12% e 18% de inclinação (e a sua), em calorias ou FC, para ver o efeito de cada mudança."
     },
     {
-      "title": "Funcionalidade 07",
-      "desc": "Comparador de esteira. Gráfico com as curvas de 0%, 6%, 12% e 18% de inclinação (e a sua), em calorias ou frequência cardíaca, para ver o efeito de mudar velocidade ou inclinação."
+      "title": "Recordes e evolução",
+      "desc": "Aviso de recorde na hora, 1RM estimado, gráfico da melhor carga por dia e Progresso com volume semanal, consistência e recordes."
     },
     {
-      "title": "Funcionalidade 08",
-      "desc": "Perfil. Peso, idade e sexo ficam salvos em Ajustes e alimentam as estimativas do cardio."
+      "title": "Biblioteca e histórico",
+      "desc": "70 exercícios com busca, filtro por músculo e melhor marca; histórico de treinos e cardio com duração, séries, anotações e edição."
     },
     {
-      "title": "Funcionalidade 09",
-      "desc": "Recordes e evolução. Aviso na hora de um novo recorde, selo RECORDE no histórico, 1RM estimado, gráfico da melhor carga por dia e uma página de Progresso com volume semanal, consistência e recordes recentes."
-    },
-    {
-      "title": "Funcionalidade 10",
-      "desc": "Biblioteca. Busca, filtro por grupo muscular e 70 exercícios, agrupados por músculo, com a melhor marca de cada um."
-    },
-    {
-      "title": "Funcionalidade 11",
-      "desc": "Histórico de sessões. Duração, séries e anotações de cada treino concluído, com edição de qualquer série. Um seletor alterna entre Treinos e Cardio."
-    },
-    {
-      "title": "Funcionalidade 12",
-      "desc": "Conta. Entre com e-mail e senha e encontre seus treinos em qualquer aparelho. Em Ajustes dá para escolher o tema (sistema, claro ou escuro), sair, apagar os dados ou excluir a conta."
+      "title": "Conta",
+      "desc": "Entre com e-mail e senha em qualquer aparelho. Em Ajustes: tema (sistema, claro ou escuro), sair, apagar os dados ou excluir a conta."
     }
   ],
   "banner": {

@@ -1,15 +1,11 @@
 <!-- Arquivo gerado pelo readme-kit. Não edite aqui: altere docs/readme/ e rode "readme-kit build". -->
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="FitLog: O diário de treino que cabe no bolso. github.com/diegonatalo/fitlog. Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4" width="100%" />
-
-<br />
+<img src="docs/assets/banner.svg" alt="FitLog: O diário de treino que cabe no bolso. Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4" width="100%" />
 
 <a href="https://dn-fitlog.vercel.app"><img src="docs/assets/btn-demo.svg" alt="Abrir o app ↗" height="46" /></a>
-<a href="https://github.com/diegonatalo/fitlog"><img src="docs/assets/btn-code.svg" alt="Código ↗" height="46" /></a>
 
-<br />
-
+[![CI](https://github.com/diegonatalo/fitlog/actions/workflows/ci.yml/badge.svg)](https://github.com/diegonatalo/fitlog/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React_19-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![TypeScript](https://img.shields.io/badge/TypeScript_6-3178c6?style=flat-square&logo=typescript&logoColor=white)
@@ -18,49 +14,64 @@
 ![Dados](https://img.shields.io/badge/dados-na_sua_conta-c6f24e?style=flat-square)
 ![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-16a34a?style=flat-square)
 
-</div>
+<a href="#demonstração">Demonstração</a> · <a href="#como-funciona">Como funciona</a> · <a href="#rodando-localmente">Rodando localmente</a> · <a href="#próximos-passos">Próximos passos</a>
 
 <br />
 
-<div align="center">
-
-<img src="docs/assets/h-sobre.svg" alt="01 · SOBRE: Sobre o projeto" width="100%" />
+<img src="docs/assets/shot-01.svg" alt="Tela inicial com a semana, o treino de hoje e o ritmo" width="380" />
+<br />
+<sub><b>Início</b></sub>
 
 </div>
 
-**O diário de treino que cabe no bolso.**<br />
+## Sobre
+
 Registre séries, monte treinos, bata recordes, estime o gasto do cardio e veja sua evolução, com tudo salvo na sua conta e disponível em qualquer aparelho.
 
-<br />
+**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · Better Auth · Drizzle ORM · Neon Postgres · PWA · Phosphor Icons
 
-<div align="center">
+## Destaques
 
-<img src="docs/assets/h-demo.svg" alt="02 · DEMO: Demonstração" width="100%" />
+- **Funciona sem sinal.** A tela atualiza na hora e cada mudança vai para uma fila no aparelho, reenviada sozinha quando a conexão volta.
+- **Dados isolados por conta.** Toda tabela tem chave (user_id, id) e cada Server Action confere a sessão antes de ler ou gravar.
+- **Validação no servidor.** Tamanhos, faixas e limites por conta são conferidos antes de gravar, e as calorias do cardio são recalculadas no servidor.
+- **Estimativas com base científica.** Equações da ACSM para calorias, 1RM de Epley e FC máxima de Tanaka ou Gulati, conforme o sexo.
+- **E2E com acessibilidade.** Playwright percorre os fluxos com banco de verdade e roda o axe (WCAG 2.1 A e AA) nos temas claro e escuro.
 
-</div>
+## Funcionalidades
+
+- **Treinos e agenda.** Agrupe exercícios em treinos (Push, Pull, Legs…), defina a ordem, ponha cada um num dia da semana e veja o treino de hoje no início.
+- **Sessão ao vivo.** Um exercício por vez, séries ao lado das da sessão anterior, cronômetro do treino e observações da sessão e de cada série.
+- **Timer de descanso.** Contagem regressiva de 60, 90, 120 ou 180 s depois de cada série, com vibração ao terminar.
+- **Quatro tipos de carga.** Peso (kg), placas, peso corporal (com carga extra opcional) e tempo. A última série já vem preenchida: você só ajusta o que mudou.
+- **Calculadora de cardio.** Velocidade, inclinação e duração na esteira viram calorias, FC estimada e zona de esforço, usando peso, idade e sexo salvos em Ajustes.
+- **Comparador de esteira.** Gráfico com as curvas de 0%, 6%, 12% e 18% de inclinação (e a sua), em calorias ou FC, para ver o efeito de cada mudança.
+- **Recordes e evolução.** Aviso de recorde na hora, 1RM estimado, gráfico da melhor carga por dia e Progresso com volume semanal, consistência e recordes.
+- **Biblioteca e histórico.** 70 exercícios com busca, filtro por músculo e melhor marca; histórico de treinos e cardio com duração, séries, anotações e edição.
+- **Conta.** Entre com e-mail e senha em qualquer aparelho. Em Ajustes: tema (sistema, claro ou escuro), sair, apagar os dados ou excluir a conta.
+
+## Demonstração
 
 <div align="center">
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/assets/shot-01.svg" alt="Tela inicial com a semana, o treino de hoje e o ritmo" width="100%" /><br />
-      <sub><b>Início</b></sub></td>
     <td align="center" width="33%"><img src="docs/assets/shot-02.svg" alt="Treino em andamento com a tabela de séries e o descanso" width="100%" /><br />
       <sub><b>Sessão ao vivo</b></sub></td>
     <td align="center" width="33%"><img src="docs/assets/shot-03.svg" alt="Agenda do mês com o painel para planejar o dia" width="100%" /><br />
       <sub><b>Agenda</b></sub></td>
-  </tr>
-  <tr>
     <td align="center" width="33%"><img src="docs/assets/shot-04.svg" alt="Recorde, gráfico e registros de um exercício" width="100%" /><br />
       <sub><b>Evolução do exercício</b></sub></td>
+  </tr>
+  <tr>
     <td align="center" width="33%"><img src="docs/assets/shot-05.svg" alt="Volume semanal, consistência e recordes recentes" width="100%" /><br />
       <sub><b>Progresso</b></sub></td>
     <td align="center" width="33%"><img src="docs/assets/shot-06.svg" alt="Biblioteca de exercícios agrupada por músculo" width="100%" /><br />
       <sub><b>Biblioteca</b></sub></td>
-  </tr>
-  <tr>
     <td align="center" width="33%"><img src="docs/assets/shot-07.svg" alt="Histórico de treinos concluídos" width="100%" /><br />
       <sub><b>Histórico</b></sub></td>
+  </tr>
+  <tr>
     <td align="center" width="33%"><img src="docs/assets/shot-08.svg" alt="Calculadora de esteira com calorias, frequência cardíaca e zona" width="100%" /><br />
       <sub><b>Calculadora de cardio</b></sub></td>
     <td align="center" width="33%"><img src="docs/assets/shot-09.svg" alt="Ajustes com conta, tema e perfil" width="100%" /><br />
@@ -70,57 +81,22 @@ Registre séries, monte treinos, bata recordes, estime o gasto do cardio e veja 
 
 </div>
 
-<br />
+## Como funciona
 
-<div align="center">
+| Conceito | Regra |
+|---|---|
+| **Recorde** | Uma série é recorde quando a carga supera todas as anteriores do mesmo exercício e tipo de carga. A primeira série nunca conta. |
+| **1RM estimado** | Fórmula de Epley (`carga × (1 + reps / 30)`), calculada sobre a melhor série em peso. |
+| **Sessão** | Só uma sessão pode estar ativa por vez. Descartar apaga as séries dela, finalizar manda para o histórico. |
+| **Arquivar** | Exercício com registros é arquivado ao ser removido. O histórico é mantido e ele pode ser restaurado em Biblioteca → Arquivados. |
+| **Calorias do cardio** | Equações metabólicas da ACSM para caminhada (abaixo de 8 km/h) e corrida (a partir de 8 km/h), que estimam o consumo de O₂ pela velocidade e inclinação. O gasto sai de `O₂ × peso × 5 kcal/L × tempo`. |
+| **FC estimada** | Esforço como fração da reserva de FC: VO₂máx de Uth–Sørensen e FC de repouso fixa em 70 bpm. FC máxima de Tanaka (`208 − 0,7 × idade`) para homens e de Gulati (`206 − 0,88 × idade`) para mulheres. |
+| **Zonas** | Cinco zonas pela reserva de FC: muito leve (<40%), leve, moderada, intensa (≥80%) e máxima (≥90%). |
 
-<img src="docs/assets/h-func.svg" alt="03 · FUNCIONALIDADES: O que dá para fazer" width="100%" />
+> [!NOTE]
+> As estimativas do cardio são médias populacionais, com margem de erro de 10–20%, e não substituem orientação profissional.
 
-</div>
-
-<div align="center">
-
-<img src="docs/assets/f-01.svg" alt="Funcionalidade 01: Treinos e agenda. Agrupe exercícios em treinos (Push, Pull, Legs…), defina a ordem, coloque cada um num dia da semana (com repetição semanal) e veja na tela inicial o treino de hoje." width="49%" />
-<img src="docs/assets/f-02.svg" alt="Funcionalidade 02: Sessão ao vivo. Um exercício por vez, com as séries numa tabela ao lado das da sessão anterior, cronômetro do treino e observações da sessão e de cada série." width="49%" />
-<br />
-<img src="docs/assets/f-03.svg" alt="Funcionalidade 03: Timer de descanso. Contagem regressiva de 60, 90, 120 ou 180 s depois de cada série, com vibração ao terminar." width="49%" />
-<img src="docs/assets/f-04.svg" alt="Funcionalidade 04: Carga sugerida. A última série do exercício já vem preenchida, então você só ajusta o que mudou." width="49%" />
-<br />
-<img src="docs/assets/f-05.svg" alt="Funcionalidade 05: Quatro tipos de carga. Peso (kg), placas, peso corporal (com carga extra opcional) e tempo, para exercícios cronometrados." width="49%" />
-<img src="docs/assets/f-06.svg" alt="Funcionalidade 06: Calculadora de cardio. Informe velocidade, inclinação e duração na esteira e veja calorias e frequência cardíaca estimadas, a zona de esforço e dicas para a intensidade." width="49%" />
-<br />
-<img src="docs/assets/f-07.svg" alt="Funcionalidade 07: Comparador de esteira. Gráfico com as curvas de 0%, 6%, 12% e 18% de inclinação (e a sua), em calorias ou frequência cardíaca, para ver o efeito de mudar velocidade ou inclinação." width="49%" />
-<img src="docs/assets/f-08.svg" alt="Funcionalidade 08: Perfil. Peso, idade e sexo ficam salvos em Ajustes e alimentam as estimativas do cardio." width="49%" />
-<br />
-<img src="docs/assets/f-09.svg" alt="Funcionalidade 09: Recordes e evolução. Aviso na hora de um novo recorde, selo RECORDE no histórico, 1RM estimado, gráfico da melhor carga por dia e uma página de Progresso com volume semanal, consistência e recordes recentes." width="49%" />
-<img src="docs/assets/f-10.svg" alt="Funcionalidade 10: Biblioteca. Busca, filtro por grupo muscular e 70 exercícios, agrupados por músculo, com a melhor marca de cada um." width="49%" />
-<br />
-<img src="docs/assets/f-11.svg" alt="Funcionalidade 11: Histórico de sessões. Duração, séries e anotações de cada treino concluído, com edição de qualquer série. Um seletor alterna entre Treinos e Cardio." width="49%" />
-<img src="docs/assets/f-12.svg" alt="Funcionalidade 12: Conta. Entre com e-mail e senha e encontre seus treinos em qualquer aparelho. Em Ajustes dá para escolher o tema (sistema, claro ou escuro), sair, apagar os dados ou excluir a conta." width="49%" />
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-stack.svg" alt="04 · STACK: Stack" width="100%" />
-
-</div>
-
-<div align="center">
-
-<img src="docs/assets/stack.svg" alt="Stack: Next.js 16, React 19, TypeScript 6, Tailwind CSS 4, Better Auth, Drizzle ORM, Neon Postgres, PWA, Phosphor Icons" width="100%" />
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/h-run.svg" alt="05 · COMO RODAR: Rodando localmente" width="100%" />
-
-</div>
+## Rodando localmente
 
 Requer [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) e um banco Postgres (uma branch `dev` no [Neon](https://neon.tech) serve).
 
@@ -145,9 +121,12 @@ Para testar no celular, abra o endereço de rede que o `pnpm dev` mostra (o IP d
 | `pnpm db:generate` | Gera uma migração SQL em `drizzle/` depois de mudar `lib/db/schema.ts` |
 | `pnpm db:migrate` | Aplica as migrações pendentes no banco do `.env.local` |
 
-### 🔑 Variáveis de ambiente
+### Variáveis de ambiente
 
 Veja [`.env.example`](.env.example).
+
+<details>
+<summary>Ver as 5 variáveis</summary>
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
@@ -157,7 +136,9 @@ Veja [`.env.example`](.env.example).
 | `BETTER_AUTH_URL` | Endereço do site em desenvolvimento e nos testes, sem barra no final. Na Vercel não precisa: vale o `SITE_URL`. | Better Auth deduz pela requisição e avisa no log |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do site, usada no `canonical`, nas tags Open Graph, no `robots.txt` e no `sitemap.xml`. Sem barra no final. | Usa `https://dn-fitlog.vercel.app` |
 
-### 🧪 Testes
+</details>
+
+### Testes
 
 ```bash
 pnpm test
@@ -167,7 +148,12 @@ Usa [Vitest](https://vitest.dev). Os testes cobrem a calculadora de cardio, as e
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
-Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros: criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta, montar um treino e registrar uma série, recarregar no meio do treino, salvar sem sinal, dois aparelhos e duas abas na mesma conta, as recusas do servidor (dado inválido, registro novo antigo demais, limite de registros e de gravações), apagar todos os dados, abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
+Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros:
+
+- criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta;
+- montar um treino e registrar uma série, recarregar no meio do treino, salvar sem sinal, dois aparelhos e duas abas na mesma conta;
+- as recusas do servidor (dado inválido, registro novo antigo demais, limite de registros e de gravações) e apagar todos os dados;
+- abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
 
 ```bash
 pnpm exec playwright install chromium   # só na primeira vez
@@ -176,13 +162,10 @@ pnpm test:e2e                           # gera o build e testa contra o banco do
 
 No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nunca contra o Neon.
 
-<br />
+## Estrutura
 
-<div align="center">
-
-<img src="docs/assets/h-estrutura.svg" alt="06 · ESTRUTURA: Estrutura" width="100%" />
-
-</div>
+<details>
+<summary>Ver a árvore de pastas</summary>
 
 ```text
 ├── app/          rotas do Next (App Router): landing (/), o app em app/app/ (uma pasta por tela), /entrar, /cadastro,
@@ -222,22 +205,16 @@ public/           ícones, manifest, service worker e imagem Open Graph
 > O estado vive em um único hook (`useWorkoutStore`), servido por Context. Ele começa com os dados
 > que o servidor carregou e manda cada mudança para uma Server Action, que confere a sessão e valida a entrada.
 
-<br />
+</details>
 
-<div align="center">
-
-<img src="docs/assets/h-mais.svg" alt="07 · MAIS: Mais informações" width="100%" />
-
-</div>
-
-### 🧩 Como adicionar um novo tipo de carga
+## Como adicionar um novo tipo de carga
 
 1. Inclua o valor em `LoadType` e uma entrada em `LOAD_TYPES`, em `types/index.ts` (rótulo, unidade, passo e se tem repetições).
 2. Associe um ícone em `ICONS`, em `components/load-type-toggle.tsx`.
 3. Se a unidade tiver formato especial, trate-a em `loadParts`, em `lib/format.ts`.
 4. O validador em `lib/schema.ts` aceita qualquer valor de `LOAD_TYPES`, mas tira o tipo do equipamento: ligue o novo tipo a um equipamento em `EQUIPMENT` e use esse equipamento nos exercícios de `lib/exercises.ts`. A regra da carga e das repetições (`checkSet`, em `lib/set-input.ts`) é a mesma na tela e no servidor.
 
-### 🔒 Seus dados
+## Seus dados
 
 Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com).
 
@@ -251,22 +228,7 @@ Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua co
 > Em **Ajustes**, **Apagar todos os dados** limpa a conta, e **Excluir conta** (com a sua senha) apaga a conta e tudo o que está nela.
 > Uma cópia dos dados pode ser pedida pelo contato da página de privacidade.
 
-### 🧠 Como funciona
-
-| Conceito | Regra |
-|---|---|
-| **Recorde** | Uma série é recorde quando a carga supera todas as anteriores do mesmo exercício e tipo de carga. A primeira série nunca conta. |
-| **1RM estimado** | Fórmula de Epley (`carga × (1 + reps / 30)`), calculada sobre a melhor série em peso. |
-| **Sessão** | Só uma sessão pode estar ativa por vez. Descartar apaga as séries dela, finalizar manda para o histórico. |
-| **Arquivar** | Exercício com registros é arquivado ao ser removido. O histórico é mantido e ele pode ser restaurado em Biblioteca → Arquivados. |
-| **Calorias do cardio** | Equações metabólicas da ACSM para caminhada (abaixo de 8 km/h) e corrida (a partir de 8 km/h), que estimam o consumo de O₂ pela velocidade e inclinação. O gasto sai de `O₂ × peso × 5 kcal/L × tempo`. |
-| **FC estimada** | Esforço como fração da reserva de FC: VO₂máx de Uth–Sørensen e FC de repouso fixa em 70 bpm. FC máxima de Tanaka (`208 − 0,7 × idade`) para homens e de Gulati (`206 − 0,88 × idade`) para mulheres. |
-| **Zonas** | Cinco zonas pela reserva de FC: muito leve (<40%), leve, moderada, intensa (≥80%) e máxima (≥90%). |
-
-> [!NOTE]
-> As estimativas do cardio são médias populacionais, com margem de erro de 10–20%, e não substituem orientação profissional.
-
-### 🌐 Deploy
+## Deploy
 
 Publicado na [Vercel](https://vercel.com) em [dn-fitlog.vercel.app](https://dn-fitlog.vercel.app), com o banco no Neon (integração de Storage da Vercel).
 
@@ -276,36 +238,19 @@ Publicado na [Vercel](https://vercel.com) em [dn-fitlog.vercel.app](https://dn-f
 - O `robots.txt` e o `sitemap.xml` vêm de `app/robots.ts` e `app/sitemap.ts`. A landing fica em `/` e o app em `/app`, que pede login (os endereços antigos sem `/app` redirecionam com 308, em `lib/redirects.ts`). O sitemap lista só as páginas públicas: a landing, `/privacidade` e `/termos`.
 - Ao trocar de domínio, defina `NEXT_PUBLIC_SITE_URL` (ou altere o valor padrão em `lib/site.ts`).
 
-### 🧭 Próximos passos
+## Próximos passos
 
 - [ ] Séries de aquecimento e *drop sets*
 - [ ] Medidas corporais e peso ao longo do tempo
 - [ ] Calculadora de cardio para outros equipamentos (bicicleta, elíptico)
 
-### 📄 Créditos e licença
+## Créditos e licença
 
 - Distribuído sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE).
 
 <br />
 
 <div align="center">
-
-<img src="docs/assets/h-autor.svg" alt="08 · AUTOR: Autor" width="100%" />
-
-</div>
-
-<div align="center">
-
-<a href="https://diegonatalo.dev"><img src="docs/assets/btn-portfolio.svg" alt="Portfólio ↗" height="46" /></a>
-<a href="https://www.linkedin.com/in/diegonatalo/"><img src="docs/assets/btn-linkedin.svg" alt="LinkedIn ↗" height="46" /></a>
-<a href="https://github.com/diegonatalo"><img src="docs/assets/btn-github.svg" alt="GitHub ↗" height="46" /></a>
-
-</div>
-
-<br />
-
-<div align="center">
-
-<img src="docs/assets/footer.svg" alt="© 2026 Diego Natalo. Feito com 💚 para treinar sem planilha." width="100%" />
-
+<sub>Feito com 💚 para treinar sem planilha.<br />
+© 2026 Diego Natalo · <a href="https://diegonatalo.dev">Portfólio</a> · <a href="https://www.linkedin.com/in/diegonatalo/">LinkedIn</a> · <a href="https://github.com/diegonatalo">GitHub</a></sub>
 </div>

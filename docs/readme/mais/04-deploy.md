@@ -1,4 +1,4 @@
-### 🌐 Deploy
+### Deploy
 
 Publicado na [Vercel](https://vercel.com) em [dn-fitlog.vercel.app](https://dn-fitlog.vercel.app), com o banco no Neon (integração de Storage da Vercel).
 
