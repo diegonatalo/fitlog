@@ -15,7 +15,7 @@ import { CONFLICT, mergeList, mergeRecord, pick, same } from "@/lib/three-way";
  * - `signed-out`: this browser is no longer signed in to the account of the screen
  *   (the session expired, or another account signed in).
  */
-export type SaveResult = "saved" | "conflict" | "full" | "invalid" | "limited" | "signed-out";
+export type SaveResult = "saved" | "conflict" | "expired" | "full" | "invalid" | "limited" | "signed-out";
 
 export const mergeSet = mergeRecord<WorkoutSet>;
 

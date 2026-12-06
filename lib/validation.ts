@@ -56,7 +56,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * month, and by then the id of a record deleted since might no longer be in
  * `deleted_records`.
  */
-export const STALE_CREATE_MS = 30 * DAY_MS;
+export const STALE_CREATE_DAYS = 30;
+export const STALE_CREATE_MS = STALE_CREATE_DAYS * DAY_MS;
 
 /**
  * How long the id of a deleted record stays in `deleted_records`: a month past

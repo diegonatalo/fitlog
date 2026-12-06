@@ -15,6 +15,7 @@ const IDLE: SaveQueueState = {
   conflict: false,
   full: false,
   invalid: false,
+  expired: false,
 };
 
 const setup = () => {
@@ -106,6 +107,19 @@ describe("createSaveQueue", () => {
     expect(refused).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledTimes(1);
     expect(last()).toEqual({ ...IDLE, invalid: true });
+  });
+
+  it("registro que chegou tarde demais (\"expired\") avisa, sai da fila e não trava as seguintes", async () => {
+    const { queue, last } = setup();
+    const refused = vi.fn(async () => "expired");
+    const next = vi.fn(async () => "saved");
+    queue.enqueue(refused);
+    queue.enqueue(next);
+    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(last()).toEqual({ ...IDLE, expired: true });
   });
 
   it.each(["limited", "signed-out"] as const)("\"%s\" espera e manda de novo, sem descartar", async (answer) => {

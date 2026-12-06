@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useStore } from "@/hooks/use-store";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { STALE_CREATE_DAYS } from "@/lib/validation";
 
 const primary =
   "rounded-lg bg-destructive px-3 py-1.5 font-semibold text-destructive-foreground hover:opacity-90";
@@ -10,8 +11,8 @@ const secondary =
   "rounded-lg border border-destructive/50 px-3 py-1.5 font-semibold text-destructive hover:bg-destructive/10";
 
 /**
- * O aviso dos salvamentos em segundo plano. Uma recusa do servidor (conflito, conta cheia,
- * dado recusado, sessão recusada) pede para recarregar: tentar de novo daria a mesma
+ * O aviso dos salvamentos em segundo plano. Uma recusa do servidor (conflito, mudança que
+ * chegou tarde demais, conta cheia, dado recusado, sessão recusada) pede para recarregar: tentar de novo daria a mesma
  * resposta. Uma falha que passa com o tempo deixa a mudança guardada neste aparelho e
  * tenta de novo sozinha; recarregar também não a perde, porque a fila fica no navegador.
  */
@@ -23,11 +24,13 @@ export const SyncNotice = () => {
     ? "Sua conta chegou ao limite de registros, e o último não foi salvo. Apague registros antigos que não usa mais para liberar espaço e recarregue."
     : store.sessionRefused
       ? "Já havia um treino em andamento em outro aparelho, e o que você começou aqui não foi aberto. As séries registradas nele ficam no histórico de cada exercício. Recarregue para continuar o treino do outro aparelho."
-      : store.syncConflict
-        ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
-        : store.syncInvalid
-          ? "Uma mudança não foi salva porque o servidor a recusou. Recarregue para ver o que está salvo."
-          : null;
+      : store.syncExpired
+        ? `Uma mudança feita neste aparelho levou mais de ${STALE_CREATE_DAYS} dias para chegar ao servidor (sem internet ou com o relógio do aparelho errado) e não foi salva. Recarregue para ver o que está salvo.`
+        : store.syncConflict
+          ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
+          : store.syncInvalid
+            ? "Uma mudança não foi salva porque o servidor a recusou. Recarregue para ver o que está salvo."
+            : null;
 
   const failure =
     store.syncFailure === "signed-out"

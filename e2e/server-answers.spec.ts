@@ -61,7 +61,7 @@ test("um registro novo criado há mais de 30 dias não é aceito", async ({ page
     { method: "saveWorkout", args: [workout("treino-velho", "Treino de outra época", Date.now() - 40 * DAY_MS)] },
   ]);
 
-  await expect(alert(page)).toContainText("mudou em outro aparelho");
+  await expect(alert(page)).toContainText("mais de 30 dias para chegar ao servidor");
   await saved(page);
   await page.reload();
   await expect(title(page, "Treinos")).toBeVisible();

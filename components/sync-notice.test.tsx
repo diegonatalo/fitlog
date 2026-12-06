@@ -9,6 +9,7 @@ const IDLE = {
   syncFailure: null,
   syncStuck: false,
   syncConflict: false,
+  syncExpired: false,
   syncFull: false,
   syncInvalid: false,
   sessionRefused: false,
@@ -72,6 +73,7 @@ describe("SyncNotice", () => {
   it.each([
     [{ syncFull: true }, "limite de registros"],
     [{ sessionRefused: true, syncConflict: true }, "treino em andamento em outro aparelho"],
+    [{ syncExpired: true }, "mais de 30 dias para chegar ao servidor"],
     [{ syncConflict: true }, "mudou em outro aparelho"],
     [{ syncInvalid: true }, "o servidor a recusou"],
   ])("recusa %o: pede para recarregar, sem tentar de novo", (state, text) => {
