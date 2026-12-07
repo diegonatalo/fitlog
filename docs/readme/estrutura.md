@@ -4,7 +4,9 @@
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
-│                 mudanças não salvas, uma por aba), use-store, use-theme, use-theme-choice, use-today, use-now
+│                 mudanças não salvas, uma por aba), use-equipment-choice (equipamento escolhido no exercício),
+│                 use-focus-trap (foco preso nos diálogos), use-media-query, use-store, use-theme, use-theme-choice,
+│                 use-today, use-now
 ├── lib/
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
 │   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
