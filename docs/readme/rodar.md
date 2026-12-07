@@ -17,6 +17,8 @@ Para testar no celular, abra o endereço de rede que o `pnpm dev` mostra (o IP d
 | `pnpm build` | Checa os tipos e gera o build de produção em `.next/` |
 | `pnpm start` | Serve o build de produção (o service worker só roda nele) |
 | `pnpm lint` | Roda o ESLint |
+| `pnpm test` | Roda os testes (Vitest) |
+| `pnpm test:coverage` | Roda os testes e gera o relatório de cobertura |
 | `pnpm test:e2e` | Roda os testes de ponta a ponta (Playwright) |
 | `pnpm db:generate` | Gera uma migração SQL em `drizzle/` depois de mudar `lib/db/schema.ts` |
 | `pnpm db:migrate` | Aplica as migrações pendentes no banco do `.env.local` |
@@ -27,7 +29,7 @@ Veja [`.env.example`](.env.example).
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
-| `DATABASE_URL` | URL do Postgres, com pooler. Em desenvolvimento, use uma branch `dev`, nunca a de produção, num banco com nome terminado em `_dev` (senão o `pnpm dev`, o E2E e as migrações param). | O app não abre |
+| `DATABASE_URL` | URL do Postgres, com pooler. Em desenvolvimento, use uma branch `dev`, nunca a de produção, num banco com nome terminado em `_dev` ou `_dev_test` (Postgres no `localhost` passa com qualquer nome; senão o `pnpm dev`, o E2E e as migrações param). | O app não abre |
 | `DATABASE_URL_UNPOOLED` | URL sem pooler, usada pelas migrações. | As migrações usam a `DATABASE_URL` |
 | `BETTER_AUTH_SECRET` | Segredo que assina os cookies de sessão. Gere com `openssl rand -base64 32`, um por ambiente. | Em produção, o login e o app dão erro |
 | `BETTER_AUTH_URL` | Endereço do site em desenvolvimento e nos testes, sem barra no final. Na Vercel não precisa: vale o `SITE_URL`. | Better Auth deduz pela requisição e avisa no log |

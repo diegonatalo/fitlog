@@ -88,7 +88,6 @@ Registre séries, monte treinos, bata recordes, estime o gasto do cardio e veja 
 | **Recorde** | Uma série é recorde quando a carga supera todas as anteriores do mesmo exercício e tipo de carga. A primeira série nunca conta. |
 | **1RM estimado** | Fórmula de Epley (`carga × (1 + reps / 30)`), calculada sobre a melhor série em peso. |
 | **Sessão** | Só uma sessão pode estar ativa por vez. Descartar apaga as séries dela, finalizar manda para o histórico. |
-| **Arquivar** | Exercício com registros é arquivado ao ser removido. O histórico é mantido e ele pode ser restaurado em Biblioteca → Arquivados. |
 | **Calorias do cardio** | Equações metabólicas da ACSM para caminhada (abaixo de 8 km/h) e corrida (a partir de 8 km/h), que estimam o consumo de O₂ pela velocidade e inclinação. O gasto sai de `O₂ × peso × 5 kcal/L × tempo`. |
 | **FC estimada** | Esforço como fração da reserva de FC: VO₂máx de Uth–Sørensen e FC de repouso fixa em 70 bpm. FC máxima de Tanaka (`208 − 0,7 × idade`) para homens e de Gulati (`206 − 0,88 × idade`) para mulheres. |
 | **Zonas** | Cinco zonas pela reserva de FC: muito leve (<40%), leve, moderada, intensa (≥80%) e máxima (≥90%). |
@@ -117,6 +116,8 @@ Para testar no celular, abra o endereço de rede que o `pnpm dev` mostra (o IP d
 | `pnpm build` | Checa os tipos e gera o build de produção em `.next/` |
 | `pnpm start` | Serve o build de produção (o service worker só roda nele) |
 | `pnpm lint` | Roda o ESLint |
+| `pnpm test` | Roda os testes (Vitest) |
+| `pnpm test:coverage` | Roda os testes e gera o relatório de cobertura |
 | `pnpm test:e2e` | Roda os testes de ponta a ponta (Playwright) |
 | `pnpm db:generate` | Gera uma migração SQL em `drizzle/` depois de mudar `lib/db/schema.ts` |
 | `pnpm db:migrate` | Aplica as migrações pendentes no banco do `.env.local` |
@@ -130,7 +131,7 @@ Veja [`.env.example`](.env.example).
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
-| `DATABASE_URL` | URL do Postgres, com pooler. Em desenvolvimento, use uma branch `dev`, nunca a de produção, num banco com nome terminado em `_dev` (senão o `pnpm dev`, o E2E e as migrações param). | O app não abre |
+| `DATABASE_URL` | URL do Postgres, com pooler. Em desenvolvimento, use uma branch `dev`, nunca a de produção, num banco com nome terminado em `_dev` ou `_dev_test` (Postgres no `localhost` passa com qualquer nome; senão o `pnpm dev`, o E2E e as migrações param). | O app não abre |
 | `DATABASE_URL_UNPOOLED` | URL sem pooler, usada pelas migrações. | As migrações usam a `DATABASE_URL` |
 | `BETTER_AUTH_SECRET` | Segredo que assina os cookies de sessão. Gere com `openssl rand -base64 32`, um por ambiente. | Em produção, o login e o app dão erro |
 | `BETTER_AUTH_URL` | Endereço do site em desenvolvimento e nos testes, sem barra no final. Na Vercel não precisa: vale o `SITE_URL`. | Better Auth deduz pela requisição e avisa no log |
@@ -173,7 +174,9 @@ No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nu
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
-│                 mudanças não salvas, uma por aba), use-store, use-theme, use-theme-choice, use-today, use-now
+│                 mudanças não salvas, uma por aba), use-equipment-choice (equipamento escolhido no exercício),
+│                 use-focus-trap (foco preso nos diálogos), use-media-query, use-store, use-theme, use-theme-choice,
+│                 use-today, use-now
 ├── lib/
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
 │   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
@@ -210,9 +213,9 @@ public/           ícones, manifest, service worker e imagem Open Graph
 ## Como adicionar um novo tipo de carga
 
 1. Inclua o valor em `LoadType` e uma entrada em `LOAD_TYPES`, em `types/index.ts` (rótulo, unidade, passo e se tem repetições).
-2. Associe um ícone em `ICONS`, em `components/load-type-toggle.tsx`.
+2. O tipo de carga vem do equipamento: inclua um valor em `Equipment` e uma entrada em `EQUIPMENT`, em `types/index.ts`, com o novo tipo em `loadType`, e associe um ícone a esse equipamento em `ICONS`, em `components/equipment-toggle.tsx`.
 3. Se a unidade tiver formato especial, trate-a em `loadParts`, em `lib/format.ts`.
-4. O validador em `lib/schema.ts` aceita qualquer valor de `LOAD_TYPES`, mas tira o tipo do equipamento: ligue o novo tipo a um equipamento em `EQUIPMENT` e use esse equipamento nos exercícios de `lib/exercises.ts`. A regra da carga e das repetições (`checkSet`, em `lib/set-input.ts`) é a mesma na tela e no servidor.
+4. O validador em `lib/schema.ts` aceita qualquer valor de `LOAD_TYPES`, mas tira o tipo do equipamento: use o equipamento do passo 2 nos exercícios de `lib/exercises.ts`. A regra da carga e das repetições (`checkSet`, em `lib/set-input.ts`) é a mesma na tela e no servidor.
 
 ## Seus dados
 
