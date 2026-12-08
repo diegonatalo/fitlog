@@ -21,6 +21,7 @@
     "Better Auth",
     "Drizzle ORM",
     "Neon Postgres",
+    "Resend",
     "PWA",
     "Phosphor Icons"
   ],
@@ -97,7 +98,7 @@
     },
     {
       "title": "Conta",
-      "desc": "Entre com e-mail e senha em qualquer aparelho. Em Ajustes: tema (sistema, claro ou escuro), sair, apagar os dados ou excluir a conta."
+      "desc": "E-mail e senha, com confirmação e troca de senha por link no e-mail. Em Ajustes: tema, sair, apagar os dados ou excluir a conta."
     }
   ],
   "banner": {

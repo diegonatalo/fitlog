@@ -87,6 +87,9 @@ for (const { path, heading } of [
 for (const { path, heading } of [
   { path: "/entrar", heading: "Entrar" },
   { path: "/cadastro", heading: "Criar conta" },
+  { path: "/recuperar-senha", heading: "Esqueci minha senha" },
+  { path: "/redefinir-senha?token=qualquer", heading: "Senha nova" },
+  { path: "/confirmar-email", heading: "E-mail confirmado" },
 ]) {
   anonymous(`abre ${path} sem erros no console`, async ({ page }) => {
     const errors = collectErrors(page);

@@ -109,17 +109,7 @@ export const AuthForm = ({ mode, onSubmit }: Props) => {
           value: values.password,
           onChange: change("password"),
         }}
-        trailing={
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
-            aria-pressed={showPassword}
-            className="grid size-11 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            {showPassword ? <EyeSlashIcon size={20} /> : <EyeIcon size={20} />}
-          </button>
-        }
+        trailing={<PasswordToggle shown={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
       />
 
       {formError && (
@@ -139,6 +129,19 @@ export const AuthForm = ({ mode, onSubmit }: Props) => {
   );
 };
 
+/** Botão de olho dentro do campo de senha. */
+export const PasswordToggle = ({ shown, onToggle }: { shown: boolean; onToggle: () => void }) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    aria-label={shown ? "Esconder senha" : "Mostrar senha"}
+    aria-pressed={shown}
+    className="grid size-11 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
+  >
+    {shown ? <EyeSlashIcon size={20} /> : <EyeIcon size={20} />}
+  </button>
+);
+
 type FieldProps = {
   id: string;
   label: string;
@@ -154,7 +157,7 @@ type FieldProps = {
   trailing?: ReactNode;
 };
 
-const Field = ({ id, label, hint, error, input, trailing }: FieldProps) => {
+export const Field = ({ id, label, hint, error, input, trailing }: FieldProps) => {
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">

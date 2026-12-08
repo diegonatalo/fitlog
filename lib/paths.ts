@@ -16,6 +16,9 @@ export const paths = {
   sessionDetail: (id: string) => `/app/historico/${id}`,
   signIn: "/entrar",
   signUp: "/cadastro",
+  forgotPassword: "/recuperar-senha",
+  resetPassword: "/redefinir-senha",
+  confirmEmail: "/confirmar-email",
 } as const;
 
 /** Query param that carries the page to return to after signing in. */

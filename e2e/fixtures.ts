@@ -4,6 +4,7 @@ import { parseEnv } from "node:util";
 import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { assertDevDatabase } from "@/lib/dev-database";
+import { emailTo } from "./outbox";
 
 export const PASSWORD = "senha-de-teste-123";
 
@@ -11,16 +12,30 @@ export const PASSWORD = "senha-de-teste-123";
 export const uniqueEmail = () =>
   `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}@fitlog.test`;
 
+export const CONFIRM_SUBJECT = "Confirme seu e-mail no FitLog";
+
 /**
- * Cria uma conta pela API do Better Auth. A resposta já traz o cookie de
- * sessão, que fica no contexto do navegador do teste.
+ * Cria uma conta pela API do Better Auth, sem confirmar o e-mail (e sem sessão).
  */
-export const signUpByApi = async (request: APIRequestContext, baseURL: string, email = uniqueEmail()) => {
+export const signUpUnconfirmed = async (request: APIRequestContext, baseURL: string, email = uniqueEmail()) => {
   const response = await request.post("/api/auth/sign-up/email", {
-    data: { name: "Pessoa de Teste", email, password: PASSWORD },
+    data: { name: "Pessoa de Teste", email, password: PASSWORD, callbackURL: "/confirmar-email" },
     headers: { origin: baseURL },
   });
   expect(response.ok(), await response.text()).toBe(true);
+  return email;
+};
+
+/**
+ * Cria uma conta pela API e abre o link de confirmação do e-mail, que já entra
+ * na conta: o cookie de sessão fica no contexto do navegador do teste.
+ */
+export const signUpByApi = async (request: APIRequestContext, baseURL: string, email = uniqueEmail()) => {
+  await signUpUnconfirmed(request, baseURL, email);
+  const { link } = await emailTo(email, CONFIRM_SUBJECT);
+  const confirmed = await request.get(link);
+  expect(confirmed.url()).toContain("/confirmar-email");
+  expect(confirmed.url()).not.toContain("error=");
   return email;
 };
 

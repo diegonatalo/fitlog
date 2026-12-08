@@ -1,6 +1,6 @@
 ```text
 ├── app/          rotas do Next (App Router): landing (/), o app em app/app/ (uma pasta por tela), /entrar, /cadastro,
-│                 /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
+│                 /recuperar-senha, /redefinir-senha, /confirmar-email, /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
@@ -11,7 +11,9 @@
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
 │   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
 │   │                 do banco e registros do app
-│   ├── auth.ts       configuração do Better Auth (e-mail e senha)
+│   ├── auth.ts       configuração do Better Auth (e-mail e senha, confirmação e troca de senha)
+│   ├── email.ts      envio dos e-mails da conta pelo Resend (no terminal em desenvolvimento)
+│   ├── email-templates.ts  textos dos e-mails de confirmação e de troca de senha
 │   ├── auth-form.ts  validação dos formulários de entrar e criar conta
 │   ├── schema.ts     schemas zod dos dados que chegam ao servidor
 │   ├── validation.ts limites de tamanho, de registros e de gravações por conta e prazos da sincronização

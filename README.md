@@ -28,7 +28,7 @@
 
 Registre séries, monte treinos, bata recordes, estime o gasto do cardio e veja sua evolução, com tudo salvo na sua conta e disponível em qualquer aparelho.
 
-**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · Better Auth · Drizzle ORM · Neon Postgres · PWA · Phosphor Icons
+**Stack:** Next.js 16 · React 19 · TypeScript 6 · Tailwind CSS 4 · Better Auth · Drizzle ORM · Neon Postgres · Resend · PWA · Phosphor Icons
 
 ## Destaques
 
@@ -48,7 +48,7 @@ Registre séries, monte treinos, bata recordes, estime o gasto do cardio e veja 
 - **Comparador de esteira.** Gráfico com as curvas de 0%, 6%, 12% e 18% de inclinação (e a sua), em calorias ou FC, para ver o efeito de cada mudança.
 - **Recordes e evolução.** Aviso de recorde na hora, 1RM estimado, gráfico da melhor carga por dia e Progresso com volume semanal, consistência e recordes.
 - **Biblioteca e histórico.** 70 exercícios com busca, filtro por músculo e melhor marca; histórico de treinos e cardio com duração, séries, anotações e edição.
-- **Conta.** Entre com e-mail e senha em qualquer aparelho. Em Ajustes: tema (sistema, claro ou escuro), sair, apagar os dados ou excluir a conta.
+- **Conta.** E-mail e senha, com confirmação e troca de senha por link no e-mail. Em Ajustes: tema, sair, apagar os dados ou excluir a conta.
 
 ## Demonstração
 
@@ -127,7 +127,7 @@ Para testar no celular, abra o endereço de rede que o `pnpm dev` mostra (o IP d
 Veja [`.env.example`](.env.example).
 
 <details>
-<summary>Ver as 5 variáveis</summary>
+<summary>Ver as 6 variáveis</summary>
 
 | Variável | Descrição | Se não definir |
 |---|---|---|
@@ -135,6 +135,7 @@ Veja [`.env.example`](.env.example).
 | `DATABASE_URL_UNPOOLED` | URL sem pooler, usada pelas migrações. | As migrações usam a `DATABASE_URL` |
 | `BETTER_AUTH_SECRET` | Segredo que assina os cookies de sessão. Gere com `openssl rand -base64 32`, um por ambiente. | Em produção, o login e o app dão erro |
 | `BETTER_AUTH_URL` | Endereço do site em desenvolvimento e nos testes, sem barra no final. Na Vercel não precisa: vale o `SITE_URL`. | Better Auth deduz pela requisição e avisa no log |
+| `RESEND_API_KEY` | Chave do [Resend](https://resend.com) (permissão "Sending access"), para os e-mails de confirmação e de troca de senha, enviados por `nao-responda@mail.diegonatalo.dev`. | Em desenvolvimento, o e-mail (com o link) aparece no terminal do `pnpm dev`; na Vercel, o cadastro e o "esqueci minha senha" dão erro |
 | `NEXT_PUBLIC_SITE_URL` | URL pública do site, usada no `canonical`, nas tags Open Graph, no `robots.txt` e no `sitemap.xml`. Sem barra no final. | Usa `https://dn-fitlog.vercel.app` |
 
 </details>
@@ -145,13 +146,13 @@ Veja [`.env.example`](.env.example).
 pnpm test
 ```
 
-Usa [Vitest](https://vitest.dev). Os testes cobrem a calculadora de cardio, as estatísticas e recordes de carga, a normalização e o schema dos dados, o store (com a persistência simulada), a fila de salvamentos e a junção das mudanças de dois aparelhos, a conversão entre linhas do banco e registros do app, a validação dos formulários de login e os formatadores de data e duração.
+Usa [Vitest](https://vitest.dev). Os testes cobrem a calculadora de cardio, as estatísticas e recordes de carga, a normalização e o schema dos dados, o store (com a persistência simulada), a fila de salvamentos e a junção das mudanças de dois aparelhos, a conversão entre linhas do banco e registros do app, a validação dos formulários de login, os e-mails da conta e os formatadores de data e duração.
 
 Para reexecutar ao salvar: `pnpm test:watch`.
 
 Os testes de ponta a ponta (Playwright, em `e2e/`) abrem o app no Chromium com um banco de verdade. Cada teste cria a própria conta e percorre os fluxos inteiros:
 
-- criar conta, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta;
+- criar conta e confirmar pelo link do e-mail, entrar sem confirmar, esqueci minha senha, sair e entrar de novo com os dados no lugar, senha errada, e-mail repetido, uma conta não ver os dados de outra, excluir a conta;
 - montar um treino e registrar uma série, recarregar no meio do treino, salvar sem sinal, dois aparelhos e duas abas na mesma conta;
 - as recusas do servidor (dado inválido, registro novo antigo demais, limite de registros e de gravações) e apagar todos os dados;
 - abrir todas as telas sem erros e passar o [axe](https://github.com/dequelabs/axe-core) (WCAG 2.1, níveis A e AA) nas telas principais, nos temas claro e escuro.
@@ -161,7 +162,7 @@ pnpm exec playwright install chromium   # só na primeira vez
 pnpm test:e2e                           # gera o build e testa contra o banco do .env.local
 ```
 
-No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nunca contra o Neon.
+No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nunca contra o Neon. Nenhum e-mail de verdade sai dos testes: o servidor grava cada um num arquivo em `.e2e-outbox/`, de onde o teste tira o link.
 
 ## Estrutura
 
@@ -170,7 +171,7 @@ No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nu
 
 ```text
 ├── app/          rotas do Next (App Router): landing (/), o app em app/app/ (uma pasta por tela), /entrar, /cadastro,
-│                 /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
+│                 /recuperar-senha, /redefinir-senha, /confirmar-email, /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
@@ -181,7 +182,9 @@ No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nu
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
 │   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
 │   │                 do banco e registros do app
-│   ├── auth.ts       configuração do Better Auth (e-mail e senha)
+│   ├── auth.ts       configuração do Better Auth (e-mail e senha, confirmação e troca de senha)
+│   ├── email.ts      envio dos e-mails da conta pelo Resend (no terminal em desenvolvimento)
+│   ├── email-templates.ts  textos dos e-mails de confirmação e de troca de senha
 │   ├── auth-form.ts  validação dos formulários de entrar e criar conta
 │   ├── schema.ts     schemas zod dos dados que chegam ao servidor
 │   ├── validation.ts limites de tamanho, de registros e de gravações por conta e prazos da sincronização
@@ -219,7 +222,7 @@ public/           ícones, manifest, service worker e imagem Open Graph
 
 ## Seus dados
 
-Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com).
+Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com): o e-mail é confirmado por um link antes do primeiro acesso, e a senha esquecida se troca por um link que vale 1 hora. Os e-mails saem pelo [Resend](https://resend.com).
 
 - Toda tabela do app tem chave `(user_id, id)` e cada Server Action confere a sessão antes de ler ou gravar: uma conta nunca alcança as linhas de outra.
 - A tela atualiza na hora e a mudança é salva em segundo plano. Sem conexão, ela fica guardada no aparelho e é enviada de novo sozinha (recarregar a página não a perde); com a sessão expirada ou outra conta no navegador, ela espera você entrar de novo. Toda Server Action responde com um resultado em vez de lançar exceção: uma recusa (dado inválido, conflito com outro aparelho, mudança que chegou tarde demais, conta cheia) sai da fila com um aviso para recarregar, em vez de ser repetida para sempre e travar as mudanças seguintes. Uma mudança que falha várias vezes seguidas pode ser descartada pelo aviso. Fechar a aba no meio de um salvamento pede confirmação.
