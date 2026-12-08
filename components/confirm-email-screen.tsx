@@ -27,7 +27,7 @@ export const ConfirmEmailScreen = () => {
           <AuthNotice>Tudo certo! Sua conta está confirmada.</AuthNotice>
           {/* navegação completa: o app abre do zero, já com a sessão nova */}
           <a href={paths.home} className={`${primaryButtonClass} grid place-items-center`}>
-            Abrir o FitLog
+            Abrir o app
           </a>
         </div>
       )}

@@ -114,6 +114,6 @@ export function deleteErrorMessage(code: string | undefined): string {
  * um link `?de=https://...` não leve a pessoa a outro site.
  */
 export function safeRedirect(target: string | null | undefined): string {
-  if (!target || !target.startsWith("/app") || target.startsWith("//")) return "/app";
+  if (!target || !/^\/app(?:[/?#]|$)/.test(target)) return "/app";
   return target;
 }

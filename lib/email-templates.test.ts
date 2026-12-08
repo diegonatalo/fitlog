@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { existingAccountMessage, resetPasswordMessage, verifyEmailMessage } from "@/lib/email-templates";
+import { SITE_NAME } from "@/lib/site";
 
-const URL = "https://dn-fitlog.vercel.app/api/auth/verify-email?token=abc&callbackURL=%2Fconfirmar-email";
+const URL = "https://exemplo.vercel.app/api/auth/verify-email?token=abc&callbackURL=%2Fconfirmar-email";
 
 describe("e-mails da conta", () => {
   it.each([
-    ["confirmar o e-mail", verifyEmailMessage, "Confirme seu e-mail no FitLog", "Confirmar e-mail"],
-    ["trocar a senha", resetPasswordMessage, "Troque sua senha do FitLog", "Escolher senha nova"],
-    ["conta que já existe", existingAccountMessage, "Você já tem uma conta no FitLog", "Escolher senha nova"],
+    ["confirmar o e-mail", verifyEmailMessage, `${SITE_NAME}: confirme seu e-mail`, "Confirmar e-mail"],
+    ["trocar a senha", resetPasswordMessage, `${SITE_NAME}: troque sua senha`, "Escolher senha nova"],
+    ["conta que já existe", existingAccountMessage, `${SITE_NAME}: você já tem uma conta`, "Escolher senha nova"],
   ])("%s: assunto, botão e o link por extenso no HTML e no texto", (_, message, subject, button) => {
     const email = message({ name: "Ana Souza", url: URL });
     expect(email.subject).toBe(subject);

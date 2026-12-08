@@ -79,8 +79,8 @@ describe("authErrorMessage", () => {
 
 describe("safeRedirect", () => {
   it("volta para a página do app pedida", () => {
-    expect(safeRedirect("/app/historico")).toBe("/app/historico");
-    expect(safeRedirect("/app/treino/abc?x=1")).toBe("/app/treino/abc?x=1");
+    expect(safeRedirect("/app/pagina")).toBe("/app/pagina");
+    expect(safeRedirect("/app/item/abc?x=1")).toBe("/app/item/abc?x=1");
   });
 
   it("sem destino ou com destino fora do app, vai para o início do app", () => {
@@ -89,6 +89,7 @@ describe("safeRedirect", () => {
     expect(safeRedirect("https://outro.site/app")).toBe("/app");
     expect(safeRedirect("//outro.site")).toBe("/app");
     expect(safeRedirect("/privacidade")).toBe("/app");
+    expect(safeRedirect("/appendice")).toBe("/app");
   });
 });
 

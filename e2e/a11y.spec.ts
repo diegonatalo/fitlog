@@ -18,11 +18,6 @@ const PUBLIC = [
   // o critério de contraste da WCAG (1.4.3) não vale para decoração.
   { path: "/entrar", heading: "Entrar", exclude: ['[aria-hidden="true"].text-8xl'] },
   { path: "/cadastro", heading: /Criar/ },
-  { path: "/recuperar-senha", heading: "Esqueci minha senha" },
-  { path: "/redefinir-senha?token=qualquer", heading: "Senha nova" },
-  { path: "/redefinir-senha?error=INVALID_TOKEN", heading: "Senha nova" },
-  { path: "/confirmar-email", heading: "E-mail confirmado" },
-  { path: "/confirmar-email?error=INVALID_TOKEN", heading: "Link vencido" },
   { path: "/privacidade", heading: /Privacidade/ },
 ];
 

@@ -16,7 +16,8 @@ vi.mock("resend", () => ({
   },
 }));
 
-const { emailTransport, sendEmail } = await import("@/lib/email");
+const { EMAIL_FROM, emailTransport, sendEmail } = await import("@/lib/email");
+const { PRIVACY_EMAIL, SITE_NAME } = await import("@/lib/site");
 
 const content = { subject: "Assunto", html: "<p>Oi</p>", text: "Oi" };
 
@@ -42,14 +43,18 @@ describe("emailTransport", () => {
 });
 
 describe("sendEmail", () => {
+  it("o remetente é o nome do app no domínio comum", () => {
+    expect(EMAIL_FROM).toBe(`${SITE_NAME} <nao-responda@mail.diegonatalo.dev>`);
+  });
+
   it("envia pelo Resend com o remetente do domínio e resposta para o contato", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_teste");
     await sendEmail("ana@exemplo.test", content);
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
-        from: "FitLog <nao-responda@mail.diegonatalo.dev>",
+        from: EMAIL_FROM,
         to: "ana@exemplo.test",
-        replyTo: "contato.diegonatalo+fitlog@gmail.com",
+        replyTo: PRIVACY_EMAIL,
         subject: "Assunto",
         text: "Oi",
       }),
@@ -70,7 +75,7 @@ describe("sendEmail", () => {
   });
 
   it("no E2E, grava um arquivo por e-mail", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "fitlog-outbox-"));
+    const dir = await mkdtemp(join(tmpdir(), "outbox-"));
     try {
       vi.stubEnv("RESEND_API_KEY", "");
       vi.stubEnv("VERCEL", "");

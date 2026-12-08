@@ -1,10 +1,17 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Resend } from "resend";
 import type { EmailContent } from "@/lib/email-templates";
-import { EMAIL_FROM, PRIVACY_EMAIL } from "@/lib/site";
+import { PRIVACY_EMAIL, SITE_NAME } from "@/lib/site";
+
+/**
+ * Remetente dos e-mails da conta. O domínio `mail.diegonatalo.dev` é o mesmo em todos
+ * os projetos, verificado no Resend; muda só o nome do app. As respostas vão para o
+ * contato do app (`PRIVACY_EMAIL`).
+ */
+export const EMAIL_FROM = `${SITE_NAME} <nao-responda@mail.diegonatalo.dev>`;
 
 export type EmailTransport = "resend" | "outbox" | "log" | "missing";
 
@@ -48,7 +55,10 @@ export async function sendEmail(to: string, content: EmailContent): Promise<void
     case "outbox": {
       const dir = env.EMAIL_OUTBOX!;
       await mkdir(dir, { recursive: true });
-      await writeFile(join(dir, `${Date.now()}-${randomUUID()}.json`), JSON.stringify({ to, ...content }));
+      // grava com outro nome e renomeia: quem lê a pasta nunca vê um arquivo pela metade
+      const file = join(dir, `${Date.now()}-${randomUUID()}.json`);
+      await writeFile(`${file}.tmp`, JSON.stringify({ to, ...content }));
+      await rename(`${file}.tmp`, file);
       return;
     }
     case "log":

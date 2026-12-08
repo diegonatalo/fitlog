@@ -4,7 +4,8 @@ import { parseEnv } from "node:util";
 import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { assertDevDatabase } from "@/lib/dev-database";
-import { emailTo } from "./outbox";
+import { paths } from "@/lib/paths";
+import { SUBJECTS, emailTo } from "./outbox";
 
 export const PASSWORD = "senha-de-teste-123";
 
@@ -12,7 +13,8 @@ export const PASSWORD = "senha-de-teste-123";
 export const uniqueEmail = () =>
   `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}@fitlog.test`;
 
-export const CONFIRM_SUBJECT = "Confirme seu e-mail no FitLog";
+/** A tela inicial de quem entrou (e2e/account-email.spec.ts). */
+export const HOME = paths.home;
 
 /**
  * Cria uma conta pela API do Better Auth, sem confirmar o e-mail (e sem sessão).
@@ -32,11 +34,19 @@ export const signUpUnconfirmed = async (request: APIRequestContext, baseURL: str
  */
 export const signUpByApi = async (request: APIRequestContext, baseURL: string, email = uniqueEmail()) => {
   await signUpUnconfirmed(request, baseURL, email);
-  const { link } = await emailTo(email, CONFIRM_SUBJECT);
+  const { link } = await emailTo(email, SUBJECTS.confirm);
   const confirmed = await request.get(link);
   expect(confirmed.url()).toContain("/confirmar-email");
   expect(confirmed.url()).not.toContain("error=");
   return email;
+};
+
+/** Entra pela tela de entrar, sem esperar o resultado (e2e/account-email.spec.ts). */
+export const signInByForm = async (page: Page, email: string, password: string) => {
+  await page.goto(paths.signIn);
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
 };
 
 /**
