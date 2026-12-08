@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { AuthForm, type AuthMode } from "@/components/auth-form";
+import { textLinkClass } from "@/components/auth-shell";
+import { CheckEmail } from "@/components/check-email";
 import { BrandLink } from "@/components/landing/brand-link";
 import { Logo } from "@/components/logo";
 import { LandingThemeToggle } from "@/components/landing/landing-theme-toggle";
@@ -35,11 +38,28 @@ const HERO_LINE = "Cada série conta.";
 const returnTo = () =>
   safeRedirect(new URLSearchParams(window.location.search).get(RETURN_PARAM));
 
-const send = async (mode: AuthMode, values: SignUpInput) => {
-  const { error } =
-    mode === "sign-up"
-      ? await authClient.signUp.email(values)
-      : await authClient.signIn.email({ email: values.email, password: values.password });
+type Pending = { email: string; reason: "sign-up" | "unverified" };
+
+/**
+ * Envia o formulário. Devolve a mensagem de erro, ou null quando a tela muda:
+ * entrou (navega para o app) ou falta confirmar o e-mail (`onPending`).
+ */
+const send = async (mode: AuthMode, values: SignUpInput, onPending: (pending: Pending) => void) => {
+  // o link do e-mail de confirmação volta para /confirmar-email, já com a sessão aberta
+  const callbackURL = paths.confirmEmail;
+  if (mode === "sign-up") {
+    // com a confirmação obrigatória, o cadastro não abre sessão (e responde igual se o
+    // e-mail já tiver conta: o aviso vai por e-mail)
+    const { error } = await authClient.signUp.email({ ...values, callbackURL });
+    if (error) return authErrorMessage(error);
+    onPending({ email: values.email, reason: "sign-up" });
+    return null;
+  }
+  const { error } = await authClient.signIn.email({ email: values.email, password: values.password, callbackURL });
+  if (error?.code === "EMAIL_NOT_VERIFIED") {
+    onPending({ email: values.email, reason: "unverified" });
+    return null;
+  }
   if (error) return authErrorMessage(error);
   // navegação completa: o app abre do zero, já com os dados da conta
   window.location.assign(returnTo());
@@ -49,6 +69,7 @@ const send = async (mode: AuthMode, values: SignUpInput) => {
 export const AuthScreen = ({ mode }: { mode: AuthMode }) => {
   const copy = COPY[mode];
   const signIn = mode === "sign-in";
+  const [pending, setPending] = useState<Pending | null>(null);
   return (
     <div className="flex min-h-full flex-col bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-4 pb-8 sm:pt-8">
@@ -79,33 +100,48 @@ export const AuthScreen = ({ mode }: { mode: AuthMode }) => {
         )}
 
         <main id="conteudo" className={signIn ? "pt-6" : "pt-8"}>
-          <h1
-            className={
-              signIn
-                ? "text-3xl leading-none font-extrabold tracking-tight font-stretch-expanded"
-                : "text-4xl leading-none font-extrabold tracking-tight font-stretch-expanded"
-            }
-          >
-            {copy.title}
-          </h1>
-          <p className="mt-3 mb-6 text-[15px] text-muted-foreground text-pretty">{copy.lead}</p>
-          <AuthForm
-            mode={mode}
-            onSubmit={(values) =>
-              send(mode, values).catch(() => authErrorMessage(null))
-            }
-          />
+          {pending ? (
+            <CheckEmail email={pending.email} reason={pending.reason} />
+          ) : (
+            <>
+              <h1
+                className={
+                  signIn
+                    ? "text-3xl leading-none font-extrabold tracking-tight font-stretch-expanded"
+                    : "text-4xl leading-none font-extrabold tracking-tight font-stretch-expanded"
+                }
+              >
+                {copy.title}
+              </h1>
+              <p className="mt-3 mb-6 text-[15px] text-muted-foreground text-pretty">{copy.lead}</p>
+              <AuthForm
+                mode={mode}
+                onSubmit={(values) =>
+                  send(mode, values, setPending).catch(() => authErrorMessage(null))
+                }
+              />
+              {signIn && (
+                <p className="mt-4 text-right text-sm">
+                  <Link href={paths.forgotPassword} className={textLinkClass}>
+                    Esqueci minha senha
+                  </Link>
+                </p>
+              )}
+            </>
+          )}
         </main>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          {copy.switchText}{" "}
-          <Link
-            href={copy.switchHref}
-            className="font-bold text-foreground underline decoration-accent decoration-2 underline-offset-4"
-          >
-            {copy.switchLabel}
-          </Link>
-        </p>
+        {!pending && (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            {copy.switchText}{" "}
+            <Link
+              href={copy.switchHref}
+              className="font-bold text-foreground underline decoration-accent decoration-2 underline-offset-4"
+            >
+              {copy.switchLabel}
+            </Link>
+          </p>
+        )}
       </div>
       <SiteFooter privacy terms sourceUrl={SOURCE_URL} authorUrl="https://diegonatalo.dev" />
     </div>

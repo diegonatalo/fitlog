@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-03";
+const UPDATED_AT = "2026-12-08";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -49,6 +49,8 @@ export const PrivacyPage = () => (
                 a partir dele). Para manter você conectado, também o endereço IP e o navegador de cada sessão. Para
                 limitar tentativas de login, um contador por endereço IP, que não fica ligado à conta. Para limitar
                 o volume de gravações, um contador por conta, só com o número de gravações do último minuto.
+                Se você pedir para trocar a senha, um código de uso único, apagado quando é usado ou depois de
+                1 hora.
               </p>
               <p>
                 Do app: seus treinos, a agenda da semana, as séries registradas (carga e repetições), o histórico das
@@ -99,6 +101,12 @@ export const PrivacyPage = () => (
                 <strong>São Paulo</strong>. Mas a Vercel e o Neon são empresas estrangeiras e{" "}
                 <strong>podem tratar dados fora do Brasil</strong>, inclusive peso, idade e sexo, por exemplo em
                 suporte, manutenção e registros técnicos (transferência internacional, LGPD, art. 33).
+              </p>
+              <p>
+                O <strong>Resend</strong>, que entrega os e-mails da conta: o link para confirmar o e-mail e o link
+                para trocar a senha. Ele recebe só o seu <strong>nome e e-mail</strong> e o conteúdo dessas mensagens,
+                e trata esses dados nos <strong>Estados Unidos</strong> (transferência internacional, LGPD, art. 33).
+                O FitLog não manda propaganda nem newsletter.
               </p>
               <p>
                 Os únicos cookies são os de sessão, necessários para manter você conectado: um identifica a

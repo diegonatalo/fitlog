@@ -1,6 +1,6 @@
 ### Seus dados
 
-Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com).
+Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua conta, e aparecem em qualquer aparelho em que você entrar. O login é por e-mail e senha, com [Better Auth](https://www.better-auth.com): o e-mail é confirmado por um link antes do primeiro acesso, e a senha esquecida se troca por um link que vale 1 hora. Os e-mails saem pelo [Resend](https://resend.com).
 
 - Toda tabela do app tem chave `(user_id, id)` e cada Server Action confere a sessão antes de ler ou gravar: uma conta nunca alcança as linhas de outra.
 - A tela atualiza na hora e a mudança é salva em segundo plano. Sem conexão, ela fica guardada no aparelho e é enviada de novo sozinha (recarregar a página não a perde); com a sessão expirada ou outra conta no navegador, ela espera você entrar de novo. Toda Server Action responde com um resultado em vez de lançar exceção: uma recusa (dado inválido, conflito com outro aparelho, mudança que chegou tarde demais, conta cheia) sai da fila com um aviso para recarregar, em vez de ser repetida para sempre e travar as mudanças seguintes. Uma mudança que falha várias vezes seguidas pode ser descartada pelo aviso. Fechar a aba no meio de um salvamento pede confirmação.
