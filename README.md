@@ -183,6 +183,7 @@ No CI, o E2E roda contra um Postgres descartável do próprio GitHub Actions, nu
 │   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
 │   │                 do banco e registros do app
 │   ├── auth.ts       configuração do Better Auth (e-mail e senha, confirmação e troca de senha)
+│   ├── account-emails.ts  confirmação de e-mail e troca de senha no Better Auth
 │   ├── email.ts      envio dos e-mails da conta pelo Resend (no terminal em desenvolvimento)
 │   ├── email-templates.ts  textos dos e-mails de confirmação e de troca de senha
 │   ├── auth-form.ts  validação dos formulários de entrar e criar conta

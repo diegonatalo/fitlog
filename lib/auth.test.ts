@@ -29,6 +29,7 @@ const ORIGIN = "http://localhost:3000";
 const PASSWORD = "senha-de-teste-123";
 
 let auth: typeof import("@/lib/auth").auth;
+let SUBJECTS: { confirm: string; reset: string; existing: string };
 let ACCOUNT_HEADER: string;
 
 // Importar o Better Auth inteiro leva alguns segundos e passava dos 10 s padrão com a
@@ -40,6 +41,13 @@ beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_URL", ORIGIN);
   ({ auth } = await import("@/lib/auth"));
   ({ ACCOUNT_HEADER } = await import("@/lib/auth-form"));
+  const templates = await import("@/lib/email-templates");
+  const subject = (message: typeof templates.verifyEmailMessage) => message({ name: "", url: "" }).subject;
+  SUBJECTS = {
+    confirm: subject(templates.verifyEmailMessage),
+    reset: subject(templates.resetPasswordMessage),
+    existing: subject(templates.existingAccountMessage),
+  };
 }, IMPORT_TIMEOUT_MS);
 
 beforeEach(() => {
@@ -147,7 +155,7 @@ describe("confirmação do e-mail", () => {
     expect(users()[0].emailVerified).toBe(false);
 
     const { subject, url } = linkSentTo(email);
-    expect(subject).toBe("Confirme seu e-mail no FitLog");
+    expect(subject).toBe(SUBJECTS.confirm);
     const opened = await get(url);
     expect(opened.status).toBe(302);
     expect(opened.location).toBe("/confirmar-email");
@@ -163,7 +171,7 @@ describe("confirmação do e-mail", () => {
     expect(result.status).toBe(403);
     expect(result.code).toBe("EMAIL_NOT_VERIFIED");
     expect(result.cookie).not.toContain("session_token");
-    expect(linkSentTo(email).subject).toBe("Confirme seu e-mail no FitLog");
+    expect(linkSentTo(email).subject).toBe(SUBJECTS.confirm);
   });
 
   it("com a senha errada, não manda link nenhum", async () => {
@@ -182,7 +190,7 @@ describe("confirmação do e-mail", () => {
     expect(again.status).toBe(200);
     expect(users()).toHaveLength(1);
     const { subject, url } = linkSentTo(email);
-    expect(subject).toBe("Você já tem uma conta no FitLog");
+    expect(subject).toBe(SUBJECTS.existing);
     expect(url).toBe(`${ORIGIN}/recuperar-senha`);
   });
 });
@@ -196,7 +204,7 @@ describe("esqueci minha senha", () => {
     await post("sign-up/email", { name: "Ana", email, password: PASSWORD });
     expect((await request(email)).status).toBe(200);
     const { subject, url } = linkSentTo(email);
-    expect(subject).toBe("Troque sua senha do FitLog");
+    expect(subject).toBe(SUBJECTS.reset);
 
     // o link passa pelo Better Auth e volta para a tela com o token
     const opened = await get(url);

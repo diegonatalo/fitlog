@@ -1,6 +1,9 @@
+import { SITE_NAME } from "@/lib/site";
+
 /**
  * Os e-mails da conta: confirmar o e-mail, trocar a senha e o aviso de cadastro
  * repetido. Puro: recebe o nome e os links e devolve assunto, HTML e texto.
+ * Igual em todos os projetos (standard-kit/templates/db/lib/): o nome do app vem do `SITE_NAME`.
  */
 
 export type EmailContent = { subject: string; html: string; text: string };
@@ -15,7 +18,7 @@ type Message = {
   footnotes: string[];
 };
 
-const APP_NAME = "FitLog";
+const APP_NAME = SITE_NAME;
 
 const escapeHtml = (value: string) =>
   value
@@ -66,9 +69,9 @@ ${footnotes.map((text) => p(text, small)).join("\n")}
 /** Link para confirmar o e-mail, enviado no cadastro e ao tentar entrar sem confirmar. */
 export const verifyEmailMessage = ({ name, url }: { name: string; url: string }) =>
   render({
-    subject: `Confirme seu e-mail no ${APP_NAME}`,
+    subject: `${APP_NAME}: confirme seu e-mail`,
     greeting: greet(name),
-    paragraphs: [`Falta só confirmar seu e-mail para começar a usar o ${APP_NAME}.`],
+    paragraphs: ["Falta só confirmar seu e-mail para começar a usar sua conta."],
     action: { label: "Confirmar e-mail", url },
     footnotes: [
       "O link vale por 24 horas.",
@@ -79,7 +82,7 @@ export const verifyEmailMessage = ({ name, url }: { name: string; url: string })
 /** Link para escolher uma senha nova. */
 export const resetPasswordMessage = ({ name, url }: { name: string; url: string }) =>
   render({
-    subject: `Troque sua senha do ${APP_NAME}`,
+    subject: `${APP_NAME}: troque sua senha`,
     greeting: greet(name),
     paragraphs: [
       "Recebemos um pedido para trocar a senha da sua conta.",
@@ -98,7 +101,7 @@ export const resetPasswordMessage = ({ name, url }: { name: string; url: string 
  */
 export const existingAccountMessage = ({ name, url }: { name: string; url: string }) =>
   render({
-    subject: `Você já tem uma conta no ${APP_NAME}`,
+    subject: `${APP_NAME}: você já tem uma conta`,
     greeting: greet(name),
     paragraphs: [
       "Alguém tentou criar uma conta com este e-mail, mas ele já tem uma.",

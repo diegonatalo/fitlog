@@ -20,12 +20,6 @@ export const ROUTES = ["/", "/privacidade", "/termos"];
  */
 export const PRIVACY_EMAIL = "contato.diegonatalo+fitlog@gmail.com";
 
-/**
- * Remetente dos e-mails da conta (confirmar o e-mail, trocar a senha). O domínio
- * `mail.diegonatalo.dev` é o mesmo em todos os projetos, verificado no Resend.
- */
-export const EMAIL_FROM = "FitLog <nao-responda@mail.diegonatalo.dev>";
-
 /** Repositório público, no rodapé. */
 export const SOURCE_URL = "https://github.com/diegonatalo/fitlog";
 
