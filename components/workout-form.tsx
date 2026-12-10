@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -39,6 +39,12 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
     editing?.exerciseIds ?? [],
   );
   const [query, setQuery] = useState("");
+  const [announcement, setAnnouncement] = useState("");
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const searchRef = useRef<HTMLInputElement>(null);
+  // after a removal: id of the neighbour whose "Remover" gets focus, null for
+  // the search field (empty list), undefined when there is nothing to do
+  const focusAfterRemove = useRef<string | null | undefined>(undefined);
 
   const picked = selected
     .map((exId) => getExercise(exId))
@@ -56,14 +62,36 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
       prev.includes(exId) ? prev.filter((x) => x !== exId) : [...prev, exId],
     );
 
-  const move = (index: number, delta: -1 | 1) =>
+  useEffect(() => {
+    const target = focusAfterRemove.current;
+    if (target === undefined) return;
+    focusAfterRemove.current = undefined;
+    (target ? removeButtons.current.get(target) : searchRef.current)?.focus();
+  }, [selected]);
+
+  // the buttons at the ends stay focusable (aria-disabled, not disabled):
+  // a disabled button would drop the focus to <body> right after the move
+  const move = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    const ex = picked[index];
+    if (target < 0 || target >= picked.length) {
+      setAnnouncement(`${ex.name} já é o ${delta < 0 ? "primeiro" : "último"}`);
+      return;
+    }
     setSelected((prev) => {
-      const target = index + delta;
-      if (target < 0 || target >= prev.length) return prev;
       const next = [...prev];
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
+    setAnnouncement(`${ex.name}: posição ${target + 1} de ${picked.length}`);
+  };
+
+  const remove = (index: number) => {
+    const ex = picked[index];
+    focusAfterRemove.current = (picked[index + 1] ?? picked[index - 1])?.id ?? null;
+    toggle(ex.id);
+    setAnnouncement(`${ex.name} removido do treino`);
+  };
 
   const canSave = name.trim().length > 0;
 
@@ -98,6 +126,10 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
         />
       </div>
 
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
+
       {picked.length > 0 && (
         <div>
           <div className="mb-2 flex items-baseline justify-between">
@@ -120,22 +152,26 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
                 </span>
                 <button
                   onClick={() => move(i, -1)}
-                  disabled={i === 0}
+                  aria-disabled={i === 0}
                   aria-label={`Subir ${ex.name}`}
-                  className="grid size-9 place-items-center rounded-[10px] bg-muted text-foreground/80 hover:text-foreground disabled:opacity-30"
+                  className="grid size-9 place-items-center rounded-[10px] bg-muted text-foreground/80 hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-30"
                 >
                   <ArrowUpIcon size={16} weight="bold" />
                 </button>
                 <button
                   onClick={() => move(i, 1)}
-                  disabled={i === picked.length - 1}
+                  aria-disabled={i === picked.length - 1}
                   aria-label={`Descer ${ex.name}`}
-                  className="grid size-9 place-items-center rounded-[10px] bg-muted text-foreground/80 hover:text-foreground disabled:opacity-30"
+                  className="grid size-9 place-items-center rounded-[10px] bg-muted text-foreground/80 hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:opacity-30"
                 >
                   <ArrowDownIcon size={16} weight="bold" />
                 </button>
                 <button
-                  onClick={() => toggle(ex.id)}
+                  ref={(el) => {
+                    if (el) removeButtons.current.set(ex.id, el);
+                    else removeButtons.current.delete(ex.id);
+                  }}
+                  onClick={() => remove(i)}
                   aria-label={`Remover ${ex.name}`}
                   className="grid size-9 place-items-center rounded-[10px] text-destructive hover:bg-destructive/10"
                 >
@@ -159,6 +195,7 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
                 className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
               <input
+                ref={searchRef}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar exercício..."

@@ -85,12 +85,53 @@ describe("WorkoutForm (novo)", () => {
   });
 });
 
+describe("WorkoutForm (foco e anúncios)", () => {
+  const editPush = () => {
+    router.params = { id: "w1" };
+    return setup([push]);
+  };
+
+  it("o botão Descer continua com o foco quando o exercício chega ao fim", async () => {
+    editPush();
+    const descer = screen.getByRole("button", { name: "Descer Supino reto" });
+    await userEvent.click(descer);
+    expect(descer).toHaveFocus();
+    expect(descer).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Supino reto: posição 2 de 2");
+  });
+
+  it("na ponta, o clique não mexe na ordem e avisa", async () => {
+    const store = editPush();
+    const subir = screen.getByRole("button", { name: "Subir Supino reto" });
+    await userEvent.click(subir);
+    expect(subir).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Supino reto já é o primeiro");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
+    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"] });
+  });
+
+  it("remover leva o foco ao exercício vizinho e, com a lista vazia, à busca", async () => {
+    editPush();
+    await userEvent.click(screen.getByRole("button", { name: "Remover Crucifixo" }));
+    expect(screen.getByRole("button", { name: "Remover Supino reto" })).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Crucifixo removido do treino");
+    await userEvent.click(screen.getByRole("button", { name: "Remover Supino reto" }));
+    expect(screen.getByLabelText("Buscar exercício")).toHaveFocus();
+  });
+
+  it("remover o primeiro leva o foco ao seguinte", async () => {
+    editPush();
+    await userEvent.click(screen.getByRole("button", { name: "Remover Supino reto" }));
+    expect(screen.getByRole("button", { name: "Remover Crucifixo" })).toHaveFocus();
+  });
+});
+
 describe("WorkoutForm (editando)", () => {
   it("carrega o treino, salva as mudanças e volta", async () => {
     router.params = { id: "w1" };
     const store = setup([push]);
     expect(screen.getByLabelText("Nome do treino")).toHaveValue("Push");
-    expect(screen.getByRole("button", { name: "Subir Supino reto" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Subir Supino reto" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Descer Supino reto" }));
     await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
     expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push", exerciseIds: ["ex-crucifixo", "ex-supino-reto"] });
