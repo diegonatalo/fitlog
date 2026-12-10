@@ -205,7 +205,7 @@ export const SessionScreen = () => {
           }
           rows={2}
           maxLength={LIMITS.sessionNote}
-          placeholder="Como foi o treino? Dores, energia, sono..."
+          placeholder="Como foi o treino? Ritmo, cargas, o que ajustar..."
           className="w-full resize-none rounded-2xl border border-field bg-card px-4 py-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
         />
       </div>

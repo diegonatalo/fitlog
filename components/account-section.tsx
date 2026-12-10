@@ -1,12 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
-import { SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useAccount } from "@/hooks/use-store";
 import { clearPendingSaves } from "@/hooks/use-pending-storage";
 import { authClient } from "@/lib/auth-client";
-import { ACCOUNT_HEADER, deleteErrorMessage } from "@/lib/auth-form";
+import { ACCOUNT_HEADER, NAME_MAX, deleteErrorMessage } from "@/lib/auth-form";
 
 /**
  * Navegação completa de propósito, não `router.push`: descarta o store e o
@@ -20,11 +20,15 @@ const leave = () => {
 
 export const AccountSection = () => {
   const passwordId = useId();
+  const nameId = useId();
   const account = useAccount();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [password, setPassword] = useState("");
+  const [editName, setEditName] = useState(false);
+  const [name, setName] = useState(account.name);
+  const trimmedName = name.trim();
 
   const closeDelete = () => {
     setConfirmDelete(false);
@@ -41,6 +45,23 @@ export const AccountSection = () => {
       return;
     }
     leave();
+  };
+
+  /** Corrige o nome (LGPD, art. 18, III). Recarrega para a tela mostrar o nome novo. */
+  const saveName = async () => {
+    setEditName(false);
+    setPending(true);
+    setError(null);
+    const fail = (message: string) => {
+      setPending(false);
+      setError(message);
+    };
+    // uma aba antiga não muda o nome de outra conta que entrou depois neste navegador
+    const current = await authClient.getSession().catch(() => null);
+    if (current?.data?.user.id !== account.id) return fail("Esta aba é de outra conta. Recarregue a página.");
+    const { error } = await authClient.updateUser({ name: trimmedName }).catch(() => ({ error: true }));
+    if (error) return fail("Não foi possível mudar o nome. Verifique sua conexão e tente de novo.");
+    window.location.reload();
   };
 
   const deleteAccount = async () => {
@@ -70,6 +91,17 @@ export const AccountSection = () => {
           <p className="truncate text-sm text-muted-foreground">{account.email}</p>
         </div>
       </div>
+      <button
+        type="button"
+        onClick={() => {
+          setName(account.name);
+          setEditName(true);
+        }}
+        disabled={pending}
+        className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted disabled:opacity-60"
+      >
+        <PencilSimpleIcon size={18} weight="bold" /> Mudar nome
+      </button>
       <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="button"
@@ -92,6 +124,30 @@ export const AccountSection = () => {
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
         </p>
+      )}
+      {editName && (
+        <ConfirmDialog
+          title="Mudar o nome"
+          description="O nome aparece no app e nos e-mails da conta. Para trocar o e-mail, escreva para o contato da página de Privacidade."
+          confirmLabel="Salvar nome"
+          cancelLabel="Cancelar"
+          onConfirm={saveName}
+          onCancel={() => setEditName(false)}
+          confirmDisabled={!trimmedName || trimmedName.length > NAME_MAX || trimmedName === account.name}
+        >
+          <label htmlFor={nameId} className="text-sm font-semibold">
+            Nome
+          </label>
+          <input
+            id={nameId}
+            type="text"
+            autoComplete="name"
+            maxLength={NAME_MAX}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="mt-1.5 h-13 w-full rounded-2xl border border-field bg-background px-4"
+          />
+        </ConfirmDialog>
       )}
       {confirmDelete && (
         <ConfirmDialog

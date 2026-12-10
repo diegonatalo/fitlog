@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "health_consent_at" timestamp with time zone;

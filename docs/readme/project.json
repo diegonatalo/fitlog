@@ -82,7 +82,7 @@
     },
     {
       "title": "Calculadora de cardio",
-      "desc": "Velocidade, inclinação e duração na esteira viram calorias, FC estimada e zona de esforço, usando peso, idade e sexo salvos em Ajustes."
+      "desc": "Velocidade, inclinação e tempo na esteira viram calorias, FC estimada e zona de esforço, com o perfil de Ajustes (com consentimento)."
     },
     {
       "title": "Comparador de esteira",
@@ -98,7 +98,7 @@
     },
     {
       "title": "Conta",
-      "desc": "E-mail e senha, com confirmação e troca de senha por link no e-mail. Em Ajustes: tema, sair, apagar os dados ou excluir a conta."
+      "desc": "E-mail e senha, confirmados por link. Em Ajustes: tema, mudar o nome, baixar os dados, sair, apagar os dados ou excluir a conta."
     }
   ],
   "banner": {

@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { TrashIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { EXERCISES } from "@/lib/exercises";
-import { useStore } from "@/hooks/use-store";
+import { buildExport, exportFileName } from "@/lib/export";
+import { useAccount, useStore } from "@/hooks/use-store";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardioProfileForm } from "@/components/cardio-profile-form";
 import { AccountSection } from "@/components/account-section";
@@ -12,8 +13,29 @@ import { ThemeChoice } from "@/components/theme-choice";
 
 export const SettingsPage = () => {
   const store = useStore();
+  const account = useAccount();
   const [cleared, setCleared] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  // um JSON com tudo o que a conta guarda, montado no navegador com os dados da tela
+  const downloadData = () => {
+    const data = buildExport(account, {
+      sets: store.sets,
+      workouts: store.workouts,
+      sessions: store.sessions,
+      cardioSessions: store.cardioSessions,
+      cardioProfile: store.cardioProfile,
+      healthConsentAt: store.healthConsentAt,
+      schedule: store.schedule,
+      restSeconds: store.restSeconds,
+    });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = exportFileName();
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -33,6 +55,19 @@ export const SettingsPage = () => {
         description="Usado nas estimativas de calorias e frequência cardíaca da aba Cardio."
       >
         <CardioProfileForm />
+      </Section>
+
+      <Section
+        title="Seus dados"
+        description="Uma cópia de tudo o que está na sua conta, num arquivo JSON."
+      >
+        <button
+          type="button"
+          onClick={downloadData}
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted"
+        >
+          <DownloadSimpleIcon size={18} weight="bold" /> Baixar meus dados
+        </button>
       </Section>
 
       <Section

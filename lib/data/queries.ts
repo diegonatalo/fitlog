@@ -106,6 +106,7 @@ async function readAppData(userId: string): Promise<AppData | null> {
         sessions: sessions.map(sessionFromRow),
         cardioSessions: cardio.map(cardioFromRow),
         cardioProfile: normalizeCardioProfile(prefs.cardioProfile),
+        healthConsentAt: prefs.healthConsentAt?.getTime() ?? null,
         schedule: normalizeSchedule(prefs.schedule),
         restSeconds: prefs.restSeconds != null ? clampRest(prefs.restSeconds) : DEFAULT_REST_SECONDS,
       };

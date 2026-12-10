@@ -10,6 +10,7 @@ const EMPTY: AppData = {
   sessions: [],
   cardioSessions: [],
   cardioProfile: null,
+  healthConsentAt: null,
   schedule: { days: [], rules: [] },
   restSeconds: 90,
 };
@@ -26,6 +27,8 @@ const mockPersistence = (): Persistence => ({
   saveSchedule: vi.fn(async () => {}),
   saveCardioProfile: vi.fn(async () => {}),
   saveRestSeconds: vi.fn(async () => {}),
+  giveHealthConsent: vi.fn(async () => {}),
+  revokeHealthConsent: vi.fn(async () => {}),
   clearAllData: vi.fn(async () => {}),
 });
 
@@ -285,7 +288,7 @@ describe("useWorkoutStore: sessão recusada", () => {
 
 describe("useWorkoutStore: cardio", () => {
   it("salva sessões e o perfil, e remove sessões", async () => {
-    const { store, persist } = setup();
+    const { store, persist } = setup({ healthConsentAt: 1 });
     let id = "";
     act(() => {
       id = store.current.addCardioSession({
@@ -311,6 +314,57 @@ describe("useWorkoutStore: cardio", () => {
   });
 });
 
+describe("useWorkoutStore: consentimento dos dados de saúde", () => {
+  const profile = { weightKg: 70, age: 30, sex: "male" as const };
+
+  it("sem a autorização, o perfil não é guardado nem enviado", async () => {
+    const { store, persist } = setup();
+    act(() => store.current.saveCardioProfile(profile));
+    expect(store.current.cardioProfile).toBeNull();
+    await flush();
+    expect(persist.saveCardioProfile).not.toHaveBeenCalled();
+  });
+
+  it("autorizar guarda a data, e só depois o perfil é enviado, nessa ordem", async () => {
+    const { store, persist } = setup();
+    vi.spyOn(Date, "now").mockReturnValue(5000);
+    act(() => store.current.giveHealthConsent());
+    expect(store.current.healthConsentAt).toBe(5000);
+    act(() => store.current.saveCardioProfile(profile));
+    expect(store.current.cardioProfile).toEqual(profile);
+    await flush();
+    expect(persist.giveHealthConsent).toHaveBeenCalledWith(5000);
+    const order = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.invocationCallOrder[0];
+    expect(order(persist.giveHealthConsent)).toBeLessThan(order(persist.saveCardioProfile));
+  });
+
+  it("autorizar de novo mantém a primeira data e não envia nada", async () => {
+    const { store, persist } = setup({ healthConsentAt: 1 });
+    act(() => store.current.giveHealthConsent());
+    expect(store.current.healthConsentAt).toBe(1);
+    await flush();
+    expect(persist.giveHealthConsent).not.toHaveBeenCalled();
+  });
+
+  it("retirar apaga o perfil e o cardio salvo, e mantém os treinos", async () => {
+    const workout = { id: "w", name: "Push", exerciseIds: [], createdAt: 1 };
+    const cardio = { id: "c", createdAt: 1, speedKmh: 6, inclinePct: 2, minutes: 30, weightKg: 70, kcal: 200, avgHr: 130 };
+    const { store, persist } = setup({
+      healthConsentAt: 1,
+      cardioProfile: profile,
+      cardioSessions: [cardio],
+      workouts: [workout],
+    });
+    act(() => store.current.revokeHealthConsent());
+    expect(store.current.healthConsentAt).toBeNull();
+    expect(store.current.cardioProfile).toBeNull();
+    expect(store.current.cardioSessions).toEqual([]);
+    expect(store.current.workouts).toEqual([workout]);
+    await flush();
+    expect(persist.revokeHealthConsent).toHaveBeenCalledOnce();
+  });
+});
+
 describe("useWorkoutStore: geral", () => {
   it("o descanso fica dentro dos limites, e é o valor limitado que vai para o servidor", async () => {
     const { store, persist } = setup();
@@ -324,6 +378,7 @@ describe("useWorkoutStore: geral", () => {
     const { store, persist } = setup({
       restSeconds: 120,
       cardioProfile: { weightKg: 70, age: 30, sex: "male" },
+      healthConsentAt: 1,
     });
     act(() => {
       store.current.addWorkout("Peito", []);
@@ -333,6 +388,7 @@ describe("useWorkoutStore: geral", () => {
     expect(store.current.workouts).toEqual([]);
     expect(store.current.sets).toEqual([]);
     expect(store.current.cardioProfile).toBeNull();
+    expect(store.current.healthConsentAt).toBeNull();
     expect(store.current.schedule).toEqual({ days: [], rules: [] });
     expect(store.current.restSeconds).toBe(120);
     await flush();

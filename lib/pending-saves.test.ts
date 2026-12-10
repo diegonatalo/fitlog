@@ -19,6 +19,7 @@ const data = (overrides: Partial<AppData> = {}): AppData => ({
   sessions: [],
   cardioSessions: [],
   cardioProfile: null,
+  healthConsentAt: null,
   schedule: { days: [], rules: [] },
   restSeconds: 90,
   ...overrides,
@@ -79,8 +80,34 @@ describe("applyPending", () => {
     expect(JSON.stringify(result.schedule)).not.toContain("w1");
   });
 
+  it("autorizar os dados de saúde guarda a primeira data", () => {
+    expect(applyPending(data(), [{ method: "giveHealthConsent", args: [5] }]).healthConsentAt).toBe(5);
+    expect(applyPending(data({ healthConsentAt: 1 }), [{ method: "giveHealthConsent", args: [5] }]).healthConsentAt).toBe(1);
+  });
+
+  it("retirar a autorização apaga o perfil e o cardio, e mantém o resto", () => {
+    const cardio = { id: "c", createdAt: 1, speedKmh: 6, inclinePct: 2, minutes: 30, weightKg: 70, kcal: 200, avgHr: 130 };
+    const start = data({
+      sets: [set("s1", 40)],
+      healthConsentAt: 1,
+      cardioProfile: { weightKg: 70, age: 30, sex: "female" },
+      cardioSessions: [cardio],
+    });
+    const result = applyPending(start, [{ method: "revokeHealthConsent", args: [] }]);
+    expect(result).toEqual(data({ sets: [set("s1", 40)] }));
+  });
+
+  it("a fila guardada aceita a autorização e a revogação, e recusa uma data estragada", () => {
+    const ops: PendingOp[] = [
+      { method: "giveHealthConsent", args: [5] },
+      { method: "revokeHealthConsent", args: [] },
+    ];
+    expect(readPending({ owner: "ana", ops }, "ana")).toEqual(ops);
+    expect(readPending({ owner: "ana", ops: [{ method: "giveHealthConsent", args: ["x"] }] }, "ana")).toEqual([]);
+  });
+
   it("apagar tudo limpa os registros e mantém o descanso", () => {
-    const result = applyPending(data({ sets: [set("s1", 40)], restSeconds: 120 }), [{ method: "clearAllData", args: [] }]);
+    const result = applyPending(data({ sets: [set("s1", 40)], restSeconds: 120, healthConsentAt: 1 }), [{ method: "clearAllData", args: [] }]);
     expect(result).toEqual(data({ restSeconds: 120 }));
   });
 

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Store } from "@/hooks/use-workout-store";
-import { StoreContext } from "@/hooks/use-store";
+import { AccountContext, StoreContext } from "@/hooks/use-store";
 
 vi.mock("@/components/cardio-profile-form", () => ({ CardioProfileForm: () => null }));
 vi.mock("@/components/account-section", () => ({ AccountSection: () => null }));
@@ -10,11 +10,24 @@ vi.mock("@/components/account-section", () => ({ AccountSection: () => null }));
 import { SettingsPage } from "./settings-page";
 
 const setup = () => {
-  const store = { sets: [], finishedSessions: [], clearAll: vi.fn() };
+  const store = {
+    sets: [],
+    workouts: [],
+    sessions: [],
+    finishedSessions: [],
+    cardioSessions: [],
+    cardioProfile: null,
+    healthConsentAt: null,
+    schedule: { days: [], rules: [] },
+    restSeconds: 90,
+    clearAll: vi.fn(),
+  };
   render(
-    <StoreContext value={store as unknown as Store}>
-      <SettingsPage />
-    </StoreContext>,
+    <AccountContext value={{ id: "u1", name: "Ana", email: "ana@exemplo.com" }}>
+      <StoreContext value={store as unknown as Store}>
+        <SettingsPage />
+      </StoreContext>
+    </AccountContext>,
   );
   return { store };
 };
@@ -24,6 +37,25 @@ describe("SettingsPage", () => {
     setup();
     expect(screen.queryByRole("button", { name: /backup/i })).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it("baixar meus dados gera um JSON com a conta", async () => {
+    setup();
+    let blob: Blob | undefined;
+    const create = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => {
+      blob = b as Blob;
+      return "blob:fitlog";
+    });
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await userEvent.click(screen.getByRole("button", { name: "Baixar meus dados" }));
+    expect(click).toHaveBeenCalledOnce();
+    const json = JSON.parse(await blob!.text());
+    expect(json.account).toEqual({ name: "Ana", email: "ana@exemplo.com" });
+    expect(json.workouts).toEqual([]);
+    create.mockRestore();
+    revoke.mockRestore();
+    click.mockRestore();
   });
 
   it("apagar tudo pede confirmação, com o foco no Cancelar", async () => {
