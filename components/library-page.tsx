@@ -52,7 +52,7 @@ export const LibraryPage = () => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar exercício..."
             aria-label="Buscar exercício"
-            className="h-13 w-full rounded-2xl border border-input bg-card pl-11 pr-12 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+            className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-12 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
           />
           {query && (
             <button

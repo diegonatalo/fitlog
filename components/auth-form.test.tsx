@@ -25,8 +25,12 @@ describe("AuthForm: entrar", () => {
     await userEvent.type(screen.getByLabelText("Senha"), " segredo ");
     await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect(onSubmit).toHaveBeenCalledWith({ name: "", email: "ana@exemplo.com", password: " segredo " });
-    // fica esperando a navegação
-    expect(screen.getByRole("button", { name: "Entrando…" })).toBeDisabled();
+    // fica esperando a navegação: o botão continua focável (`aria-disabled`) e ignora outro clique
+    const button = screen.getByRole("button", { name: "Entrando…" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it("mostra o erro do servidor e libera o botão", async () => {
@@ -36,6 +40,8 @@ describe("AuthForm: entrar", () => {
     await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("E-mail ou senha incorretos.");
     expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+    // o foco fica no botão, e não cai no <body>
+    expect(screen.getByRole("button", { name: "Entrar" })).toHaveFocus();
   });
 
   it("o botão do olho mostra e esconde a senha", async () => {

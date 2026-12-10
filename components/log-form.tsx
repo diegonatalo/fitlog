@@ -109,6 +109,11 @@ export const LogForm = ({
       </div>
       {tooBig && <SetLimitNotice meta={meta} />}
 
+      {/* sempre montada: o leitor de tela lê o retorno, que no botão dura só 1,4 s */}
+      <p role="status" className="sr-only">
+        {feedback === "record" ? "Série salva. Novo recorde!" : feedback === "saved" ? "Série salva." : ""}
+      </p>
+
       <button
         onClick={submit}
         disabled={!valid}

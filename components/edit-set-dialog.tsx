@@ -78,7 +78,7 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
           onChange={(e) => setNote(e.target.value)}
           maxLength={LIMITS.setNote}
           placeholder="Ex: falha na última, ajuste do banco..."
-          className="h-13 w-full rounded-2xl border border-input bg-background px-4 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+          className="h-13 w-full rounded-2xl border border-field bg-background px-4 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
         />
 
         <div className="mt-5 flex gap-2">

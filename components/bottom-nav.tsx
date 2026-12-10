@@ -26,6 +26,7 @@ export const BottomNav = () => {
   return (
     <nav
       aria-label="Principal"
+      data-bottom-nav
       className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="mx-auto flex h-[68px] w-full max-w-lg items-center gap-1 rounded-3xl border border-border bg-card/95 px-2 shadow-[0_12px_40px_rgb(0_0_0/0.35)] backdrop-blur-md">

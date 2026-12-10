@@ -1,7 +1,9 @@
 import { useEffect, useRef, type RefObject } from "react";
 
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+// fora da ordem do Tab (tabindex="-1", como as opções não escolhidas de um radiogroup) não conta
+const FOCUSABLE = ['button:not([disabled])', 'input:not([disabled])', 'select:not([disabled])', 'textarea:not([disabled])', 'a[href]', '[tabindex]']
+  .map((selector) => `${selector}:not([tabindex="-1"])`)
+  .join(", ");
 
 /**
  * Keeps keyboard focus inside a dialog while it is open: focuses its first
@@ -40,7 +42,8 @@ export const useFocusTrap = (
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
-      opener?.focus();
+      // o botão que abriu pode ter sumido (ex.: a série removida): aí quem fechou decide o foco
+      if (opener?.isConnected) opener.focus();
     };
   }, [ref]);
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { Link } from "@/lib/router";
 
@@ -9,17 +9,29 @@ type ErrorScreenProps = {
   retry: () => void;
 };
 
+/**
+ * Tela de erro. O elemento que tinha o foco some junto com a tela que quebrou, então o foco
+ * vai para o título: o leitor de tela lê "Algo deu errado" e o Tab segue para os botões.
+ */
 export const ErrorScreen = ({ error, retry }: ErrorScreenProps) => {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
 
   return (
     <main id="conteudo" className="mx-auto flex min-h-[70dvh] w-full max-w-md flex-col justify-center gap-4 px-6 py-10">
       <p aria-hidden="true" className="font-mono text-[88px] leading-none font-bold tracking-tighter text-border">
         0 × 0
       </p>
-      <h1 className="text-4xl leading-[1.05] font-extrabold font-stretch-expanded">Algo deu errado</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-4xl leading-[1.05] font-extrabold font-stretch-expanded focus:outline-none">
+        Algo deu errado
+      </h1>
       <p className="text-base leading-relaxed text-muted-foreground">
         Esta tela encontrou um erro inesperado. Seus treinos continuam salvos na sua conta.
       </p>

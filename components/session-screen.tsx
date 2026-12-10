@@ -32,6 +32,12 @@ export const SessionScreen = () => {
   const [restStartedAt, setRestStartedAt] = useState<number | null>(null);
   // o exercício aberto; sem escolha, o primeiro que ainda não tem série
   const [chosenId, setChosenId] = useState<string | null>(null);
+  // ao abrir outro exercício pela lista, o foco vai para o nome dele (o botão da lista some)
+  const [picked, setPicked] = useState(false);
+  const pick = (exercise: Exercise) => {
+    setChosenId(exercise.id);
+    setPicked(true);
+  };
 
   const session = store.sessions.find((s) => s.id === id);
   if (!session) return <Navigate to={paths.home} replace />;
@@ -76,10 +82,8 @@ export const SessionScreen = () => {
               {totalSets === 1 ? "série registrada" : "séries registradas"}
             </p>
           </div>
-          <p
-            className="ml-auto font-mono text-4xl leading-none font-bold tabular-nums lg:text-5xl"
-            aria-label="Tempo de treino"
-          >
+          <p className="ml-auto font-mono text-4xl leading-none font-bold tabular-nums lg:text-5xl">
+            <span className="sr-only">Tempo de treino: </span>
             {formatClock((now - session.startedAt) / 1000)}
           </p>
           <button
@@ -133,6 +137,7 @@ export const SessionScreen = () => {
           <div className="lg:col-start-1 lg:row-[2/-1]">
           <SessionExerciseCard
             key={active.id}
+            focusTitle={picked}
             exercise={active}
             position={exercises.indexOf(active) + 1}
             total={exercises.length}
@@ -165,7 +170,7 @@ export const SessionScreen = () => {
               const lastSet = store.setsByExercise.get(ex.id)?.[0];
               return lastSet ? `última vez ${formatSet(lastSet)}` : "sem registros ainda";
             }}
-            onPick={(ex) => setChosenId(ex.id)}
+            onPick={pick}
             position={(ex) => exercises.indexOf(ex) + 1}
           />
           </div>
@@ -177,7 +182,7 @@ export const SessionScreen = () => {
               const n = setsOf(ex.id).length;
               return `${n} ${n === 1 ? "série" : "séries"}`;
             }}
-            onPick={(ex) => setChosenId(ex.id)}
+            onPick={pick}
             position={(ex) => exercises.indexOf(ex) + 1}
             done
           />
@@ -201,12 +206,13 @@ export const SessionScreen = () => {
           rows={2}
           maxLength={LIMITS.sessionNote}
           placeholder="Como foi o treino? Dores, energia, sono..."
-          className="w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+          className="w-full resize-none rounded-2xl border border-field bg-card px-4 py-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
         />
       </div>
 
       <button
         onClick={finish}
+        data-sticky-bottom
         className="sticky bottom-4 lg:hidden flex h-14 w-full items-center justify-center gap-2.5 rounded-[18px] border-[1.5px] border-accent-text bg-background text-base font-extrabold text-accent-text shadow-[0_12px_40px_rgb(0_0_0/0.4)] font-stretch-semi-expanded"
       >
         <FlagIcon size={20} weight="bold" />
@@ -256,7 +262,6 @@ const OtherExercises = ({ title, items, describe, onPick, position, done = false
         <button
           key={ex.id}
           onClick={() => onPick(ex)}
-          aria-label={`Abrir ${ex.name}`}
           className="flex min-h-16 items-center gap-3 rounded-[20px] border border-border bg-card px-4 text-left hover:bg-muted/50"
         >
           <span className="w-5 shrink-0 font-mono text-xs text-muted-foreground">

@@ -65,7 +65,7 @@ const Phone = ({
 
 /** Página inicial: apresenta o FitLog e leva ao app (`/app`). */
 export const LandingPage = () => (
-  <div className="flex min-h-full flex-col bg-background text-foreground">
+  <div className="flex min-h-full flex-col overflow-x-clip bg-background text-foreground">
     <header className={`${WRAP} flex flex-wrap items-center gap-4 py-5`}>
       <BrandLink />
       <nav aria-label="Seções" className="flex flex-1 justify-center gap-6 text-sm font-semibold max-md:hidden">

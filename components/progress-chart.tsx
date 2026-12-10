@@ -45,14 +45,14 @@ export const ProgressChart = ({ sets, loadType, bare = false }: ProgressChartPro
       >
         <polyline
           points={`${x(0)},${H - PAD.bottom} ${line} ${x(points.length - 1)},${H - PAD.bottom}`}
-          fill="var(--accent)"
+          fill="var(--chart)"
           fillOpacity={0.12}
           stroke="none"
         />
         <polyline
           points={line}
           fill="none"
-          stroke="var(--accent)"
+          stroke="var(--chart)"
           strokeWidth={2.5}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -66,7 +66,7 @@ export const ProgressChart = ({ sets, loadType, bare = false }: ProgressChartPro
               cy={y(p.load)}
               r={latest ? 5 : 3}
               fill={latest ? "var(--record)" : "var(--card)"}
-              stroke={latest ? "var(--card)" : "var(--accent)"}
+              stroke={latest ? "var(--card)" : "var(--chart)"}
               strokeWidth={latest ? 2.5 : 2}
             />
           );
