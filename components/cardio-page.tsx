@@ -159,6 +159,10 @@ export const CardioPage = () => {
                 </>
               )}
             </button>
+            {/* sempre montada: o "Salvo no histórico!" do botão dura só 1,4 s */}
+            <p role="status" className="sr-only">
+              {saved ? "Sessão de cardio salva no histórico." : ""}
+            </p>
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
               Estimativa com margem de erro de 10–20%. Não substitui orientação
               profissional.

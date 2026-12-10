@@ -12,6 +12,10 @@ const SEXES: { value: Sex; label: string }[] = [
 
 const { weightKg: WEIGHT, age: AGE } = CARDIO_LIMITS;
 
+/** Erro do campo já preenchido e fora da faixa (vazio não é erro: o perfil só não salva). */
+const rangeError = (value: string, range: { min: number; max: number }, text: string) =>
+  value.trim() !== "" && !inRange(Number.parseFloat(value), range) ? text : undefined;
+
 function parse(
   weight: string,
   age: string,
@@ -31,6 +35,14 @@ export const CardioProfileForm = () => {
   );
   const [age, setAge] = useState(cardioProfile ? String(cardioProfile.age) : "");
   const [sex, setSex] = useState<Sex | null>(cardioProfile?.sex ?? null);
+  // o erro aparece ao sair do campo (ou ao usar os botões), e não a cada tecla
+  const [touched, setTouched] = useState({ weight: false, age: false });
+  const [saved, setSaved] = useState(false);
+
+  const weightError = touched.weight
+    ? rangeError(weight, WEIGHT, `Use um peso entre ${WEIGHT.min} e ${WEIGHT.max} kg.`)
+    : undefined;
+  const ageError = touched.age ? rangeError(age, AGE, `Use uma idade entre ${AGE.min} e ${AGE.max} anos.`) : undefined;
 
   const update = (w: string, a: string, s: Sex | null) => {
     setWeight(w);
@@ -38,6 +50,7 @@ export const CardioProfileForm = () => {
     setSex(s);
     const parsed = parse(w, a, s);
     if (parsed) saveCardioProfile(parsed);
+    setSaved(parsed !== null);
   };
 
   return (
@@ -47,6 +60,8 @@ export const CardioProfileForm = () => {
           label="Peso (kg)"
           value={weight}
           onChange={(v) => update(v, age, sex)}
+          onBlur={() => setTouched((t) => ({ ...t, weight: true }))}
+          error={weightError}
           step={0.5}
           min={WEIGHT.min}
           placeholder="—"
@@ -55,6 +70,8 @@ export const CardioProfileForm = () => {
           label="Idade (anos)"
           value={age}
           onChange={(v) => update(weight, v, sex)}
+          onBlur={() => setTouched((t) => ({ ...t, age: true }))}
+          error={ageError}
           step={1}
           min={AGE.min}
           placeholder="—"
@@ -83,6 +100,15 @@ export const CardioProfileForm = () => {
           ))}
         </div>
       </div>
+
+      {/* sempre montada: o perfil salva sozinho, então o aviso diz quando ele foi salvo */}
+      <p role="status" className="text-xs text-muted-foreground">
+        {saved
+          ? "Perfil salvo."
+          : !sex && inRange(Number.parseFloat(weight), WEIGHT) && inRange(Number.parseFloat(age), AGE)
+            ? "Escolha o sexo para salvar o perfil."
+            : ""}
+      </p>
     </div>
   );
 };

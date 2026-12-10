@@ -61,4 +61,32 @@ describe("LogForm", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Use no máximo 2000 kg e 1000 repetições.");
     expect(screen.getByRole("button", { name: /salvar/i })).toBeDisabled();
   });
+
+  it("anuncia a série salva numa região de status que já existia", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSave={() => {}} />);
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    await user.type(screen.getByLabelText("Peso (kg)"), "40");
+    await user.type(screen.getByLabelText("Repetições"), "8");
+    await user.click(screen.getByRole("button", { name: /salvar/i }));
+    expect(status).toHaveTextContent("Série salva.");
+  });
+
+  it("o equipamento é um radiogroup: um Tab só e setas para trocar", async () => {
+    const user = userEvent.setup();
+    render(<Harness onSave={() => {}} />);
+    const barbell = screen.getByRole("radio", { name: "Barra" });
+    expect(barbell).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("radio", { name: "Halter" })).toHaveAttribute("tabindex", "-1");
+    barbell.focus();
+    await user.keyboard("{ArrowRight}");
+    const dumbbell = screen.getByRole("radio", { name: "Halter" });
+    expect(dumbbell).toHaveAttribute("aria-checked", "true");
+    expect(dumbbell).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("radio", { name: "Máquina" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("radio", { name: "Barra" })).toHaveAttribute("aria-checked", "true");
+  });
 });

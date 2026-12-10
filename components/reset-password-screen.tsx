@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Field, PasswordToggle } from "@/components/auth-form";
-import { AuthError, AuthNotice, AuthShell, BackToSignIn, primaryButtonClass, textLinkClass } from "@/components/auth-shell";
+import { AuthError, AuthShell, AuthStatus, BackToSignIn, primaryButtonClass, textLinkClass } from "@/components/auth-shell";
 import { useSearchParams } from "@/hooks/use-search-params";
 import { authClient } from "@/lib/auth-client";
 import { PASSWORD_MIN, authErrorMessage, hasErrors, validateNewPassword } from "@/lib/auth-form";
@@ -20,20 +20,29 @@ export const ResetPasswordScreen = () => {
   const token = params?.get("token") ?? null;
   const [done, setDone] = useState(false);
   const [expired, setExpired] = useState(false);
+  // o formulário sai da tela depois do envio: o foco vai para o aviso que ficou no lugar
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (done) noticeRef.current?.focus();
+    else if (expired) errorRef.current?.focus();
+  }, [done, expired]);
 
   const body = () => {
     if (params === null) return null; // antes de hidratar, ainda sem a URL
     if (done)
       return (
         <>
-          <AuthNotice>Senha alterada. Os outros aparelhos saíram da conta; entre com a senha nova.</AuthNotice>
+          <AuthStatus noticeRef={noticeRef}>
+            Senha alterada. Os outros aparelhos saíram da conta; entre com a senha nova.
+          </AuthStatus>
           <BackToSignIn label="Entrar" />
         </>
       );
     if (!token || expired)
       return (
         <>
-          <AuthError>{EXPIRED}</AuthError>
+          <AuthError errorRef={expired ? errorRef : undefined}>{EXPIRED}</AuthError>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             <Link href={paths.forgotPassword} className={textLinkClass}>
               Pedir um link novo
@@ -102,7 +111,7 @@ const NewPasswordForm = ({ token, onDone, onExpired }: FormProps) => {
         trailing={<PasswordToggle shown={shown} onToggle={() => setShown((v) => !v)} />}
       />
       {formError && <AuthError>{formError}</AuthError>}
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
+      <button type="submit" aria-disabled={pending || undefined} className={primaryButtonClass}>
         {pending ? "Salvando…" : "Salvar senha"}
       </button>
     </form>

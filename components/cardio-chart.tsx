@@ -20,7 +20,12 @@ const METRICS: { value: Metric; label: string; unit: string }[] = [
   { value: "hr", label: "Freq. cardíaca", unit: "bpm" },
 ];
 
-/** Colors for the reference inclines; the user's own incline uses the accent. */
+/**
+ * Cor e traço das inclinações de referência; a da pessoa usa a cor dos gráficos, contínua e
+ * mais grossa. O traço diferente separa as curvas sem depender só da cor.
+ */
+const OTHER_DASHES = ["6 3", "2 3", "9 3 2 3", "1 3", "12 4"];
+
 const OTHER_COLORS = [
   "oklch(0.65 0.12 250)",
   "oklch(0.7 0.14 205)",
@@ -60,9 +65,16 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
     return {
       ...c,
       isMine,
-      color: isMine ? "var(--accent)" : OTHER_COLORS[otherIdx++ % OTHER_COLORS.length],
+      color: isMine ? "var(--chart)" : OTHER_COLORS[otherIdx % OTHER_COLORS.length],
+      dash: isMine ? undefined : OTHER_DASHES[otherIdx++ % OTHER_DASHES.length],
     };
   });
+  // a tabela (alternativa em texto) mostra as velocidades do eixo e a da pessoa
+  const tableSpeeds = [...new Set([...xLabels, input.speedKmh])].sort((a, b) => a - b);
+  const valueAt = (incline: number, speed: number) => {
+    const e = estimate({ ...input, speedKmh: speed, inclinePct: incline }, profile);
+    return metric === "kcal" ? e.kcal : e.avgHr;
+  };
 
   return (
     <section className="rounded-[26px] border border-border bg-card p-[18px]">
@@ -143,6 +155,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
               fill="none"
               stroke={c.color}
               strokeWidth={c.isMine ? 3 : 1.75}
+              strokeDasharray={c.dash}
               strokeOpacity={c.isMine ? 1 : 0.85}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -155,7 +168,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
           x2={x(input.speedKmh)}
           y1={PAD.top}
           y2={H - PAD.bottom}
-          stroke="var(--accent)"
+          stroke="var(--chart)"
           strokeWidth={1}
           strokeDasharray="3 3"
         />
@@ -164,7 +177,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
           cy={y(myValue)}
           r={5}
           fill="var(--card)"
-          stroke="var(--accent)"
+          stroke="var(--chart)"
           strokeWidth={2.5}
         />
       </svg>
@@ -183,16 +196,66 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
       <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-xs font-medium">
         {styled.map((c) => (
           <li key={c.incline} className="flex items-center gap-1.5">
-            <span
-              className="h-1 w-4 rounded-full"
-              style={{ backgroundColor: c.color }}
-            />
+            <svg width="20" height="6" aria-hidden="true" className="shrink-0">
+              <line
+                x1="1"
+                x2="19"
+                y1="3"
+                y2="3"
+                stroke={c.color}
+                strokeWidth={c.isMine ? 3 : 2}
+                strokeDasharray={c.dash}
+                strokeLinecap="round"
+              />
+            </svg>
             <span className={cn(c.isMine && "font-bold")}>
               {c.incline}%{c.isMine && " (você)"}
             </span>
           </li>
         ))}
       </ul>
+
+      <details className="mt-3 text-xs">
+        <summary className="cursor-pointer rounded-lg py-1 text-center font-bold text-muted-foreground hover:text-foreground">
+          Ver os valores em tabela
+        </summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full border-collapse text-right font-mono tabular-nums">
+            <caption className="sr-only">
+              {meta.label} ({meta.unit}) por velocidade e inclinação
+              {metric === "kcal" ? `, em ${input.minutes} min` : ""}
+            </caption>
+            <thead>
+              <tr className="text-muted-foreground">
+                <th scope="col" className="py-1 pr-2 text-left font-sans font-semibold">
+                  Inclinação
+                </th>
+                {tableSpeeds.map((speed) => (
+                  <th key={speed} scope="col" className="px-1 py-1 font-semibold">
+                    {String(speed).replace(".", ",")} km/h
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {styled.map((c) => (
+                <tr key={c.incline} className="border-t border-border">
+                  <th scope="row" className={cn("py-1 pr-2 text-left font-sans", c.isMine ? "font-bold" : "font-medium")}>
+                    {c.incline}%{c.isMine && " (você)"}
+                  </th>
+                  {tableSpeeds.map((speed) => {
+                    return (
+                      <td key={speed} className="px-1 py-1">
+                        {Math.round(valueAt(c.incline, speed))}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 };

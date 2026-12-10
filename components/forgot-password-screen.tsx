@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Field } from "@/components/auth-form";
-import { AuthError, AuthNotice, AuthShell, BackToSignIn, primaryButtonClass } from "@/components/auth-shell";
+import { AuthError, AuthShell, AuthStatus, BackToSignIn, primaryButtonClass } from "@/components/auth-shell";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage, hasErrors, validateEmail } from "@/lib/auth-form";
 import { paths } from "@/lib/paths";
@@ -15,6 +15,11 @@ export const ForgotPasswordScreen = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // o formulário sai da tela: o foco vai para o aviso que ficou no lugar
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (sentTo) noticeRef.current?.focus();
+  }, [sentTo]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,13 +48,16 @@ export const ForgotPasswordScreen = () => {
       title="Esqueci minha senha"
       lead="Informe o e-mail da sua conta. Enviamos um link para você escolher uma senha nova."
     >
-      {sentTo ? (
-        // a mesma resposta com ou sem conta, para a tela não revelar quem tem conta
-        <AuthNotice>
-          Se existir uma conta com <strong>{sentTo}</strong>, o link já está a caminho. Ele vale por 1 hora. Não
-          chegou? Veja a caixa de spam.
-        </AuthNotice>
-      ) : (
+      {/* a mesma resposta com ou sem conta, para a tela não revelar quem tem conta */}
+      <AuthStatus noticeRef={noticeRef}>
+        {sentTo ? (
+          <>
+            Se existir uma conta com <strong>{sentTo}</strong>, o link já está a caminho. Ele vale por 1 hora. Não
+            chegou? Veja a caixa de spam.
+          </>
+        ) : null}
+      </AuthStatus>
+      {sentTo ? null : (
         <form method="post" noValidate onSubmit={submit} className="flex flex-col gap-4">
           <Field
             id={`${id}-email`}
@@ -67,7 +75,7 @@ export const ForgotPasswordScreen = () => {
             }}
           />
           {formError && <AuthError>{formError}</AuthError>}
-          <button type="submit" disabled={pending} className={primaryButtonClass}>
+          <button type="submit" aria-disabled={pending || undefined} className={primaryButtonClass}>
             {pending ? "Enviando…" : "Enviar link"}
           </button>
         </form>

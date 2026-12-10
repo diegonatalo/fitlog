@@ -41,9 +41,17 @@ export const RestTimer = ({
   const progress = Math.max(0, Math.min(1, remaining / duration));
   const RING = 2 * Math.PI * 27;
 
+  // durante o descanso o relógio não é lido a cada segundo; só o fim é anunciado
+  const step = (seconds: number, limit: boolean) => () => {
+    if (!limit) onDurationChange(seconds);
+  };
+  const atMin = duration <= MIN_REST_SECONDS;
+  const atMax = duration >= MAX_REST_SECONDS;
+
   return (
     <div
       role="timer"
+      aria-label="Descanso"
       className={cn(
         "flex flex-col gap-3 rounded-3xl bg-accent p-4 text-accent-foreground",
       )}
@@ -73,6 +81,9 @@ export const RestTimer = ({
           <p className="font-mono text-[34px] leading-none font-bold tabular-nums">
             {done ? "Bora!" : formatClock(Math.ceil(remaining))}
           </p>
+          <p aria-live="polite" className="sr-only">
+            {done ? "Descanso concluído." : ""}
+          </p>
         </div>
 
         <button
@@ -86,21 +97,22 @@ export const RestTimer = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
-            onClick={() => onDurationChange(duration - REST_STEP_SECONDS)}
-            disabled={duration <= MIN_REST_SECONDS}
+            onClick={step(duration - REST_STEP_SECONDS, atMin)}
+            aria-disabled={atMin || undefined}
             aria-label="Diminuir descanso"
-            className="grid size-9 place-items-center rounded-xl hover:bg-accent-foreground/10 disabled:opacity-30"
+            className="grid size-9 place-items-center rounded-xl hover:bg-accent-foreground/10 aria-disabled:opacity-30"
           >
             <MinusIcon size={16} weight="bold" />
           </button>
-          <span className="min-w-12 text-center font-mono text-sm font-bold" aria-label="Duração do descanso">
+          <span className="min-w-12 text-center font-mono text-sm font-bold">
+            <span className="sr-only">Duração do descanso: </span>
             {formatClock(duration)}
           </span>
           <button
-            onClick={() => onDurationChange(duration + REST_STEP_SECONDS)}
-            disabled={duration >= MAX_REST_SECONDS}
+            onClick={step(duration + REST_STEP_SECONDS, atMax)}
+            aria-disabled={atMax || undefined}
             aria-label="Aumentar descanso"
-            className="grid size-9 place-items-center rounded-xl hover:bg-accent-foreground/10 disabled:opacity-30"
+            className="grid size-9 place-items-center rounded-xl hover:bg-accent-foreground/10 aria-disabled:opacity-30"
           >
             <PlusIcon size={16} weight="bold" />
           </button>

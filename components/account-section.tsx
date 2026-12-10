@@ -112,7 +112,7 @@ export const AccountSection = () => {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1.5 h-13 w-full rounded-2xl border border-input bg-background px-4"
+            className="mt-1.5 h-13 w-full rounded-2xl border border-field bg-background px-4"
           />
         </ConfirmDialog>
       )}

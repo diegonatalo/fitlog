@@ -7,7 +7,7 @@ test("apagar todos os dados limpa a conta, e continua limpa depois de recarregar
   await expect(page.getByRole("button", { name: /backup/i })).toHaveCount(0);
   await page.getByRole("button", { name: "Apagar todos os dados" }).click();
   await page.getByRole("button", { name: "Apagar tudo" }).click();
-  await expect(page.getByRole("main").getByRole("status")).toHaveText("Dados apagados.");
+  await expect(page.getByRole("main").getByRole("status").filter({ hasText: "Dados apagados." })).toHaveText("Dados apagados.");
   await saved(page);
 
   await page.goto("/app/treinos");

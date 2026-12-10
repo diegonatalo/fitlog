@@ -8,6 +8,9 @@ type StepperProps = {
   step: number;
   min?: number;
   placeholder?: string;
+  /** mensagem de erro, ligada ao campo por aria-describedby */
+  error?: string;
+  onBlur?: () => void;
 };
 
 export const Stepper = ({
@@ -17,6 +20,8 @@ export const Stepper = ({
   step,
   min = 0,
   placeholder = "0",
+  error,
+  onBlur,
 }: StepperProps) => {
   const id = useId();
 
@@ -33,7 +38,13 @@ export const Stepper = ({
       >
         {label}
       </label>
-      <div className="flex h-14 items-center overflow-hidden rounded-2xl border border-border bg-background focus-within:ring-2 focus-within:ring-ring">
+      <div
+        className={
+          error
+            ? "flex h-14 items-center overflow-hidden rounded-2xl border-[1.5px] border-destructive bg-background focus-within:ring-2 focus-within:ring-ring"
+            : "flex h-14 items-center overflow-hidden rounded-2xl border border-field bg-background focus-within:ring-2 focus-within:ring-ring"
+        }
+      >
         <button
           type="button"
           aria-label={`Diminuir ${label}`}
@@ -48,7 +59,10 @@ export const Stepper = ({
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           placeholder={placeholder}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-erro` : undefined}
           className="w-full min-w-0 bg-transparent text-center font-mono text-[22px] font-bold outline-none"
         />
         <button
@@ -60,6 +74,11 @@ export const Stepper = ({
           <PlusIcon size={18} weight="bold" />
         </button>
       </div>
+      {error && (
+        <p id={`${id}-erro`} className="mt-1.5 text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 };

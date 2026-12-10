@@ -5,7 +5,7 @@ import { ExerciseDetail } from "@/components/exercise-detail";
 export const instant = false;
 
 // ids vêm do navegador: qualquer id responde 200, então fica fora do índice
-export const metadata: Metadata = { robots: { index: false } };
+export const metadata: Metadata = { title: "Exercício | FitLog", robots: { index: false } };
 
 export default function Page() {
   return <ExerciseDetail />;

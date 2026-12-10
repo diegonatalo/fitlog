@@ -14,6 +14,8 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-field: var(--field);
+  --color-chart: var(--chart);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-accent: var(--accent);
@@ -42,6 +44,10 @@
   --muted-foreground: #5b6470;
   --border: #e1e3dc;
   --input: #d6d9d0;
+  /* borda dos campos: 3:1 contra o fundo e o cartão */
+  --field: #82877c;
+  /* dados dos gráficos: o verde-limão some no fundo claro, então os traços usam um verde escuro */
+  --chart: #4d7c0f;
   --primary: #c6f24e;
   --primary-foreground: #0b0d10;
   --accent: #c6f24e;
@@ -63,6 +69,8 @@
   --muted-foreground: #9aa3af;
   --border: #262b33;
   --input: #333a44;
+  --field: #636a76;
+  --chart: #c6f24e;
   --primary: #c6f24e;
   --primary-foreground: #0b0d10;
   --accent: #c6f24e;
@@ -86,6 +94,33 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Barras fixas embaixo: o elemento que recebe o foco rola para cima delas, e não fica
+ * escondido atrás. A barra de navegação do celular tem 68 px mais a margem de baixo (16 px
+ * ou a área segura); os botões fixos ("Finalizar treino", "Salvar treino") têm 56–60 px
+ * mais 16 px de margem.
+ */
+html:has([data-sticky-bottom]) {
+  scroll-padding-bottom: 6rem;
+}
+@media (width < 48rem) {
+  html:has([data-bottom-nav]) {
+    scroll-padding-bottom: calc(5.75rem + max(0px, env(safe-area-inset-bottom) - 1rem));
+  }
+}
+
+/* Movimento reduzido: transições e animações quase instantâneas, sem repetir. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer base {

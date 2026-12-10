@@ -5,6 +5,7 @@ import type { Plan, Workout } from "@/types";
 import { longDayLabel, weekdayOf, WEEKDAY_NAMES } from "@/lib/dates";
 import type { ResolvedPlan } from "@/lib/schedule";
 import { cn } from "@/lib/cn";
+import { radioOption } from "@/lib/radio-group";
 
 type DayEditorProps = {
   date: string;
@@ -51,6 +52,11 @@ export const DayEditor = ({
   const [repeat, setRepeat] = useState(repeating);
   const titleId = useId();
   const weekday = weekdayOf(date);
+  const optionProps = radioOption(
+    options.map((o) => o.key),
+    selected,
+    setSelected,
+  );
 
   const save = () => {
     const plan = options.find((o) => o.key === selected)?.plan ?? { type: "none" };
@@ -82,13 +88,14 @@ export const DayEditor = ({
         </div>
 
         <div role="radiogroup" aria-label="Plano do dia" className="flex flex-col gap-2">
-          {options.map((o) => {
+          {options.map((o, i) => {
             const on = o.key === selected;
             return (
               <button
                 key={o.key}
                 role="radio"
                 aria-checked={on}
+                {...optionProps(i)}
                 onClick={() => setSelected(o.key)}
                 className={cn(
                   "flex min-h-15 items-center gap-3.5 rounded-[18px] border px-4 py-2.5 text-left transition-colors",
@@ -129,7 +136,7 @@ export const DayEditor = ({
           />
           <span
             aria-hidden="true"
-            className="relative h-7.5 w-13 shrink-0 rounded-full bg-input transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-foreground after:transition-transform peer-checked:after:translate-x-[22px] peer-checked:after:bg-accent-foreground"
+            className="relative h-7.5 w-13 shrink-0 rounded-full bg-field transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card after:absolute after:top-[3px] after:left-[3px] after:size-6 after:rounded-full after:bg-foreground after:transition-transform peer-checked:after:translate-x-[22px] peer-checked:after:bg-accent-foreground"
           />
         </label>
 

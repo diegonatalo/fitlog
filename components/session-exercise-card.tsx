@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "@phosphor-icons/react";
 import type { Equipment, Exercise, WorkoutSet } from "@/types";
 import { muscleLabel } from "@/types";
@@ -25,9 +25,11 @@ type SessionExerciseCardProps = {
   onAddSet: (equipment: Equipment, load: number, reps: number) => boolean;
   onUpdateSet: (id: string, patch: { load: number; reps: number; note: string }) => void;
   onRemoveSet: (id: string) => void;
+  /** leva o foco ao nome do exercício ao montar (quando a pessoa abre outro exercício) */
+  focusTitle?: boolean;
 };
 
-const COLUMNS = "grid grid-cols-[2rem_minmax(0,1fr)_4rem_3.25rem_2.25rem] items-center gap-2";
+const HEAD = "pb-2 font-mono text-[10px] font-normal tracking-[0.08em] text-muted-foreground";
 
 /** O exercício da vez: as séries numa tabela com a sessão anterior ao lado, e o registro da próxima. */
 export const SessionExerciseCard = ({
@@ -40,8 +42,28 @@ export const SessionExerciseCard = ({
   onAddSet,
   onUpdateSet,
   onRemoveSet,
+  focusTitle = false,
 }: SessionExerciseCardProps) => {
   const [editing, setEditing] = useState<WorkoutSet | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  // a série removida: o foco vai para a anterior (ou para o campo de carga), e não para o <body>
+  const focusAfterRemove = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.focus();
+    // só ao montar: o cartão é recriado (key) a cada exercício aberto
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const removed = focusAfterRemove.current;
+    if (removed === null) return;
+    focusAfterRemove.current = null;
+    const buttons = tableRef.current?.querySelectorAll<HTMLElement>("button");
+    const target = buttons?.[Math.min(removed, buttons.length) - 1];
+    (target ?? tableRef.current?.closest("section")?.querySelector<HTMLElement>("input"))?.focus();
+  }, [sets]);
   const records = recordIds(history);
   // the latest set of this session, or else the last one ever logged
   const last = sets[sets.length - 1] ?? history[0];
@@ -57,7 +79,13 @@ export const SessionExerciseCard = ({
         <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
           Exercício {position} de {total} · {muscleLabel(exercise.muscleGroup)}
         </p>
-        <h2 className="text-[26px] leading-tight font-extrabold font-stretch-semi-expanded">{exercise.name}</h2>
+        <h2
+          ref={titleRef}
+          tabIndex={-1}
+          className="text-[26px] leading-tight font-extrabold font-stretch-semi-expanded focus:outline-none"
+        >
+          {exercise.name}
+        </h2>
       </div>
 
       {exercise.equipments.length > 1 && (
@@ -67,78 +95,108 @@ export const SessionExerciseCard = ({
       )}
 
       <div className="px-[18px] pt-3.5">
-        <div
-          aria-hidden="true"
-          className={cn(COLUMNS, "pb-2 font-mono text-[10px] tracking-[0.08em] text-muted-foreground")}
-        >
-          <span>SÉR.</span>
-          <span>ANTERIOR</span>
-          <span className="text-right">KG</span>
-          <span className="text-right">REPS</span>
-          <span />
-        </div>
-        <ol>
-          {Array.from({ length: rows }, (_, i) => {
-            const set = sets[i];
-            const before = previous[i];
-            const record = set && records.has(set.id);
-            const label = (
-              <>
-                <span
-                  className={cn(
-                    "font-mono text-sm font-bold",
-                    set ? "text-muted-foreground" : i === sets.length ? "text-accent-text" : "text-muted-foreground",
-                  )}
+        {/* tabela de verdade: o leitor de tela lê cada valor com a coluna (anterior, kg, reps) */}
+        <table ref={tableRef} className="w-full table-fixed border-collapse">
+          <caption className="sr-only">Séries de {exercise.name}, com a sessão anterior ao lado</caption>
+          <colgroup>
+            <col className="w-10" />
+            <col />
+            <col className="w-[4.5rem]" />
+            <col className="w-[3.75rem]" />
+            <col className="w-11" />
+          </colgroup>
+          <thead>
+            <tr className="text-left">
+              <th scope="col" className={HEAD}>
+                <abbr title="Série" className="no-underline">SÉR.</abbr>
+              </th>
+              <th scope="col" className={HEAD}>
+                ANTERIOR
+              </th>
+              <th scope="col" className={cn(HEAD, "pr-2 text-right")}>
+                KG
+              </th>
+              <th scope="col" className={cn(HEAD, "pr-2 text-right")}>
+                REPS
+              </th>
+              <th scope="col" className={HEAD}>
+                <span className="sr-only">Situação</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: rows }, (_, i) => {
+              const set = sets[i];
+              const before = previous[i];
+              const record = set && records.has(set.id);
+              const empty = <span aria-hidden="true">—</span>;
+              return (
+                <tr
+                  key={set?.id ?? `vazia-${i}`}
+                  className={cn("relative border-t border-border", set && "hover:bg-muted/40")}
                 >
-                  {i + 1}
-                </span>
-                <span className="flex min-w-0 items-center gap-1.5 font-mono text-[13px] text-muted-foreground">
-                  <span className="truncate">{before ? formatSet(before) : "—"}</span>
-                  {record && (
-                    <span className="shrink-0 rounded-md bg-record/15 px-1.5 py-0.5 font-sans text-[10px] font-extrabold text-record">
-                      RECORDE
+                  <th scope="row" className="h-12 text-left font-normal">
+                    {set ? (
+                      // o botão cobre a linha inteira (o clique em qualquer coluna edita a série)
+                      <button
+                        onClick={() => setEditing(set)}
+                        aria-label={`Editar série ${i + 1}`}
+                        className="font-mono text-sm font-bold text-muted-foreground after:absolute after:inset-0 after:content-['']"
+                      >
+                        {i + 1}
+                      </button>
+                    ) : (
+                      <span
+                        className={cn(
+                          "font-mono text-sm font-bold",
+                          i === sets.length ? "text-accent-text" : "text-muted-foreground",
+                        )}
+                      >
+                        {i + 1}
+                      </span>
+                    )}
+                  </th>
+                  <td className="font-mono text-[13px] text-muted-foreground">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate">{before ? formatSet(before) : empty}</span>
+                      {!before && <span className="sr-only">sem série anterior</span>}
+                      {record && (
+                        <span className="shrink-0 rounded-md bg-record/15 px-1.5 py-0.5 font-sans text-[10px] font-extrabold text-record">
+                          RECORDE
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
-                <span
-                  className={cn(
-                    "text-right font-mono text-base font-bold",
-                    !set && "text-muted-foreground",
-                    record && "text-record",
-                  )}
-                >
-                  {set ? loadParts(set.loadType, set.load).value : "—"}
-                </span>
-                <span className={cn("text-right font-mono text-base font-bold", !set && "text-muted-foreground")}>
-                  {set ? set.reps : "—"}
-                </span>
-                {set ? (
-                  <span className="grid size-7 place-items-center justify-self-end rounded-[9px] bg-accent/15 text-accent-text">
-                    <CheckIcon size={16} weight="bold" aria-hidden="true" />
-                  </span>
-                ) : (
-                  <span className="size-7 justify-self-end rounded-[9px] border-[1.5px] border-dashed border-input" />
-                )}
-              </>
-            );
-            return (
-              <li key={set?.id ?? `vazia-${i}`} className="border-t border-border">
-                {set ? (
-                  <button
-                    onClick={() => setEditing(set)}
-                    aria-label={`Editar série ${i + 1}: ${formatSet(set)}`}
-                    className={cn(COLUMNS, "min-h-12 w-full text-left hover:bg-muted/40")}
+                    {set?.note && <span className="mt-0.5 block truncate font-sans text-xs italic">{set.note}</span>}
+                  </td>
+                  <td
+                    className={cn(
+                      "pr-2 text-right font-mono text-base font-bold",
+                      !set && "text-muted-foreground",
+                      record && "text-record",
+                    )}
                   >
-                    {label}
-                  </button>
-                ) : (
-                  <div className={cn(COLUMNS, "min-h-12")}>{label}</div>
-                )}
-                {set?.note && <p className="-mt-1 pb-2 pl-10 text-xs italic text-muted-foreground">{set.note}</p>}
-              </li>
-            );
-          })}
-        </ol>
+                    {set ? loadParts(set.loadType, set.load).value : empty}
+                  </td>
+                  <td className={cn("pr-2 text-right font-mono text-base font-bold", !set && "text-muted-foreground")}>
+                    {set ? set.reps : empty}
+                  </td>
+                  <td>
+                    {set ? (
+                      <span className="grid size-7 place-items-center ml-auto rounded-[9px] bg-accent/15 text-accent-text">
+                        <CheckIcon size={16} weight="bold" aria-hidden="true" />
+                        <span className="sr-only">feita</span>
+                      </span>
+                    ) : (
+                      <span className="ml-auto block size-7 rounded-[9px] border-[1.5px] border-dashed border-input">
+                        <span className="sr-only">ainda não feita</span>
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
       <div className="mt-1.5 border-t border-border bg-background/50 p-[18px]">
@@ -162,6 +220,7 @@ export const SessionExerciseCard = ({
             setEditing(null);
           }}
           onRemove={() => {
+            focusAfterRemove.current = sets.findIndex((s) => s.id === editing.id);
             onRemoveSet(editing.id);
             setEditing(null);
           }}

@@ -29,6 +29,16 @@ const card = "rounded-[28px] border border-border bg-card p-5 lg:p-6";
 const shortVolume = (kg: number) =>
   kg >= 1000 ? `${(kg / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} t` : `${kg.toLocaleString("pt-BR")}`;
 
+/** A grade em texto: dias com treino em cada semana ("semana de 18/11: 2 dias com treino; ..."). */
+const consistencyText = (grid: { key: string; trained: boolean }[][]) =>
+  grid
+    .map((week) => {
+      const start = week[0].key;
+      const n = week.filter((d) => d.trained).length;
+      return `semana de ${start.slice(8)}/${start.slice(5, 7)}: ${n === 0 ? "nenhum dia com treino" : n === 1 ? "1 dia com treino" : `${n} dias com treino`}`;
+    })
+    .join("; ");
+
 export const ProgressPage = () => {
   const volumeId = useId();
   const consistencyId = useId();
@@ -94,7 +104,7 @@ export const ProgressPage = () => {
                 </span>
                 <span
                   aria-hidden="true"
-                  className={cn("block h-(--bar) w-full rounded-lg lg:h-(--bar-lg) lg:rounded-[10px]", current ? "bg-accent" : "bg-input")}
+                  className={cn("block h-(--bar) w-full rounded-lg lg:h-(--bar-lg) lg:rounded-[10px]", current ? "bg-chart" : "bg-input")}
                   style={{
                     ["--bar" as string]: `${Math.max(4, (w.volume / max) * 112)}px`,
                     ["--bar-lg" as string]: `${Math.max(4, (w.volume / max) * 160)}px`,
@@ -120,13 +130,17 @@ export const ProgressPage = () => {
             {data.streak === 1 ? "semana seguida" : "semanas seguidas"}
           </p>
         </div>
-        <div role="img" aria-label="Dias com treino nas últimas 12 semanas" className="grid grid-flow-col grid-cols-[repeat(12,minmax(0,1fr))] grid-rows-7 gap-1">
+        <div
+          role="img"
+          aria-label={`Dias com treino nas últimas ${GRID_WEEKS} semanas: ${consistencyText(data.grid)}`}
+          className="grid grid-flow-col grid-cols-[repeat(12,minmax(0,1fr))] grid-rows-7 gap-1"
+        >
           {data.grid.flat().map((d) => (
             <span
               key={d.key}
               className={cn(
                 "aspect-square rounded-[5px]",
-                d.future ? "border border-dashed border-border" : d.trained ? "bg-accent" : "bg-muted",
+                d.future ? "border border-dashed border-border" : d.trained ? "bg-chart" : "bg-muted",
               )}
             />
           ))}

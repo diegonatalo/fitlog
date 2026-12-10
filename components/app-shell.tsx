@@ -15,6 +15,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { useToday } from "@/hooks/use-today";
 import { shortDayLabel } from "@/lib/week";
 import { THEME_COLORS, THEME_KEY } from "@/lib/storage";
+import { SITE_NAME } from "@/lib/site";
 import type { Store } from "@/hooks/use-workout-store";
 
 type HeaderInfo = {
@@ -124,6 +125,21 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
     }
     return { title: "FitLog" };
   }, [pathname, store, today]);
+
+  // o <title> de cada tela vem do metadata da rota; nas telas com id, ele ganha o nome
+  // (do treino, do exercício, da sessão), que só existe no navegador
+  useEffect(() => {
+    const name = header.subtitle === "Sessão ativa" ? `${header.title} · Sessão ativa` : header.title;
+    const title = `${name} | ${SITE_NAME}`;
+    const apply = () => {
+      if (document.title !== title) document.title = title;
+    };
+    apply();
+    // o Next aplica o metadata da rota depois da navegação: o nome volta por cima dele
+    const observer = new MutationObserver(apply);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [header]);
 
   // fechar a aba no meio de um salvamento perderia a última mudança
   useEffect(() => {

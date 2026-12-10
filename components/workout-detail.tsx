@@ -154,6 +154,7 @@ export const WorkoutDetail = () => {
       <button
         onClick={start}
         disabled={exercises.length === 0 && !store.activeSession}
+        data-sticky-bottom
         className="sticky bottom-4 flex h-15 w-full items-center justify-center gap-2.5 rounded-[18px] bg-primary text-[17px] font-extrabold text-primary-foreground shadow-[0_12px_40px_rgb(0_0_0/0.4)] transition-opacity font-stretch-semi-expanded disabled:cursor-not-allowed disabled:opacity-40"
       >
         <PlayIcon size={20} weight="fill" />
