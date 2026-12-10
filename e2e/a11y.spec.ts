@@ -141,6 +141,28 @@ test("sessão: anuncia a série salva e não perde o foco ao remover ou trocar d
   await expect(page.getByRole("heading", { level: 2, name: "Agachamento livre" })).toBeFocused();
 });
 
+test("novo treino: reordenar e remover pelo teclado não perde o foco", async ({ page }) => {
+  await page.goto("/app/treino/novo");
+  for (const exercise of ["Supino reto", "Crucifixo"]) {
+    await page.getByRole("textbox", { name: "Buscar exercício" }).fill(exercise);
+    await page.getByRole("button", { name: new RegExp(exercise), pressed: false }).first().click();
+  }
+  const status = page.getByRole("main").getByRole("status");
+
+  // descer até o fim: o botão continua com o foco, indisponível
+  const descer = page.getByRole("button", { name: "Descer Supino reto" });
+  await descer.press("Enter");
+  await expect(descer).toBeFocused();
+  await expect(descer).toHaveAttribute("aria-disabled", "true");
+  await expect(status).toHaveText("Supino reto: posição 2 de 2");
+
+  // remover leva o foco ao vizinho e, com a lista vazia, à busca
+  await page.getByRole("button", { name: "Remover Supino reto" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Remover Crucifixo" })).toBeFocused();
+  await page.getByRole("button", { name: "Remover Crucifixo" }).press("Enter");
+  await expect(page.getByRole("textbox", { name: "Buscar exercício" })).toBeFocused();
+});
+
 test.describe("zoom de 200%", () => {
   test.use({ viewport: { width: 640, height: 360 } });
   test("a barra de baixo não cobre os botões da tela inicial", async ({ page }) => {
