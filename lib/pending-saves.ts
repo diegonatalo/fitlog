@@ -19,6 +19,8 @@ export type PendingOp =
   | { method: "saveSchedule"; args: [Schedule, Schedule] }
   | { method: "saveCardioProfile"; args: [CardioProfile] | [CardioProfile, CardioProfile | undefined] }
   | { method: "saveRestSeconds"; args: [number] }
+  | { method: "giveHealthConsent"; args: [number] }
+  | { method: "revokeHealthConsent"; args: [] }
   | { method: "clearAllData"; args: [] };
 
 /** O que fica guardado no navegador: as mudanças e a conta dona delas. */
@@ -42,6 +44,8 @@ const VALID: Record<PendingOp["method"], (args: unknown[]) => boolean> = {
   saveSchedule: (a) => isRecord(a[0]) && Array.isArray(a[0].days) && Array.isArray(a[0].rules),
   saveCardioProfile: (a) => isRecord(a[0]),
   saveRestSeconds: (a) => typeof a[0] === "number" && Number.isFinite(a[0]),
+  giveHealthConsent: (a) => typeof a[0] === "number" && Number.isFinite(a[0]),
+  revokeHealthConsent: () => true,
   clearAllData: () => true,
 };
 
@@ -98,7 +102,20 @@ export const applyPending = (data: AppData, ops: PendingOp[]): AppData =>
         return { ...d, cardioProfile: op.args[0] };
       case "saveRestSeconds":
         return { ...d, restSeconds: op.args[0] };
+      case "giveHealthConsent":
+        return { ...d, healthConsentAt: d.healthConsentAt ?? op.args[0] };
+      case "revokeHealthConsent":
+        return { ...d, healthConsentAt: null, cardioProfile: null, cardioSessions: [] };
       case "clearAllData":
-        return { ...d, sets: [], workouts: [], sessions: [], cardioSessions: [], cardioProfile: null, schedule: { days: [], rules: [] } };
+        return {
+          ...d,
+          sets: [],
+          workouts: [],
+          sessions: [],
+          cardioSessions: [],
+          cardioProfile: null,
+          healthConsentAt: null,
+          schedule: { days: [], rules: [] },
+        };
     }
   }, data);

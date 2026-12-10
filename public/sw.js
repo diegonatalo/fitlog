@@ -3,7 +3,7 @@
  * public pages in cache. Pages under /app carry the person's data (the HTML and
  * the RSC payloads), so they are never cached: they always come from the network.
  */
-const CACHE = "fitlog-v6";
+const CACHE = "fitlog-v7";
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png"];
 
 /** Caches the shell and the hashed JS/CSS files that the landing references. */
@@ -25,7 +25,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
-// Also drops the older caches, which held /app pages.
+// Also drops the older caches, which held /app pages (v6 and older) and e-mail links with ?token= (v6).
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
@@ -37,10 +37,13 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// The e-mail links carry a ?token= (one-time, but it would stay readable on a shared
+// device), and ?_rsc are the app's payloads: neither goes to the cache.
 const isPrivate = (url) =>
   url.pathname === "/app" ||
   url.pathname.startsWith("/app/") ||
   url.pathname.startsWith("/api/") ||
+  url.searchParams.has("token") ||
   url.searchParams.has("_rsc");
 
 const isStatic = (url) =>
@@ -62,7 +65,10 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin || isPrivate(url)) return;
 
   // Public pages: network first so deploys show up, cache as the offline fallback.
+  // A page with a query string is left to the network: a ?token= under another name,
+  // or a ?next= with a path, would stay on the device.
   if (request.mode === "navigate") {
+    if (url.search !== "") return;
     event.respondWith(
       fetch(request)
         .then((response) => keep(request, response))

@@ -271,6 +271,8 @@ export type AppData = {
   sessions: WorkoutSession[];
   cardioSessions: CardioSession[];
   cardioProfile: CardioProfile | null;
+  /** Quando a pessoa autorizou guardar os dados de saúde (perfil e cardio), ou null. */
+  healthConsentAt: number | null;
   schedule: Schedule;
   restSeconds: number;
 };

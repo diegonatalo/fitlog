@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-08";
+const UPDATED_AT = "2026-12-10";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -31,46 +31,151 @@ const Contact = () => (
   </a>
 );
 
+/** Um dado da política: para quê, a base legal (LGPD, art. 7º ou 11) e por quanto tempo fica. */
+const Item = ({ data, purpose, basis, keep }: { data: React.ReactNode; purpose: string; basis: string; keep: string }) => (
+  <li>
+    <strong>{data}</strong>: {purpose} <em>Base legal:</em> {basis}. <em>Por quanto tempo:</em> {keep}.
+  </li>
+);
+
+const listClass = "list-disc space-y-2 pl-5";
+
 export const PrivacyPage = () => (
   <Shell>
     <LegalPage
       header={<Header />}
       title="Privacidade"
-      summary="O FitLog guarda seus treinos na sua conta, num banco de dados, para você acessar de qualquer aparelho. Esta página diz o que é guardado, quem consegue ler e como apagar."
+      summary="O FitLog guarda seus treinos na sua conta, num banco de dados, para você acessar de qualquer aparelho. Esta página diz o que é guardado, para quê, por quanto tempo, quem consegue ler e como apagar."
       updatedAt={UPDATED_AT}
       sections={[
+        {
+          id: "responsavel",
+          title: "Quem é o responsável",
+          content: (
+            <p>
+              O FitLog é mantido por <strong>Diego Natalo</strong>, como projeto pessoal. Ele decide o que é guardado e
+              para quê (o controlador, na LGPD) e responde pelos pedidos sobre os seus dados: <Contact />.
+            </p>
+          ),
+        },
         {
           id: "o-que-fica-guardado",
           title: "O que fica guardado",
           content: (
             <>
+              <ul className={listClass}>
+                <Item
+                  data="Nome e e-mail, e a senha guardada só como hash"
+                  purpose="entrar na conta e receber os e-mails dela (não dá para ler a senha a partir do hash)."
+                  basis="execução de contrato"
+                  keep="até você excluir a conta"
+                />
+                <Item
+                  data="Cadastro que nunca confirmou o e-mail"
+                  purpose="deixar você confirmar depois."
+                  basis="execução de contrato"
+                  keep="apagado automaticamente 7 dias depois do cadastro"
+                />
+                <Item
+                  data="Endereço IP e navegador de cada sessão"
+                  purpose="manter você conectado."
+                  basis="legítimo interesse (segurança)"
+                  keep="até você sair ou até 30 dias sem uso; a sessão vencida é apagada automaticamente"
+                />
+                <Item
+                  data="Contagem de tentativas de login, cadastro e envio de e-mail, com o IP"
+                  purpose="limitar tentativas e evitar abusos. Não fica ligada à conta."
+                  basis="legítimo interesse (segurança)"
+                  keep="apagada automaticamente 1 dia depois da última tentativa"
+                />
+                <Item
+                  data="Contagem de gravações da conta"
+                  purpose="limitar o volume de gravações. Guarda só o número de gravações do último minuto."
+                  basis="legítimo interesse (segurança)"
+                  keep="até você excluir a conta"
+                />
+                <Item
+                  data="Links de confirmar o e-mail e de trocar a senha"
+                  purpose="confirmar que o e-mail é seu."
+                  basis="execução de contrato"
+                  keep="vencem em 24 horas (confirmação) ou 1 hora (senha) e são apagados automaticamente depois disso"
+                />
+                <Item
+                  data="Seus treinos, a agenda da semana, as séries (carga e repetições), o histórico das sessões e o tempo de descanso"
+                  purpose="o app funcionar e mostrar sua evolução."
+                  basis="execução de contrato"
+                  keep="até você apagar ou excluir a conta"
+                />
+                <Item
+                  data="Observações que você escrever nas sessões e nas séries"
+                  purpose="lembrar como foi o treino. São texto livre: use para o treino (ritmo, cargas, o que ajustar) e evite escrever dados de saúde que não queira guardar."
+                  basis="execução de contrato"
+                  keep="até você apagar ou excluir a conta"
+                />
+                <Item
+                  data="Identificador e data do que você apagou, sem o conteúdo"
+                  purpose="uma mudança antiga que ainda estava a caminho (de uma aba ou de um aparelho sem sinal) não trazer o registro de volta."
+                  basis="execução de contrato"
+                  keep="cerca de 2 meses, apagados automaticamente"
+                />
+              </ul>
               <p>
-                Da sua conta: <strong>nome e e-mail</strong>, e a senha, guardada só como hash (não dá para ler a senha
-                a partir dele). Para manter você conectado, também o endereço IP e o navegador de cada sessão. Para
-                limitar tentativas de login, um contador por endereço IP, que não fica ligado à conta. Para limitar
-                o volume de gravações, um contador por conta, só com o número de gravações do último minuto.
-                Se você pedir para trocar a senha, um código de uso único, apagado quando é usado ou depois de
-                1 hora.
+                Esses dados ficam num banco de dados Postgres, ligados à sua conta, e só são usados para o app funcionar.
+                Nunca vão para propaganda nem para estatísticas. Não pedimos CPF nem outros dados sensíveis além dos de
+                saúde descritos abaixo, que são opcionais.
               </p>
+            </>
+          ),
+        },
+        {
+          id: "dados-de-saude",
+          title: "Dados de saúde",
+          content: (
+            <>
+              <ul className={listClass}>
+                <Item
+                  data="Peso, idade e sexo do perfil do cardio e, em cada cardio salvo, o peso usado no cálculo e as calorias e a frequência cardíaca estimadas"
+                  purpose="estimar calorias e frequência cardíaca e mostrar seu histórico de cardio."
+                  basis="consentimento específico e destacado (LGPD, art. 11, I), dado na caixa dos Ajustes antes de preencher; guardamos a data em que você marcou"
+                  keep="até você retirar o consentimento, apagar todos os dados ou excluir a conta"
+                />
+              </ul>
               <p>
-                Do app: seus treinos, a agenda da semana, as séries registradas (carga e repetições), o histórico das
-                sessões, as sessões de cardio e o tempo de descanso. Se você preencher o perfil do cardio, também{" "}
-                <strong>peso, idade e sexo</strong>, usados só para estimar calorias e frequência cardíaca.
+                Preencher é opcional: os treinos funcionam sem esses dados. Sem a caixa marcada, o perfil e o cardio não
+                são gravados. Para <strong>retirar o consentimento</strong>, desmarque a caixa em Ajustes: o perfil e
+                todos os cardios salvos são apagados na hora. Esses dados nunca vão para URL, log ou estatística, e não
+                são compartilhados com ninguém além dos operadores listados em &quot;Quem mais recebe dados&quot;.
               </p>
+            </>
+          ),
+        },
+        {
+          id: "no-navegador",
+          title: "Cookies e o que fica no navegador",
+          content: (
+            <>
               <p>
-                Esses dados ficam num banco de dados Postgres, ligados à sua conta, e só são usados para o app
-                funcionar. No seu navegador ficam os cookies de sessão, a escolha de tema claro ou escuro e, só
-                enquanto não chegam ao banco (por exemplo, sem sinal na academia), as mudanças que você fez e ainda
-                não foram salvas, separadas por aba, com um identificador aleatório de cada aba guardado só nela.
-                Elas são enviadas de novo quando a conexão volta, quando outra aba do FitLog continua aberta depois
-                de você fechar a que tinha as mudanças, ou na próxima vez que você abrir o app, e saem do navegador
-                assim que são salvas, quando você sai da conta ou quando outra conta entra neste navegador.
+                Usamos só os cookies necessários para manter você conectado. Não usamos estatísticas de visita,
+                propaganda nem cookies de rastreamento.
               </p>
+              <ul className={listClass}>
+                <li>
+                  <code>better-auth.session_token</code>: identifica a sessão. Dura até você sair ou até 30 dias sem
+                  uso. Os scripts da página não leem esse cookie, e ele só vai para este site.
+                </li>
+                <li>
+                  <code>better-auth.session_data</code>: uma cópia assinada da sessão (com seu nome e e-mail), para o
+                  app não consultar o banco a cada salvamento. Dura 1 minuto.
+                </li>
+              </ul>
               <p>
-                Quando você apaga uma série, um treino, uma sessão ou um cardio, a conta guarda só o identificador
-                aleatório do que foi apagado e a data, sem o conteúdo, para uma mudança antiga que ainda estava a
-                caminho (de uma aba ou de um aparelho sem sinal) não trazer o registro de volta. Esses
-                identificadores são apagados sozinhos depois de 2 meses.
+                No armazenamento do navegador ficam a escolha de tema claro ou escuro e, só enquanto não chegam ao
+                banco (por exemplo, sem sinal na academia), as mudanças que você fez e ainda não foram salvas,
+                separadas por aba, com um identificador aleatório de cada aba guardado só nela. Elas são enviadas de
+                novo quando a conexão volta, quando outra aba do FitLog continua aberta depois de você fechar a que
+                tinha as mudanças, ou na próxima vez que você abrir o app, e saem do navegador assim que são salvas,
+                quando você sai da conta ou quando outra conta entra neste navegador. Para abrir sem internet, o
+                navegador guarda também as páginas públicas do site, nunca as telas do app nem os links dos e-mails.
               </p>
             </>
           ),
@@ -83,7 +188,7 @@ export const PrivacyPage = () => (
               <p>No app, cada conta vê só os próprios dados.</p>
               <p>
                 Fora do app, <strong>quem mantém o FitLog</strong> (Diego Natalo) administra o banco e a hospedagem e
-                tecnicamente consegue ler o que você registra, inclusive peso, idade e sexo. Os dados{" "}
+                tecnicamente consegue ler o que você registra, inclusive os dados de saúde. Os dados{" "}
                 <strong>não têm criptografia de ponta a ponta</strong>.
               </p>
             </>
@@ -93,39 +198,61 @@ export const PrivacyPage = () => (
           id: "terceiros",
           title: "Quem mais recebe dados",
           content: (
-            <>
-              <p>
-                A <strong>Vercel</strong>, a hospedagem do site, que registra dados técnicos de acesso (como IP e
-                navegador) para entregar as páginas, e o <strong>Neon</strong>, onde fica o banco de dados. Os dois recebem
-                os dados para o FitLog funcionar. O banco e o servidor que lê e grava ficam em{" "}
-                <strong>São Paulo</strong>. Mas a Vercel e o Neon são empresas estrangeiras e{" "}
-                <strong>podem tratar dados fora do Brasil</strong>, inclusive peso, idade e sexo, por exemplo em
-                suporte, manutenção e registros técnicos (transferência internacional, LGPD, art. 33).
-              </p>
-              <p>
+            <ul className={listClass}>
+              <li>
+                A <strong>Vercel</strong> (Vercel Inc., Estados Unidos), a hospedagem do site, que registra dados técnicos de acesso
+                (como IP, navegador e a página pedida, inclusive os links dos e-mails) para entregar as páginas e evitar
+                abusos. O servidor que lê e grava fica em <strong>São Paulo</strong>, mas a empresa e parte dos registros
+                ficam nos <strong>Estados Unidos</strong> (transferência internacional, LGPD, art. 33).
+              </li>
+              <li>
+                O <strong>Neon</strong> (Neon Inc., Estados Unidos), onde fica o banco de dados com a conta e os dados do app, inclusive os de
+                saúde. O banco fica na região de <strong>São Paulo</strong>, mas a empresa fica nos{" "}
+                <strong>Estados Unidos</strong> e pode tratar dados fora do Brasil, por exemplo em suporte e manutenção
+                (transferência internacional, LGPD, art. 33). O Neon guarda um histórico de recuperação do banco por
+                até 7 dias.
+              </li>
+              <li>
                 O <strong>Resend</strong>, que entrega os e-mails da conta: o link para confirmar o e-mail e o link
                 para trocar a senha. Ele recebe só o seu <strong>nome e e-mail</strong> e o conteúdo dessas mensagens,
                 e trata esses dados nos <strong>Estados Unidos</strong> (transferência internacional, LGPD, art. 33).
                 O FitLog não manda propaganda nem newsletter.
-              </p>
-              <p>
-                Os únicos cookies são os de sessão, necessários para manter você conectado: um identifica a
-                sessão, e o outro guarda por até um minuto uma cópia assinada dela (com seu nome e e-mail), para o
-                app não consultar o banco a cada salvamento. Não usamos estatísticas de
-                visita, propaganda nem cookies de rastreamento, e não vendemos nem compartilhamos dados com mais
-                ninguém.
-              </p>
-            </>
+              </li>
+            </ul>
           ),
         },
         {
-          id: "copia-dos-dados",
-          title: "Cópia dos seus dados",
+          id: "seus-direitos",
+          title: "Seus direitos",
           content: (
-            <p>
-              Se quiser uma cópia de tudo o que está na sua conta, peça pelo contato abaixo, com o e-mail da conta.
-              Enviamos os dados num arquivo para esse mesmo e-mail.
-            </p>
+            <>
+              <p>
+                Pela LGPD (art. 18), você pode pedir para confirmar que tratamos seus dados, ver, corrigir, levar ou
+                apagar esses dados, saber com quem são compartilhados e revogar um consentimento. Pelo próprio app, em
+                Ajustes:
+              </p>
+              <ul className={listClass}>
+                <li>
+                  <strong>Baixar meus dados</strong>: um arquivo JSON com a conta e tudo o que está nela.
+                </li>
+                <li>
+                  <strong>Mudar nome</strong> corrige o nome; treinos, séries e o perfil do cardio você corrige nas
+                  próprias telas.
+                </li>
+                <li>
+                  Desmarcar a caixa do <strong>perfil do cardio</strong> retira o consentimento e apaga os dados de
+                  saúde.
+                </li>
+                <li>
+                  <strong>Apagar todos os dados</strong> e <strong>Excluir conta</strong>, descritos em &quot;Como
+                  apagar&quot;.
+                </li>
+              </ul>
+              <p>
+                Para o que o app não faz sozinho, como trocar o e-mail da conta, escreva para <Contact /> com o e-mail
+                da conta. Respondemos em até 15 dias.
+              </p>
+            </>
           ),
         },
         {
@@ -133,15 +260,21 @@ export const PrivacyPage = () => (
           title: "Como apagar",
           content: (
             <p>
-              Em Ajustes, &quot;Apagar todos os dados&quot; apaga treinos, séries, histórico e cardio e mantém a conta.
-              &quot;Excluir conta&quot; apaga a conta e tudo o que está nela. Nos dois casos você não consegue
-              recuperar. &quot;Apagar todos os dados&quot; mantém só os identificadores do que foi apagado, sem o
-              conteúdo (por até 2 meses), e &quot;Excluir conta&quot; apaga também esses identificadores e o contador
-              de gravações da conta. Cópias podem continuar por um tempo no histórico de recuperação do Neon e em cópias de
-              segurança feitas para manutenção. O contador de tentativas por IP não é apagado com a conta. Sair ou
-              excluir a conta também apaga deste navegador as mudanças que ainda não tinham sido salvas.
+              Em Ajustes, &quot;Apagar todos os dados&quot; apaga treinos, séries, histórico, cardio e o perfil do
+              cardio e mantém a conta. &quot;Excluir conta&quot; apaga na hora a conta, as sessões, os links de e-mail e
+              tudo o que está nela. Nos dois casos você não consegue recuperar. &quot;Apagar todos os dados&quot; mantém
+              só os identificadores do que foi apagado, sem o conteúdo (por cerca de 2 meses), e &quot;Excluir
+              conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
+              por até 7 dias no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a
+              conta, mas sai sozinha em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
+              ainda não tinham sido salvas.
             </p>
           ),
+        },
+        {
+          id: "mudancas",
+          title: "Mudanças",
+          content: <p>Quando esta página mudar, a data no topo muda junto.</p>,
         },
         {
           id: "contato",

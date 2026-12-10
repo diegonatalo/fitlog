@@ -185,6 +185,7 @@ test.describe("zoom de 200%", () => {
 
 test("perfil do cardio: valor fora da faixa mostra o erro no campo", async ({ page }) => {
   await page.goto("/app/ajustes");
+  await page.getByRole("checkbox", { name: /Autorizo o FitLog/ }).check();
   const weight = page.getByRole("spinbutton", { name: "Peso (kg)" });
   await weight.fill("500");
   await weight.blur();

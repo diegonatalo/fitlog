@@ -30,6 +30,7 @@ import {
   normalizeSet,
   normalizeWorkout,
 } from "@/lib/schema";
+import { hasHealthConsent } from "@/lib/health-consent";
 import { atRecordLimit, isStaleCreate, type RecordKind, WRITE_LIMIT, writeLimitKey } from "@/lib/validation";
 import { getCurrentUser } from "@/lib/session";
 import {
@@ -320,7 +321,9 @@ export async function deleteSession(owner: unknown, id: unknown): Promise<SaveRe
 export async function saveCardioSession(owner: unknown, input: unknown): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
     const row = cardioToRow(userId, valid(normalizeCardioSession(input)));
-    return withAccountLock(userId, async (tx) => {
+    return withAccountLock(userId, async (tx, settings) => {
+      // peso, calorias e FC estimadas são dados de saúde: sem a autorização, nada se grava
+      if (!hasHealthConsent(settings)) return "invalid";
       const [saved] = await tx
         .select({ id: cardioSessions.id })
         .from(cardioSessions)
@@ -368,6 +371,7 @@ export async function saveCardioProfile(owner: unknown, input: unknown, before?:
     const next = valid(normalizeCardioProfile(input));
     const base = previous(before, normalizeCardioProfile);
     return withAccountLock(userId, async (tx, settings) => {
+      if (!hasHealthConsent(settings)) return "invalid";
       const cardioProfile = mergeProfile(base, next, normalizeCardioProfile(settings?.cardioProfile) ?? undefined);
       if (!cardioProfile) return "conflict";
       await tx.update(userSettings).set({ cardioProfile }).where(eq(userSettings.userId, userId));
@@ -383,6 +387,36 @@ export async function saveRestSeconds(owner: unknown, input: unknown): Promise<S
       .update(userSettings)
       .set({ restSeconds: clampRest(input) })
       .where(eq(userSettings.userId, userId));
+  });
+}
+
+/* ---------- Dados de saúde (LGPD, art. 11, I) ---------- */
+
+/** Guarda quando a pessoa autorizou; quem já tinha autorizado mantém a primeira data. */
+export async function giveHealthConsent(owner: unknown): Promise<SaveResult> {
+  return requireUserWrite(owner, async (userId) => {
+    await db
+      .update(userSettings)
+      .set({ healthConsentAt: sql`coalesce(${userSettings.healthConsentAt}, now())` })
+      .where(eq(userSettings.userId, userId));
+  });
+}
+
+/** Retira a autorização e apaga na hora o perfil do cardio e todas as sessões de cardio. */
+export async function revokeHealthConsent(owner: unknown): Promise<SaveResult> {
+  return requireUserWrite(owner, async (userId) => {
+    await withAccountLock(userId, async (tx) => {
+      const gone = await tx
+        .delete(cardioSessions)
+        .where(eq(cardioSessions.userId, userId))
+        .returning({ id: cardioSessions.id });
+      // um cardio antigo ainda na fila de outra aba não volta
+      await bury(tx, userId, gone.map((row) => row.id));
+      await tx
+        .update(userSettings)
+        .set({ cardioProfile: null, healthConsentAt: null })
+        .where(eq(userSettings.userId, userId));
+    });
   });
 }
 
@@ -408,7 +442,7 @@ export async function clearAllData(owner: unknown): Promise<SaveResult> {
       }
       await tx
         .update(userSettings)
-        .set({ cardioProfile: null, schedule: { days: [], rules: [] } })
+        .set({ cardioProfile: null, healthConsentAt: null, schedule: { days: [], rules: [] } })
         .where(eq(userSettings.userId, userId));
     });
   });

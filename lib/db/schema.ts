@@ -179,6 +179,12 @@ export const userSettings = pgTable("user_settings", {
   userId: owner().primaryKey(),
   restSeconds: integer("rest_seconds"),
   cardioProfile: jsonb("cardio_profile").$type<CardioProfile>(),
+  /**
+   * Quando a pessoa marcou o consentimento para os dados de saúde (LGPD, art. 11, I):
+   * sem ele, o perfil do cardio e as sessões de cardio não são gravados. Revogar apaga
+   * esses dados e volta para null.
+   */
+  healthConsentAt: timestamp("health_consent_at", { withTimezone: true }),
   schedule: jsonb("schedule").$type<Schedule>().notNull(),
 });
 

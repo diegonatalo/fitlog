@@ -35,7 +35,9 @@ function parseInput(speed: string, incline: string, minutes: string) {
 
 export const CardioPage = () => {
   const store = useStore();
-  const { cardioSessions, cardioProfile: profile } = store;
+  const { cardioSessions } = store;
+  // o perfil só vale com a autorização para os dados de saúde (sem ela, o cardio não é salvo)
+  const profile = store.healthConsentAt !== null ? store.cardioProfile : null;
   const last = cardioSessions[0];
 
   const [speed, setSpeed] = useState(String(last?.speedKmh ?? 6));
@@ -78,8 +80,8 @@ export const CardioPage = () => {
       ) : (
         <div className="rounded-3xl border border-dashed border-input px-4 py-6 text-center">
           <p className="text-sm text-muted-foreground text-pretty">
-            Para estimar calorias e frequência cardíaca, preencha seu perfil
-            (peso, idade e sexo) nos Ajustes.
+            Para estimar calorias e frequência cardíaca, autorize e preencha
+            seu perfil (peso, idade e sexo) nos Ajustes.
           </p>
           <Link
             to={paths.settings}

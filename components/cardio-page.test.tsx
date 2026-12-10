@@ -15,8 +15,12 @@ import { CardioPage } from "./cardio-page";
 
 const profile: CardioProfile = { weightKg: 80, age: 30, sex: "male" };
 
-const setup = (cardioProfile: CardioProfile | null, cardioSessions: CardioSession[] = []) => {
-  const store = { cardioProfile, cardioSessions, addCardioSession: vi.fn() };
+const setup = (
+  cardioProfile: CardioProfile | null,
+  cardioSessions: CardioSession[] = [],
+  healthConsentAt: number | null = cardioProfile ? 1 : null,
+) => {
+  const store = { cardioProfile, cardioSessions, healthConsentAt, addCardioSession: vi.fn() };
   render(
     <StoreContext value={store as unknown as Store}>
       <CardioPage />
@@ -30,6 +34,13 @@ describe("CardioPage", () => {
     setup(null);
     expect(screen.getByRole("link", { name: "Preencher perfil" })).toHaveAttribute("href", "/app/ajustes");
     expect(screen.queryByText("Calorias")).toBeNull();
+  });
+
+  it("com perfil mas sem a autorização dos dados de saúde, não estima nem salva", () => {
+    setup(profile, [], null);
+    expect(screen.getByRole("link", { name: "Preencher perfil" })).toBeInTheDocument();
+    expect(screen.queryByText("Calorias")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Salvar sessão" })).toBeNull();
   });
 
   it("com perfil, mostra a estimativa dos valores padrão", () => {

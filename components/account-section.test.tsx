@@ -6,12 +6,15 @@ import { AccountContext } from "@/hooks/use-store";
 const authClient = vi.hoisted(() => ({
   signOut: vi.fn(),
   deleteUser: vi.fn(),
+  getSession: vi.fn(),
+  updateUser: vi.fn(),
 }));
 vi.mock("@/lib/auth-client", () => ({ authClient }));
 
 import { AccountSection } from "./account-section";
 
 const assign = vi.fn();
+const reload = vi.fn();
 
 const setup = () =>
   render(
@@ -21,7 +24,7 @@ const setup = () =>
   );
 
 beforeEach(() => {
-  vi.stubGlobal("location", { origin: "http://localhost:3000", assign });
+  vi.stubGlobal("location", { origin: "http://localhost:3000", assign, reload });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -33,6 +36,31 @@ describe("AccountSection", () => {
     setup();
     expect(screen.getByText("Ana")).toBeInTheDocument();
     expect(screen.getByText("ana@exemplo.com")).toBeInTheDocument();
+  });
+
+  it("mudar nome salva o nome novo da própria conta e recarrega", async () => {
+    authClient.getSession.mockResolvedValue({ data: { user: { id: "ana" } } });
+    authClient.updateUser.mockResolvedValue({ error: null });
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "Mudar nome" }));
+    const field = screen.getByRole("textbox", { name: "Nome" });
+    expect(screen.getByRole("button", { name: "Salvar nome" })).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.type(field, "  Ana Souza ");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar nome" }));
+    expect(authClient.updateUser).toHaveBeenCalledWith({ name: "Ana Souza" });
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("mudar nome numa aba de outra conta não muda nada", async () => {
+    authClient.getSession.mockResolvedValue({ data: { user: { id: "bia" } } });
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "Mudar nome" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Nome" }), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar nome" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("outra conta");
+    expect(authClient.updateUser).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it("sair encerra a sessão e volta para a página inicial", async () => {

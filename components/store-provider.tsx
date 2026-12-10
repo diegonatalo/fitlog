@@ -22,6 +22,8 @@ const persistenceFor = (owner: string): Persistence => ({
   saveSchedule: (schedule, before) => actions.saveSchedule(owner, schedule, before),
   saveCardioProfile: (profile, before) => actions.saveCardioProfile(owner, profile, before),
   saveRestSeconds: (seconds) => actions.saveRestSeconds(owner, seconds),
+  giveHealthConsent: () => actions.giveHealthConsent(owner),
+  revokeHealthConsent: () => actions.revokeHealthConsent(owner),
   clearAllData: () => actions.clearAllData(owner),
 });
 

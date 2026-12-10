@@ -44,6 +44,10 @@ export type Persistence = {
   saveSchedule: (schedule: Schedule, before: Schedule) => Saving;
   saveCardioProfile: (profile: CardioProfile, before?: CardioProfile) => Saving;
   saveRestSeconds: (seconds: number) => Saving;
+  /** The time is only for the screen: the server keeps its own. */
+  giveHealthConsent: (at: number) => Saving;
+  /** Erases the cardio profile and every cardio session. */
+  revokeHealthConsent: () => Saving;
   clearAllData: () => Saving;
 };
 
@@ -85,6 +89,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
   const [sessions, setSessions] = useState(initial.sessions);
   const [cardioSessions, setCardioSessions] = useState(initial.cardioSessions);
   const [cardioProfile, setCardioProfile] = useState(initial.cardioProfile);
+  const [healthConsentAt, setHealthConsentAt] = useState(initial.healthConsentAt);
   const [schedule, setSchedule] = useState(initial.schedule);
   const [restSeconds, setRestSecondsState] = useState(initial.restSeconds);
   const [syncState, setSyncState] = useState<SaveQueueState>({
@@ -126,6 +131,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
       setSessions(over("sessions"));
       setCardioSessions(over("cardioSessions"));
       setCardioProfile(over("cardioProfile"));
+      setHealthConsentAt(over("healthConsentAt"));
       setSchedule(over("schedule"));
       setRestSecondsState(over("restSeconds"));
       for (const op of ops) queue.enqueue(() => run(persist, op), op);
@@ -348,13 +354,31 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     [sync],
   );
 
+  /** Peso, idade e sexo são dados de saúde: só se guardam com a autorização dada. */
   const saveCardioProfile = useCallback(
     (profile: CardioProfile) => {
+      if (healthConsentAt === null) return;
       setCardioProfile(profile);
       sync({ method: "saveCardioProfile", args: [profile, cardioProfile ?? undefined] });
     },
-    [cardioProfile, sync],
+    [cardioProfile, healthConsentAt, sync],
   );
+
+  /* ---------- Health data consent (LGPD, art. 11, I) ---------- */
+  const giveHealthConsent = useCallback(() => {
+    if (healthConsentAt !== null) return;
+    const at = Date.now();
+    setHealthConsentAt(at);
+    sync({ method: "giveHealthConsent", args: [at] });
+  }, [healthConsentAt, sync]);
+
+  /** Withdraws the consent and erases the health data: the profile and the cardio sessions. */
+  const revokeHealthConsent = useCallback(() => {
+    setHealthConsentAt(null);
+    setCardioProfile(null);
+    setCardioSessions([]);
+    sync({ method: "revokeHealthConsent", args: [] });
+  }, [sync]);
 
   /* ---------- Bulk ---------- */
   /** Erases every record of the account; the account and the rest timer stay. */
@@ -364,6 +388,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     setSessions([]);
     setCardioSessions([]);
     setCardioProfile(null);
+    setHealthConsentAt(null);
     setSchedule({ days: [], rules: [] });
     sync({ method: "clearAllData", args: [] });
   }, [sync]);
@@ -418,6 +443,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     cardioSessions,
     cardioProfile,
     saveCardioProfile,
+    healthConsentAt,
+    giveHealthConsent,
+    revokeHealthConsent,
     addCardioSession,
     removeCardioSession,
     addSet,
