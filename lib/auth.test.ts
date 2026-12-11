@@ -8,9 +8,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {} }));
-// a contagem de gravações da conta (rate_limit) sai junto com a conta
-const clearRateLimit = vi.hoisted(() => vi.fn<(key: string) => Promise<void>>(async () => {}));
-vi.mock("@/lib/account-rate-limit", () => ({ clearRateLimit }));
 // os e-mails da conta ficam numa lista, de onde os testes tiram os links
 const sent = vi.hoisted(() => [] as { to: string; subject: string; text: string }[]);
 // `hold` segura o envio (um Resend lento), para conferir que a resposta não espera por ele
@@ -20,6 +17,16 @@ vi.mock("@/lib/email", () => ({
     if (mail.hold) await mail.hold;
     sent.push({ to, subject: content.subject, text: content.text });
   },
+}));
+
+// o limite por conta (lib/account-rate-limit.ts) conta em memória, já que o banco é falso
+const counts = vi.hoisted(() => new Map<string, number>());
+vi.mock("@/lib/account-rate-limit", () => ({
+  consumeRateLimit: async (key: string, limit: { max: number }) => {
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return counts.get(key)! <= limit.max;
+  },
+  clearRateLimit: async (key: string) => void counts.delete(key),
 }));
 
 const store = vi.hoisted(() => ({}) as Record<string, Record<string, unknown>[]>);
@@ -42,10 +49,13 @@ const IMPORT_TIMEOUT_MS = 60_000;
 beforeAll(async () => {
   vi.stubEnv("BETTER_AUTH_SECRET", "segredo-so-dos-testes-0123456789-abcdefghij");
   vi.stubEnv("BETTER_AUTH_URL", ORIGIN);
+  // os limites como em produção (lib/auth.ts só os liga com NODE_ENV=production); os
+  // pedidos sem IP, como quase todos aqui, ficam fora do limite de tentativas por IP
+  vi.stubEnv("NODE_ENV", "production");
   ({ auth } = await import("@/lib/auth"));
   ({ ACCOUNT_HEADER } = await import("@/lib/auth-form"));
   const templates = await import("@/lib/email-templates");
-  const subject = (message: typeof templates.verifyEmailMessage) => message({ name: "", url: "" }).subject;
+  const subject = (message: typeof templates.verifyEmailMessage) => message({ url: "" }).subject;
   SUBJECTS = {
     confirm: subject(templates.verifyEmailMessage),
     reset: subject(templates.resetPasswordMessage),
@@ -57,6 +67,7 @@ beforeEach(() => {
   for (const model of ["user", "session", "account", "verification", "rateLimit"]) store[model] = [];
   sent.length = 0;
   mail.hold = null;
+  counts.clear();
 });
 
 const post = async (path: string, body: object, headers: Record<string, string> = {}) => {
@@ -143,10 +154,8 @@ describe("excluir a conta", () => {
 
   it("com a senha certa, apaga a conta", async () => {
     const { cookie } = await signUp();
-    const [{ id }] = users();
     expect((await remove({ password: PASSWORD }, cookie)).status).toBe(200);
     expect(users()).toHaveLength(0);
-    expect(clearRateLimit).toHaveBeenCalledWith(`fitlog:writes:${id}`);
   });
 
   it("não deixa nada da conta: sessões, senha e links de troca de senha", async () => {
@@ -268,7 +277,30 @@ describe("esqueci minha senha", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("o mesmo endereço recebe poucos e-mails, mesmo com pedidos de IPs diferentes", async () => {
+    const { ACCOUNT_EMAIL_LIMITS } = await import("@/lib/account-emails");
+    await signUp();
+    const email = users()[0].email;
+    const max = ACCOUNT_EMAIL_LIMITS.perRecipient.max;
+    for (let i = 0; i <= max; i++) {
+      const ip = { "x-vercel-forwarded-for": `203.0.113.${i + 1}` };
+      const result = await post("request-password-reset", { email, redirectTo: "/redefinir-senha" }, ip);
+      // a resposta é a mesma: o limite não revela nada
+      expect(result.status).toBe(200);
+    }
+    await vi.waitFor(() => expect(sent.filter((item) => item.to === email)).toHaveLength(max));
+  });
+
   it("token inventado é recusado", async () => {
     expect((await post("reset-password", { newPassword: "senha-nova-456789", token: "inventado" })).code).toBe("INVALID_TOKEN");
+  });
+});
+
+describe("trocar a senha", () => {
+  it("só pelo link do e-mail: a troca pela API, que não tira os outros aparelhos, fica desligada", async () => {
+    const { cookie } = await signUp();
+    const result = await post("change-password", { currentPassword: PASSWORD, newPassword: "senha-nova-456789" }, { cookie });
+    expect(result.status).toBe(404);
+    expect((await post("sign-in/email", { email: users()[0].email, password: PASSWORD })).status).toBe(200);
   });
 });

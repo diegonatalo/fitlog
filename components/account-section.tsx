@@ -35,10 +35,15 @@ export const AccountSection = () => {
     setPassword("");
   };
 
-  const signOut = async () => {
+  /**
+   * Sai da conta. `everywhere` encerra antes as sessões dos outros aparelhos (um celular
+   * perdido, um computador emprestado); com o cache da sessão, elas caem em até 1 minuto.
+   */
+  const signOut = async (everywhere = false) => {
     setPending(true);
     setError(null);
-    const { error } = await authClient.signOut().catch(() => ({ error: true }));
+    const others = everywhere ? await authClient.revokeOtherSessions().catch(() => ({ error: true })) : { error: null };
+    const { error } = others.error ? others : await authClient.signOut().catch(() => ({ error: true }));
     if (error) {
       setPending(false);
       setError("Não foi possível sair. Verifique sua conexão e tente de novo.");
@@ -105,7 +110,7 @@ export const AccountSection = () => {
       <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="button"
-          onClick={signOut}
+          onClick={() => signOut()}
           disabled={pending}
           className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted disabled:opacity-60"
         >
@@ -120,6 +125,14 @@ export const AccountSection = () => {
           Excluir conta
         </button>
       </div>
+      <button
+        type="button"
+        onClick={() => signOut(true)}
+        disabled={pending}
+        className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted disabled:opacity-60"
+      >
+        <SignOutIcon size={20} weight="bold" /> Sair de todos os aparelhos
+      </button>
       {error && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}

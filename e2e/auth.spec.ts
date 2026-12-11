@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { expectNoA11yViolations } from "./axe";
-import { PASSWORD, createWorkout, signUpByApi, title, uniqueEmail } from "./fixtures";
+import { PASSWORD, createWorkout, signUpByApi, title, uniqueEmail, withDatabase } from "./fixtures";
 import { SUBJECTS, emailTo } from "./outbox";
 
 test("sem login, o app manda para entrar e volta para a página pedida depois", async ({ page, baseURL }) => {
@@ -49,7 +49,7 @@ test("cria a conta pela tela, confirma pelo e-mail, e os dados ficam na conta", 
 
   await page.goto("/app/ajustes");
   await expect(page.getByRole("main").getByText(email)).toBeVisible();
-  await page.getByRole("button", { name: "Sair" }).click();
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/app");
   await expect(page).toHaveURL("/entrar");
@@ -136,4 +136,31 @@ test("excluir a conta com a senha errada não apaga nada", async ({ page, baseUR
 
   await page.reload();
   await expect(page.getByRole("button", { name: "Excluir conta" })).toBeVisible();
+});
+
+test("sair de todos os aparelhos encerra as sessões de outros navegadores", async ({ page, browser, baseURL }) => {
+  const email = await signUpByApi(page.request, baseURL!);
+  // outro aparelho, com a mesma conta
+  const other = await browser.newContext({ baseURL });
+  const otherPage = await other.newPage();
+  await otherPage.goto("/entrar");
+  await otherPage.getByRole("textbox", { name: "E-mail" }).fill(email);
+  await otherPage.getByLabel("Senha", { exact: true }).fill(PASSWORD);
+  await otherPage.getByRole("button", { name: "Entrar" }).click();
+  await expect(otherPage).toHaveURL("/app");
+  const sessions = () =>
+    withDatabase(async (db) => {
+      const { rows } = await db.query<{ n: number }>(
+        `select count(*)::int as n from session where user_id = (select id from "user" where email = $1)`,
+        [email],
+      );
+      return rows[0].n;
+    });
+  expect(await sessions()).toBe(2);
+
+  await page.goto("/app/ajustes");
+  await page.getByRole("button", { name: "Sair de todos os aparelhos" }).click();
+  await expect(page).toHaveURL("/");
+  expect(await sessions()).toBe(0);
+  await other.close();
 });

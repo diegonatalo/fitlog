@@ -9,7 +9,7 @@ vi.mock("server-only", () => ({}));
 const waitUntil = vi.hoisted(() => vi.fn());
 vi.mock("@vercel/functions", () => ({ waitUntil }));
 
-import { pruneDeletedRecords, resetPruneForTests, schedulePruneDeletedRecords } from "./deleted-records";
+import { capDeletedRecords, pruneDeletedRecords, resetPruneForTests, schedulePruneDeletedRecords } from "./deleted-records";
 
 // O banco de verdade fica com o E2E (e2e/server-answers.spec.ts); aqui, a consulta montada.
 
@@ -25,6 +25,21 @@ describe("pruneDeletedRecords", () => {
     expect(sql).toBe('"deleted_records"."deleted_at" < $1');
     expect(sql).not.toContain("user_id");
     expect(params).toEqual([new Date(now - DELETED_KEEP_MS).toISOString()]);
+  });
+});
+
+describe("capDeletedRecords", () => {
+  it("apaga só as marcas da conta que passam do teto, das mais velhas", async () => {
+    const where = vi.fn<(condition: SQL) => Promise<void>>(async () => {});
+    const remove = vi.fn(() => ({ where }));
+    await capDeletedRecords({ delete: remove } as never, "conta-1", 3);
+
+    expect(remove).toHaveBeenCalledWith(deletedRecords);
+    const { sql, params } = new PgDialect().sqlToQuery(where.mock.calls[0][0]);
+    expect(sql).toContain('"deleted_records"."user_id" = $1');
+    expect(sql).toContain('order by "deleted_records"."deleted_at" desc');
+    expect(sql).toMatch(/offset \$\d/);
+    expect(params).toEqual(["conta-1", "conta-1", 3]);
   });
 });
 

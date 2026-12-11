@@ -3,8 +3,8 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { waitUntil } from "@vercel/functions";
-import { ACCOUNT_EMAIL_RATE_LIMITS, accountEmails } from "@/lib/account-emails";
-import { clearRateLimit } from "@/lib/account-rate-limit";
+import { ACCOUNT_EMAIL_RATE_LIMITS, accountEmailAllowance, accountEmails } from "@/lib/account-emails";
+import { clearRateLimit, consumeRateLimit } from "@/lib/account-rate-limit";
 import { deleteAccountLeftovers, scheduleAuthCleanup } from "@/lib/auth-cleanup";
 import { db } from "@/lib/db";
 import * as schema from "@/lib/db/schema";
@@ -13,8 +13,20 @@ import { guardAccountRoutes, limitUser } from "@/lib/auth-guard";
 import { writeLimitKey } from "@/lib/validation";
 import { SITE_URL } from "@/lib/site";
 
+/**
+ * Os limites (de tentativas e de envio de e-mail) ficam ligados em produção. Os testes E2E
+ * criam muitas contas seguidas do mesmo IP e os desligam com AUTH_RATE_LIMIT=off, que
+ * nunca vale em produção na Vercel: uma variável configurada por engano não os desliga.
+ */
+const LIMITS_ON =
+  process.env.NODE_ENV === "production" &&
+  (process.env.AUTH_RATE_LIMIT !== "off" || process.env.VERCEL_ENV === "production");
+
 // referência adiada: o auth.$context só é lido quando alguém troca a senha
-const emails = accountEmails(() => auth.$context);
+const emails = accountEmails(
+  () => auth.$context,
+  LIMITS_ON ? accountEmailAllowance(consumeRateLimit) : async () => true,
+);
 
 /**
  * Conta com e-mail e senha, com o e-mail confirmado antes de entrar (lib/account-emails.ts).
@@ -58,7 +70,15 @@ export const auth = betterAuth({
   },
   // os e-mails saem depois da resposta: com conta ou sem, "esqueci minha senha" responde
   // no mesmo tempo, sem revelar quem tem conta, e uma falha do Resend vai só para o log
-  advanced: { backgroundTasks: { handler: waitUntil } },
+  advanced: {
+    backgroundTasks: { handler: waitUntil },
+    // o IP do limite de tentativas: na Vercel, o cabeçalho que ela mesma escreve (um
+    // x-forwarded-for com vários IPs juntaria todo mundo num balde só)
+    ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for", "x-forwarded-for"] },
+  },
+  // a senha só muda pelo link do e-mail, que tira os outros aparelhos da conta; a troca
+  // pela API (sem tela no app) não tiraria
+  disabledPaths: ["/change-password"],
   // excluir a conta apaga tudo em cascata (user_id nas tabelas do app); a contagem de
   // gravações (rate_limit) não tem chave estrangeira e sai aqui
   user: { deleteUser: { enabled: true, afterDelete: (user) => clearRateLimit(writeLimitKey(user.id)) } },
@@ -69,15 +89,9 @@ export const auth = betterAuth({
     // banco por isso. Sair ou excluir a conta em outro aparelho vale em até 1 minuto.
     cookieCache: { enabled: true, maxAge: 60 },
   },
-  // limite de tentativas por IP (ligado em produção), contado no banco para
-  // valer em todas as instâncias. Os testes E2E criam muitas contas seguidas
-  // do mesmo IP e o desligam com AUTH_RATE_LIMIT=off.
+  // limite de tentativas por IP (LIMITS_ON), contado no banco para valer em todas as instâncias
   rateLimit: {
-    // O "off" nunca vale em produção na Vercel: uma variável configurada por engano
-    // não pode desligar o limite.
-    enabled:
-      process.env.NODE_ENV === "production" &&
-      (process.env.AUTH_RATE_LIMIT !== "off" || process.env.VERCEL_ENV === "production"),
+    enabled: LIMITS_ON,
     storage: "database",
     modelName: "rateLimit",
     // a senha de quem já está logado não pode ser adivinhada pela exclusão da conta

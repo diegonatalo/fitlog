@@ -17,5 +17,5 @@ test("apagar todos os dados limpa a conta, e continua limpa depois de recarregar
 
   // a conta continua: dá para usar o app de novo
   await page.goto("/app/ajustes");
-  await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sair", exact: true })).toBeVisible();
 });

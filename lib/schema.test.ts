@@ -17,6 +17,7 @@ import {
   normalizeSession,
   normalizeSet,
   normalizeWorkout,
+  idSchema,
 } from "@/lib/schema";
 import { sessionKcal } from "@/lib/cardio";
 import { EXERCISES } from "@/lib/exercises";
@@ -302,5 +303,15 @@ describe("limites", () => {
     }));
     const schedule = normalizeSchedule({ days, rules: [] });
     expect(schedule.days).toHaveLength(LIMITS.scheduleDays);
+  });
+});
+
+describe("idSchema (o id das exclusões)", () => {
+  it("aceita os ids do app e recusa vazio ou grande demais (cada um vira uma marca no banco)", () => {
+    expect(idSchema.safeParse("abc-123").success).toBe(true);
+    expect(idSchema.safeParse("x".repeat(LIMITS.id)).success).toBe(true);
+    expect(idSchema.safeParse("x".repeat(LIMITS.id + 1)).success).toBe(false);
+    expect(idSchema.safeParse("   ").success).toBe(false);
+    expect(idSchema.safeParse(42).success).toBe(false);
   });
 });
