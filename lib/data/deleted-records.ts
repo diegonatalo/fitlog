@@ -1,6 +1,6 @@
 import "server-only";
 import { waitUntil } from "@vercel/functions";
-import { lt } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type { db } from "@/lib/db";
 import { deletedRecords } from "@/lib/db/schema";
 import { DELETED_KEEP_MS } from "@/lib/validation";
@@ -18,6 +18,19 @@ type Executor = Pick<Tx, "delete"> | Pick<typeof db, "delete">;
  */
 export async function pruneDeletedRecords(tx: Executor, now = Date.now()) {
   await tx.delete(deletedRecords).where(lt(deletedRecords.deletedAt, new Date(now - DELETED_KEEP_MS)));
+}
+
+/**
+ * Teto de marcas por conta. Cada exclusão guarda os ids pedidos, mesmo os que ainda não
+ * existem (o "criar" pode estar na fila de outra aba); sem teto, um script apagando ids
+ * inventados encheria o banco. Uso normal fica muito abaixo disso em 60 dias.
+ */
+export const DELETED_PER_ACCOUNT_MAX = 20_000;
+
+/** Passando do teto, apaga as marcas mais velhas da conta (só as que sobram). */
+export async function capDeletedRecords(tx: Executor, userId: string, max = DELETED_PER_ACCOUNT_MAX) {
+  const extra = sql`(select ${deletedRecords.id} from ${deletedRecords} where ${deletedRecords.userId} = ${userId} order by ${deletedRecords.deletedAt} desc, ${deletedRecords.id} offset ${max})`;
+  await tx.delete(deletedRecords).where(and(eq(deletedRecords.userId, userId), inArray(deletedRecords.id, extra)));
 }
 
 const PRUNE_EVERY_MS = 60 * 60 * 1000;

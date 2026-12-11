@@ -132,3 +132,37 @@ test("apagar guarda a marca do apagado e limpa as marcas antigas", async ({ page
   // a recente e a do treino apagado agora
   expect(marks.total).toBe(2);
 });
+
+test("as marcas do apagado têm teto por conta: um script apagando ids inventados não enche o banco", async ({
+  page,
+  baseURL,
+}) => {
+  const owner = await openAccount(page, baseURL!);
+  // a conta já no teto, com marcas velhas (ainda dentro do prazo)
+  await withDatabase((db) =>
+    db.query(
+      `insert into deleted_records (user_id, id, deleted_at)
+       select $1, 'inventado-' || n, now() - interval '30 days' - n * interval '1 second'
+       from generate_series(1, 20000) as n`,
+      [owner],
+    ),
+  );
+
+  await page.getByRole("link", { name: /Push/ }).click();
+  await page.getByRole("button", { name: "Excluir treino" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
+  await expect(title(page, "Treinos")).toBeVisible();
+  await saved(page);
+
+  const marks = await withDatabase(async (db) => {
+    const { rows } = await db.query<{ total: number; oldest: boolean }>(
+      `select count(*)::int as total,
+         bool_or(id = 'inventado-20000') as oldest
+       from deleted_records where user_id = $1`,
+      [owner],
+    );
+    return rows[0];
+  });
+  // o treino apagado agora entrou, e a marca mais velha saiu
+  expect(marks).toEqual({ total: 20000, oldest: false });
+});

@@ -42,7 +42,7 @@ import {
   workoutFromRow,
   workoutToRow,
 } from "./rows";
-import { pruneDeletedRecords } from "./deleted-records";
+import { capDeletedRecords, pruneDeletedRecords } from "./deleted-records";
 
 /*
  * Cada ação confere a sessão de novo e valida o que chegou: elas são endpoints
@@ -137,6 +137,7 @@ async function bury(tx: Tx, userId: string, ids: string[]) {
     .insert(deletedRecords)
     .values(ids.map((id) => ({ userId, id })))
     .onConflictDoNothing();
+  await capDeletedRecords(tx, userId);
 }
 
 /**

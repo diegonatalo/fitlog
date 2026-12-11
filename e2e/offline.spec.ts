@@ -70,7 +70,7 @@ test("sair da conta apaga do navegador o que não foi salvo", async ({ page, con
   const next = await context.newPage();
   await next.goto("/app/ajustes");
   await expect.poll(() => stored(next)).toContain("42");
-  await next.getByRole("button", { name: "Sair" }).click();
+  await next.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(next).toHaveURL("/");
   expect(await stored(next)).toBeNull();
 });
