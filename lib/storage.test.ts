@@ -1,9 +1,18 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PENDING_SAVES_KEY, TAB_ID_KEY, THEME_KEY, pendingSavesKey, pendingSavesTab, uid } from "@/lib/storage";
+import { APP_CACHE_NAME, PENDING_SAVES_KEY, TAB_ID_KEY, THEME_KEY, pendingSavesKey, pendingSavesTab, uid } from "@/lib/storage";
 
 describe("chaves", () => {
   it("seguem o formato <projeto>:<nome>:v1", () => {
     for (const key of [THEME_KEY, PENDING_SAVES_KEY, TAB_ID_KEY]) expect(key).toMatch(/^fitlog:[a-z-]+:v1$/);
+  });
+});
+
+describe("cache das telas do app", () => {
+  it("tem o mesmo nome no service worker, para sair da conta apagar o cache certo", () => {
+    const sw = readFileSync(join(process.cwd(), "public", "sw.js"), "utf8");
+    expect(sw).toContain(`const APP_CACHE = "${APP_CACHE_NAME}";`);
   });
 });
 
