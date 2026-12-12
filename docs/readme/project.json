@@ -44,7 +44,7 @@
   "highlights": [
     {
       "title": "Funciona sem sinal",
-      "desc": "A tela atualiza na hora e cada mudança vai para uma fila no aparelho, reenviada sozinha quando a conexão volta."
+      "desc": "O app abre sem conexão, a tela atualiza na hora e cada mudança vai para uma fila no aparelho, reenviada sozinha quando a conexão volta."
     },
     {
       "title": "Dados isolados por conta",
