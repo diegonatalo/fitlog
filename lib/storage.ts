@@ -27,6 +27,13 @@ export const pendingSavesTab = (key: string): string | null => {
   return key.startsWith(prefix) && key.length > prefix.length ? key.slice(prefix.length) : null;
 };
 
+/**
+ * O cache do service worker com as telas do app (`/app`), para abrir sem sinal. Elas
+ * trazem os dados da pessoa, então ele é apagado ao sair ou excluir a conta. Tem de
+ * ser igual ao `APP_CACHE` de `public/sw.js` (conferido em `lib/storage.test.ts`).
+ */
+export const APP_CACHE_NAME = "fitlog-app-v1";
+
 /** O id desta aba (no sessionStorage, que sobrevive a recarregar e é só desta aba). */
 export const TAB_ID_KEY = "fitlog:tab-id:v1";
 

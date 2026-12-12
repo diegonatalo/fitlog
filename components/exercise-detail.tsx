@@ -7,7 +7,7 @@ import { paths } from "@/lib/paths";
 import { getExercise, setsForEquipment } from "@/lib/exercises";
 import { TrophyIcon } from "@phosphor-icons/react";
 import { formatLoad, loadParts, relativeDay } from "@/lib/format";
-import { bestSet, dailyBest, estimateOneRepMax, isNewRecord } from "@/lib/stats";
+import { bestOneRepMax, bestSet, dailyBest, isNewRecord } from "@/lib/stats";
 import { dateKey } from "@/lib/dates";
 import { useStore } from "@/hooks/use-store";
 import { useEquipmentChoice } from "@/hooks/use-equipment-choice";
@@ -35,10 +35,8 @@ const ExerciseDetailBody = ({ exerciseId }: { exerciseId: string }) => {
   const equipmentSets = setsForEquipment(sets, exercise, equipment);
   const best = bestSet(equipmentSets, loadType);
   const meta = loadTypeMeta(loadType);
-  const oneRepMax =
-    best && loadType === "weight"
-      ? estimateOneRepMax(best.load, best.reps)
-      : null;
+  // the best estimate of any set, not of the heaviest one (90 kg x 10 beats 100 kg x 1)
+  const oneRepMax = loadType === "weight" ? bestOneRepMax(equipmentSets, loadType) : null;
   const last = equipmentSets[0];
 
   const handleSave = (load: number, reps: number) => {

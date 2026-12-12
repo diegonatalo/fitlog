@@ -7,14 +7,21 @@ import { useAccount } from "@/hooks/use-store";
 import { clearPendingSaves } from "@/hooks/use-pending-storage";
 import { authClient } from "@/lib/auth-client";
 import { ACCOUNT_HEADER, NAME_MAX, deleteErrorMessage } from "@/lib/auth-form";
+import { APP_CACHE_NAME } from "@/lib/storage";
 
 /**
  * Navegação completa de propósito, não `router.push`: descarta o store e o
  * cache do roteador, para nada da conta ficar na memória da aba depois de sair.
  */
-// Ao sair ou excluir a conta, nada do que não foi salvo fica no aparelho.
-const leave = () => {
+// Ao sair ou excluir a conta, nada do que não foi salvo fica no aparelho, nem as
+// telas do app guardadas para abrir sem sinal (public/sw.js).
+const leave = async () => {
   clearPendingSaves();
+  try {
+    if ("caches" in window) await window.caches.delete(APP_CACHE_NAME);
+  } catch {
+    // sem acesso ao cache: não há o que apagar
+  }
   window.location.assign(new URL("/", window.location.origin));
 };
 
@@ -49,7 +56,7 @@ export const AccountSection = () => {
       setError("Não foi possível sair. Verifique sua conexão e tente de novo.");
       return;
     }
-    leave();
+    await leave();
   };
 
   /** Corrige o nome (LGPD, art. 18, III). Recarrega para a tela mostrar o nome novo. */
@@ -82,7 +89,7 @@ export const AccountSection = () => {
       setError(deleteErrorMessage(error.code));
       return;
     }
-    leave();
+    await leave();
   };
 
   return (

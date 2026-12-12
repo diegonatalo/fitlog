@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestSet, dailyBest, estimateOneRepMax, isNewRecord, recordIds, recordIdsByExercise } from "@/lib/stats";
+import { bestOneRepMax, bestSet, dailyBest, estimateOneRepMax, isNewRecord, recordIds, recordIdsByExercise } from "@/lib/stats";
 import type { LoadType, WorkoutSet } from "@/types";
 
 let seq = 0;
@@ -41,6 +41,29 @@ describe("estimateOneRepMax", () => {
   it("uma repetição vale a própria carga", () => {
     expect(estimateOneRepMax(80, 1)).toBe(80);
     expect(estimateOneRepMax(80, 0)).toBe(80);
+  });
+});
+
+describe("bestOneRepMax", () => {
+  it("usa a maior estimativa entre as séries, não a série mais pesada", () => {
+    // 100 kg × 1 = 100 kg; 90 kg × 10 = 120 kg
+    expect(bestOneRepMax([set(100, 1, 1), set(90, 10, 2)], "weight")).toBe(120);
+    expect(bestOneRepMax([set(90, 10, 1), set(100, 1, 2)], "weight")).toBe(120);
+  });
+
+  it("com uma repetição a estimativa é a própria carga", () => {
+    expect(bestOneRepMax([set(100, 1, 1), set(60, 3, 2)], "weight")).toBe(100);
+  });
+
+  it("ignora séries de outro tipo de carga, sem carga ou sem repetições", () => {
+    expect(bestOneRepMax([set(200, 10, 1, "plates"), set(80, 5, 2)], "weight")).toBe(93.5);
+    expect(bestOneRepMax([set(0, 10, 1), set(150, 0, 2), set(50, 2, 3)], "weight")).toBe(53.5);
+    expect(bestOneRepMax([set(Number.NaN, 5, 1), set(40, Number.NaN, 2)], "weight")).toBeNull();
+  });
+
+  it("devolve null sem séries que contem", () => {
+    expect(bestOneRepMax([], "weight")).toBeNull();
+    expect(bestOneRepMax([set(100, 10, 1, "plates")], "weight")).toBeNull();
   });
 });
 

@@ -23,6 +23,23 @@ export function estimateOneRepMax(load: number, reps: number) {
 }
 
 /**
+ * Best estimated 1RM among the sets of a load type: the Epley estimate of every
+ * set, not only of the heaviest one, so 90 kg x 10 (120 kg) beats 100 kg x 1
+ * (100 kg). Sets without a positive load or reps are ignored; null when no set counts.
+ */
+export function bestOneRepMax(sets: WorkoutSet[], loadType: LoadType) {
+  let best: number | null = null;
+  for (const s of sets) {
+    if (s.loadType !== loadType) continue;
+    if (!Number.isFinite(s.load) || !Number.isFinite(s.reps)) continue;
+    if (s.load <= 0 || s.reps < 1) continue;
+    const estimate = estimateOneRepMax(s.load, s.reps);
+    if (best === null || estimate > best) best = estimate;
+  }
+  return best;
+}
+
+/**
  * Sets that beat every earlier set made with the same equipment (or, for
  * sets logged before equipment existed, the same load type). The very first set
  * of an exercise is not a record, there is nothing to beat yet.
