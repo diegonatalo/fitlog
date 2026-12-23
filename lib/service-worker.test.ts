@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { APP_CACHE_NAME } from "@/lib/storage";
+import { APP_CACHE_NAME, KEPT_PAGE_ATTRIBUTE } from "@/lib/storage";
 
 // Roda o public/sw.js de verdade com um cache e uma rede de mentira. No navegador, o
 // caminho inteiro (com os redirecionamentos do Next) está em e2e/pwa-offline.spec.ts.
@@ -107,6 +107,15 @@ describe("telas do app sem sinal", () => {
     sw.offline();
     expect(await (await sw.visit("/app/progresso"))?.text()).toBe("conta A em /app/progresso");
     expect(await (await sw.visit("/app/cardio"))?.text()).toBe("conta A em /app");
+  });
+
+  it("marca a cópia, para o app abrir com os dados guardados à parte; a que vem da rede não tem a marca", async () => {
+    sw.online(() => page('<!DOCTYPE html><html lang="pt-BR"><body>oi</body></html>'));
+    expect(await (await sw.visit("/app"))?.text()).not.toContain(KEPT_PAGE_ATTRIBUTE);
+    sw.offline();
+    const copy = await sw.visit("/app");
+    expect(await copy?.text()).toBe(`<!DOCTYPE html><html ${KEPT_PAGE_ATTRIBUTE} lang="pt-BR"><body>oi</body></html>`);
+    expect(copy?.headers.get("content-type")).toContain("text/html");
   });
 
   it("um erro do servidor não troca nem apaga as cópias", async () => {

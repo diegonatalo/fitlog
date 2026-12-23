@@ -48,6 +48,13 @@ export const patterns = {
   sessionDetail: "/app/historico/:id",
 } as const;
 
+/**
+ * The running workout and its summary, which the app shell can draw on top of any screen
+ * (components/app-shell.tsx): without signal, only the screens already opened are on the
+ * device, and a workout has an address of its own.
+ */
+export const offlinePatterns: string[] = [patterns.session, patterns.sessionDetail];
+
 /** The bottom-nav tabs, which are the only screens without a back button. */
 export const tabPatterns: string[] = [
   patterns.home,

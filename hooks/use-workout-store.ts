@@ -74,9 +74,10 @@ export type PendingStorage = {
   /**
    * Starts keeping this tab's queue. `restore` gets changes left by a tab that is
    * gone (this one before a reload, or another that was closed), now or later, to
-   * show and send. Returns a function that stops it.
+   * show and send. `onReady` is called once the changes already there were restored
+   * (or there were none). Returns a function that stops it.
    */
-  start: (restore: (ops: PendingOp[]) => void) => () => void;
+  start: (restore: (ops: PendingOp[]) => void, onReady: () => void) => () => void;
   /** Keeps what this tab still has to save. */
   save: (ops: PendingOp[]) => void;
 };
@@ -91,7 +92,16 @@ const run = (persist: Persistence, op: PendingOp): Saving =>
 /** Changes that erase data the kept /app screens (public/sw.js) may still show. */
 const erasesData = (op: PendingOp) => op.method === "clearAllData" || op.method === "revokeHealthConsent";
 
-export function useWorkoutStore(initial: AppData, persist: Persistence, storage?: PendingStorage) {
+/**
+ * `onSaved` gets each change the server accepted, before it leaves the queue, so a tab
+ * closed in between does not lose it from the copy kept on the device.
+ */
+export function useWorkoutStore(
+  initial: AppData,
+  persist: Persistence,
+  storage?: PendingStorage,
+  onSaved?: (op: PendingOp) => Promise<void>,
+) {
   const [sets, setSets] = useState(initial.sets);
   const [workouts, setWorkouts] = useState(initial.workouts);
   const [sessions, setSessions] = useState(initial.sessions);
@@ -110,6 +120,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     invalid: false,
   });
   const [sessionRefused, setSessionRefused] = useState(false);
+  const [restored, setRestored] = useState(!storage);
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, {
       onQueueChange: (ops) => storage?.save(ops),
@@ -130,6 +141,16 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     }),
   );
 
+  /** Sends one queued change, and tells `onSaved` when the server accepted it. */
+  const send = useCallback(
+    async (op: PendingOp) => {
+      const result = await run(persist, op);
+      if (onSaved && !erasesData(op) && (!result || result === "saved")) await onSaved(op);
+      return result;
+    },
+    [persist, onSaved],
+  );
+
   // Changes left by a tab that is gone go on top of what is on screen, and are sent again.
   const [filler] = useState(initial);
   useEffect(() => {
@@ -148,9 +169,9 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
       setHealthConsentAt(over("healthConsentAt"));
       setSchedule(over("schedule"));
       setRestSecondsState(over("restSeconds"));
-      for (const op of ops) queue.enqueue(() => run(persist, op), op);
-    });
-  }, [storage, queue, persist, filler]);
+      for (const op of ops) queue.enqueue(() => send(op), op);
+    }, () => setRestored(true));
+  }, [storage, queue, send, filler]);
 
   // A conexão voltou: tenta de novo o que ficou na fila, sem esperar a próxima tentativa.
   useEffect(() => {
@@ -160,7 +181,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
   }, [queue]);
 
   /** Queues a change. It is sent when its turn comes and kept until the server has it. */
-  const sync = useCallback((op: PendingOp) => queue.enqueue(() => run(persist, op), op), [queue, persist]);
+  const sync = useCallback((op: PendingOp) => queue.enqueue(() => send(op), op), [queue, send]);
 
   // The session note is on screen at once, but the keys are saved together: it waits for a
   // pause, or for the page to be left (then it goes to the queue, which the browser keeps).
@@ -533,6 +554,8 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     syncExpired: syncState.expired,
     /** true when the account reached its record limit and a new record was not saved */
     syncFull: syncState.full,
+    /** false until the changes left by a previous visit are on top of the data */
+    restored,
     /** true while a change is still on its way to the server (or waiting to retry) */
     saving: syncState.pending > 0 || noteWaiting,
     /** retries the queue now ("Tentar de novo") */

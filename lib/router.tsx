@@ -4,7 +4,7 @@
  * Pequena camada sobre o roteador do Next que mantém a API usada pelas telas
  * (Link, Navigate, useNavigate, useParams, useSearchParams, matchPath).
  */
-import { useCallback, useEffect, type ComponentProps } from "react";
+import { createContext, useCallback, useContext, useEffect, type ComponentProps } from "react";
 import NextLink from "next/link";
 import {
   useParams as useNextParams,
@@ -12,11 +12,32 @@ import {
   useRouter,
   useSearchParams as useNextSearchParams,
 } from "next/navigation";
+import { offlinePatterns } from "@/lib/paths";
+
+/**
+ * Sem sinal, o Next não consegue buscar a tela nova e recarregaria a página. As telas do
+ * treino a casca do app desenha pelo endereço (components/app-shell.tsx), então basta
+ * trocá-lo. Devolve false quando é o Next que deve navegar.
+ */
+const openOffline = (to: string, replace = false) => {
+  if (navigator.onLine || !offlinePatterns.some((pattern) => matchPath(pattern, to))) return false;
+  if (replace) window.history.replaceState(null, "", to);
+  else window.history.pushState(null, "", to);
+  return true;
+};
 
 type LinkProps = Omit<ComponentProps<typeof NextLink>, "href"> & { to: string };
 
 export const Link = ({ to, ...props }: LinkProps) => {
-  return <NextLink href={to} {...props} />;
+  return (
+    <NextLink
+      href={to}
+      onNavigate={(event) => {
+        if (openOffline(to)) event.preventDefault();
+      }}
+      {...props}
+    />
+  );
 };
 
 type NavigateOptions = {
@@ -32,6 +53,7 @@ export function useNavigate() {
         else router.forward();
         return;
       }
+      if (openOffline(to, options?.replace)) return;
       if (options?.replace) router.replace(to);
       else router.push(to);
     },
@@ -43,14 +65,18 @@ export function useNavigate() {
 export const Navigate = ({ to }: { to: string; replace?: boolean }) => {
   const router = useRouter();
   useEffect(() => {
-    router.replace(to);
+    if (!openOffline(to, true)) router.replace(to);
   }, [router, to]);
   return null;
 };
 
+/** Os parâmetros de uma tela desenhada pelo endereço, que o Next não conhece. */
+export const ParamsContext = createContext<Record<string, string> | null>(null);
+
 export function useParams(): Record<string, string | undefined> {
   const params = useNextParams<Record<string, string | undefined>>();
-  return params ?? {};
+  const drawn = useContext(ParamsContext);
+  return drawn ?? params ?? {};
 }
 
 export function useLocation() {

@@ -33,7 +33,17 @@ export const pendingSavesTab = (key: string): string | null => {
  * todos os dados ou retirar o consentimento de saúde, quando a sessão acaba e quando uma
  * conta entra (hooks/use-app-cache.ts e public/sw.js). Tem de ser igual ao `APP_CACHE` de `public/sw.js` (conferido em `lib/storage.test.ts`).
  */
-export const APP_CACHE_NAME = "fitlog-app-v2";
+export const APP_CACHE_NAME = "fitlog-app-v3";
+
+/**
+ * Onde ficam, nesse mesmo cache, os dados da conta com o que este aparelho já salvou: a tela
+ * guardada traz os de quando foi aberta (hooks/use-app-data.ts). O service worker não guarda
+ * nem entrega endereço com `?`, então este nunca abre como página.
+ */
+export const KEPT_DATA_PATH = "/app?dados";
+
+/** O atributo que o service worker põe no `<html>` das telas que guarda (`KEPT_PAGE` em `public/sw.js`). */
+export const KEPT_PAGE_ATTRIBUTE = "data-kept-page";
 
 /** O id desta aba (no sessionStorage, que sobrevive a recarregar e é só desta aba). */
 export const TAB_ID_KEY = "fitlog:tab-id:v1";
