@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CardioProfile,
   CardioSession,
@@ -81,6 +81,9 @@ export type PendingStorage = {
   save: (ops: PendingOp[]) => void;
 };
 
+/** How long the session note waits for the next key before it is saved. */
+export const NOTE_DELAY_MS = 1_000;
+
 /** Calls the Server Action of one queued change. */
 const run = (persist: Persistence, op: PendingOp): Saving =>
   (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
@@ -158,6 +161,44 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
 
   /** Queues a change. It is sent when its turn comes and kept until the server has it. */
   const sync = useCallback((op: PendingOp) => queue.enqueue(() => run(persist, op), op), [queue, persist]);
+
+  // The session note is on screen at once, but the keys are saved together: it waits for a
+  // pause, or for the page to be left (then it goes to the queue, which the browser keeps).
+  const waitingNote = useRef<{
+    before: WorkoutSession;
+    next: WorkoutSession;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const [noteWaiting, setNoteWaiting] = useState(false);
+
+  /** Takes the waiting note, which is then no longer saved by itself. */
+  const takeNote = useCallback(() => {
+    const waiting = waitingNote.current;
+    if (!waiting) return null;
+    clearTimeout(waiting.timer);
+    waitingNote.current = null;
+    setNoteWaiting(false);
+    return waiting;
+  }, []);
+
+  /** Saves the waiting note now. */
+  const flushNote = useCallback(() => {
+    const waiting = takeNote();
+    if (waiting) sync({ method: "saveSession", args: [waiting.next, waiting.before] });
+  }, [takeNote, sync]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushNote();
+    };
+    window.addEventListener("pagehide", flushNote);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flushNote);
+      document.removeEventListener("visibilitychange", onHide);
+      flushNote();
+    };
+  }, [flushNote]);
 
   const setRestSeconds = useCallback(
     (seconds: number) => {
@@ -309,35 +350,43 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     [activeSession, sync],
   );
 
-  const changeSession = useCallback(
-    (id: string, change: (s: WorkoutSession) => WorkoutSession) => {
+  const finishSession = useCallback(
+    (id: string) => {
       const current = sessions.find((s) => s.id === id);
       if (!current) return;
-      const next = change(current);
+      flushNote();
+      const next: WorkoutSession = { ...current, finishedAt: Date.now() };
       setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
       sync({ method: "saveSession", args: [next, current] });
     },
-    [sessions, sync],
+    [sessions, flushNote, sync],
   );
 
-  const finishSession = useCallback(
-    (id: string) => changeSession(id, (s) => ({ ...s, finishedAt: Date.now() })),
-    [changeSession],
-  );
-
+  /** Saved after a pause (NOTE_DELAY_MS), not at each key. */
   const updateSession = useCallback(
-    (id: string, patch: Partial<Pick<WorkoutSession, "note">>) =>
-      changeSession(id, (s) => ({ ...s, ...patch })),
-    [changeSession],
+    (id: string, patch: Partial<Pick<WorkoutSession, "note">>) => {
+      const current = sessions.find((s) => s.id === id);
+      if (!current) return;
+      const next: WorkoutSession = { ...current, ...patch };
+      setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
+      if (waitingNote.current?.next.id !== id) flushNote();
+      // compared on the server with the session before the first of these keys
+      const before = takeNote()?.before ?? current;
+      waitingNote.current = { before, next, timer: setTimeout(flushNote, NOTE_DELAY_MS) };
+      setNoteWaiting(true);
+    },
+    [sessions, flushNote, takeNote],
   );
 
   const removeSession = useCallback(
     (id: string) => {
+      // the note of a session being deleted has nowhere to go
+      if (waitingNote.current?.next.id === id) takeNote();
       setSessions((prev) => prev.filter((s) => s.id !== id));
       setSets((prev) => prev.filter((s) => s.sessionId !== id));
       sync({ method: "deleteSession", args: [id] });
     },
-    [sync],
+    [sync, takeNote],
   );
 
   /* ---------- Cardio ---------- */
@@ -392,6 +441,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
   /* ---------- Bulk ---------- */
   /** Erases every record of the account; the account and the rest timer stay. */
   const clearAll = useCallback(() => {
+    takeNote();
     setSets([]);
     setWorkouts([]);
     setSessions([]);
@@ -400,7 +450,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     setHealthConsentAt(null);
     setSchedule({ days: [], rules: [] });
     sync({ method: "clearAllData", args: [Date.now(), schedule] });
-  }, [schedule, sync]);
+  }, [schedule, sync, takeNote]);
 
   /* ---------- Derived ---------- */
   const setsByExercise = useMemo(() => {
@@ -484,7 +534,7 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     /** true when the account reached its record limit and a new record was not saved */
     syncFull: syncState.full,
     /** true while a change is still on its way to the server (or waiting to retry) */
-    saving: syncState.pending > 0,
+    saving: syncState.pending > 0 || noteWaiting,
     /** retries the queue now ("Tentar de novo") */
     retrySync: queue.retryNow,
     /** drops the change that keeps failing and goes on with the rest */

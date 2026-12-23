@@ -65,6 +65,29 @@ test("o treino livre registra séries de exercícios escolhidos na hora", async 
   await expect(page.getByText("2 min").first()).toBeVisible();
 });
 
+test("a observação do treino junta as teclas num salvamento e não se perde ao recarregar", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();
+  await saved(page);
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.headers()["next-action"]) saves += 1;
+  });
+  const note = page.getByRole("textbox", { name: /Observações do treino/ });
+  await note.pressSequentially("Pesado hoje, ombro cansado");
+  await saved(page);
+  expect(saves).toBeGreaterThan(0);
+  expect(saves).toBeLessThan(4);
+
+  // recarregar no meio da digitação: o texto vai para a fila guardada no navegador
+  await note.pressSequentially(". Menos carga");
+  await page.reload();
+  await expect(note).toHaveValue("Pesado hoje, ombro cansado. Menos carga");
+  await saved(page);
+  await page.reload();
+  await expect(note).toHaveValue("Pesado hoje, ombro cansado. Menos carga");
+});
+
 test("desligar o repetir limpa as próximas semanas na hora", async ({ page }) => {
   await page.goto("/app/agenda");
   // as células do mês começam com o dia da semana
