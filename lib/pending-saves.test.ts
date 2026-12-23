@@ -111,6 +111,14 @@ describe("applyPending", () => {
     expect(result).toEqual(data({ restSeconds: 120 }));
   });
 
+  it("apagar tudo pedido antes não esconde o que foi registrado depois, em outro aparelho", () => {
+    const later = { ...set("s2", 50), createdAt: 20 };
+    const op: PendingOp = { method: "clearAllData", args: [10, { days: [], rules: [] }] };
+    expect(applyPending(data({ sets: [later, set("s1", 40)] }), [op])).toEqual(data({ sets: [later] }));
+    expect(readPending({ owner: "ana", ops: [op] }, "ana")).toEqual([op]);
+    expect(readPending({ owner: "ana", ops: [{ method: "clearAllData", args: ["ontem"] }] }, "ana")).toEqual([]);
+  });
+
   it("sem fila, devolve os dados como vieram", () => {
     const start = data({ sets: [set("s1", 40)] });
     expect(applyPending(start, [])).toBe(start);

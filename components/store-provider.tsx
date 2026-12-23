@@ -24,7 +24,11 @@ const persistenceFor = (owner: string): Persistence => ({
   saveRestSeconds: (seconds) => actions.saveRestSeconds(owner, seconds),
   giveHealthConsent: () => actions.giveHealthConsent(owner),
   revokeHealthConsent: () => actions.revokeHealthConsent(owner),
-  clearAllData: () => actions.clearAllData(owner),
+  clearAllData: (requestedAt, schedule) =>
+    actions.clearAllData(
+      owner,
+      requestedAt === undefined ? undefined : { requestedAt, sentAt: Date.now(), schedule },
+    ),
 });
 
 type Props = {

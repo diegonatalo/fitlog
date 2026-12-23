@@ -12,6 +12,7 @@ import {
 import {
   normalizeCardioProfile,
   normalizeCardioSession,
+  normalizeClearRequest,
   normalizeSchedule,
   normalizeList,
   normalizeSession,
@@ -23,6 +24,16 @@ import { sessionKcal } from "@/lib/cardio";
 import { EXERCISES } from "@/lib/exercises";
 import { parseSetInput } from "@/lib/set-input";
 import { equipmentMeta, loadTypeMeta } from "@/types";
+
+describe("normalizeClearRequest", () => {
+  it("aceita o pedido com as datas e a agenda, e recusa sem as datas", () => {
+    const request = { requestedAt: Date.UTC(2026, 0, 1), sentAt: Date.UTC(2026, 0, 2), schedule: { days: [], rules: [] } };
+    expect(normalizeClearRequest(request)).toEqual(request);
+    expect(normalizeClearRequest({ ...request, schedule: "x" })).toBeNull();
+    expect(normalizeClearRequest({ schedule: request.schedule })).toBeNull();
+    expect(normalizeClearRequest(null)).toBeNull();
+  });
+});
 
 describe("normalizeSet", () => {
   const base = {

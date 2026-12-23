@@ -279,7 +279,8 @@ export const PrivacyPage = () => (
             <p>
               Em Ajustes, &quot;Apagar todos os dados&quot; apaga treinos, séries, histórico, cardio e o perfil do
               cardio e mantém a conta. &quot;Excluir conta&quot; apaga na hora a conta, as sessões, os links de e-mail e
-              tudo o que está nela. Nos dois casos você não consegue recuperar. &quot;Apagar todos os dados&quot; mantém
+              tudo o que está nela. Nos dois casos você não consegue recuperar. Pedido sem internet, &quot;Apagar todos os
+              dados&quot; espera a conexão voltar com o app aberto e apaga só o que existia na hora do pedido. &quot;Apagar todos os dados&quot; mantém
               só os identificadores do que foi apagado, sem o conteúdo (por cerca de 2 meses), e &quot;Excluir
               conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
               por até 7 dias no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a

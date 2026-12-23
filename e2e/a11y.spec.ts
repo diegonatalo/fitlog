@@ -64,6 +64,15 @@ for (const colorScheme of ["light", "dark"] as const) {
         await startAndSaveSet(page);
         await check(page, "Treino A", colorScheme);
       });
+      await test.step("treino livre escolhendo o exercício", async () => {
+        await page.getByRole("button", { name: "Finalizar treino" }).click();
+        await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+        await saved(page);
+        await page.goto("/app");
+        await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();
+        await expect(page.getByRole("textbox", { name: "Buscar exercício" })).toBeVisible();
+        await check(page, "Treino livre", colorScheme);
+      });
     });
   });
 }
@@ -111,6 +120,13 @@ test.describe("320 px, logado", () => {
     await createWorkout(page, "Treino A", ["Supino reto"]);
     await expectNoHorizontalScroll(page);
     await startAndSaveSet(page);
+    await expectNoHorizontalScroll(page);
+    await page.getByRole("button", { name: "Finalizar treino" }).click();
+    await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+    await saved(page);
+    await page.goto("/app");
+    await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();
+    await expect(page.getByRole("textbox", { name: "Buscar exercício" })).toBeVisible();
     await expectNoHorizontalScroll(page);
   });
 });

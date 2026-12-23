@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
+import { NOTE_DELAY_MS, useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
 import type { PendingOp } from "@/lib/pending-saves";
 import type { AppData } from "@/lib/schema";
 import { APP_CACHE_NAME } from "@/lib/storage";
@@ -174,7 +174,7 @@ describe("useWorkoutStore: agenda", () => {
     const planned = store.current.schedule;
     await flush();
     expect(persist.saveSchedule).toHaveBeenCalledWith(planned, { days: [], rules: [] });
-    act(() => store.current.stopRepeating("2026-03-09"));
+    act(() => store.current.planDay("2026-03-09", { type: "none" }, false, true));
     await flush();
     expect(persist.saveSchedule).toHaveBeenLastCalledWith(store.current.schedule, planned);
   });
@@ -222,6 +222,7 @@ describe("useWorkoutStore: sessões", () => {
     });
     act(() => store.current.updateSession(id, { note: "pesado hoje" }));
     expect(store.current.sessions[0].note).toBe("pesado hoje");
+    act(() => void window.dispatchEvent(new Event("pagehide")));
     await flush();
     expect(persist.saveSession).toHaveBeenLastCalledWith(
       expect.objectContaining({ id, note: "pesado hoje" }),
@@ -245,6 +246,81 @@ describe("useWorkoutStore: sessões", () => {
     expect(store.current.sets).toHaveLength(1);
     await flush();
     expect(persist.deleteSession).toHaveBeenCalledWith(id);
+  });
+});
+
+describe("useWorkoutStore: observação da sessão", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const session = { id: "s", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: null };
+
+  /** Uma sessão aberta em que se digita, letra por letra, uma observação. */
+  const typing = async (text: string) => {
+    const persist = mockPersistence();
+    const { result: store, unmount } = renderHook(() => useWorkoutStore({ ...EMPTY, sessions: [session] }, persist));
+    for (let end = 1; end <= text.length; end += 1) {
+      act(() => store.current.updateSession("s", { note: text.slice(0, end) }));
+    }
+    await flush();
+    return { store, persist, unmount };
+  };
+
+  it("junta as teclas num salvamento só, depois da pausa", async () => {
+    const { store, persist } = await typing("pesado");
+    expect(store.current.sessions[0].note).toBe("pesado");
+    expect(store.current.saving).toBe(true);
+    expect(persist.saveSession).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(NOTE_DELAY_MS));
+    await flush();
+    expect(persist.saveSession).toHaveBeenCalledExactlyOnceWith({ ...session, note: "pesado" }, session);
+    expect(store.current.saving).toBe(false);
+  });
+
+  it.each([
+    ["fechar a aba", () => window.dispatchEvent(new Event("pagehide"))],
+    [
+      "trocar de app no celular",
+      () => {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+        document.dispatchEvent(new Event("visibilitychange"));
+      },
+    ],
+  ])("%s salva o texto sem esperar a pausa", async (_, leave) => {
+    const { persist } = await typing("oi");
+    act(() => void leave());
+    await flush();
+    expect(persist.saveSession).toHaveBeenCalledExactlyOnceWith({ ...session, note: "oi" }, session);
+  });
+
+  it("desmontar o app também salva", async () => {
+    const { persist, unmount } = await typing("oi");
+    unmount();
+    await flush();
+    expect(persist.saveSession).toHaveBeenCalledExactlyOnceWith({ ...session, note: "oi" }, session);
+  });
+
+  it("finalizar logo depois de digitar leva a observação antes", async () => {
+    const { store, persist } = await typing("oi");
+    act(() => store.current.finishSession("s"));
+    act(() => void vi.advanceTimersByTime(NOTE_DELAY_MS));
+    await flush();
+    const noted = { ...session, note: "oi" };
+    expect(vi.mocked(persist.saveSession).mock.calls).toEqual([
+      [noted, session],
+      [{ ...noted, finishedAt: expect.any(Number) }, noted],
+    ]);
+  });
+
+  it("descartar a sessão ou apagar tudo descarta a observação que esperava", async () => {
+    for (const erase of ["removeSession", "clearAll"] as const) {
+      const { store, persist } = await typing("oi");
+      act(() => store.current[erase]("s"));
+      act(() => void vi.advanceTimersByTime(NOTE_DELAY_MS));
+      await flush();
+      expect(persist.saveSession).not.toHaveBeenCalled();
+      expect(store.current.saving).toBe(false);
+    }
   });
 });
 
@@ -281,6 +357,7 @@ describe("useWorkoutStore: sessão recusada", () => {
     await flush();
     vi.mocked(persist.saveSession).mockResolvedValueOnce("conflict");
     act(() => store.current.updateSession(id, { note: "nota" }));
+    act(() => void window.dispatchEvent(new Event("pagehide")));
     await waitFor(() => expect(store.current.syncConflict).toBe(true));
     expect(store.current.sessionRefused).toBe(false);
     expect(store.current.sessions.map((s) => s.id)).toEqual([id]);
@@ -475,6 +552,18 @@ describe("useWorkoutStore: geral", () => {
     expect(store.current.restSeconds).toBe(120);
     await flush();
     expect(persist.clearAllData).toHaveBeenCalledOnce();
+  });
+
+  it("apagar tudo diz quando foi pedido e como estava a agenda, para não apagar o que vier depois", async () => {
+    const schedule: AppData["schedule"] = { days: [{ date: "2026-03-02", plan: { type: "rest" } }], rules: [] };
+    const { store, persist } = setup({ schedule });
+    const before = Date.now();
+    act(() => store.current.clearAll());
+    await flush();
+    expect(persist.clearAllData).toHaveBeenCalledWith(expect.any(Number), schedule);
+    const [requestedAt] = vi.mocked(persist.clearAllData).mock.calls[0];
+    expect(requestedAt).toBeGreaterThanOrEqual(before);
+    expect(requestedAt).toBeLessThanOrEqual(Date.now());
   });
 
   it("saving fica ligado até o servidor responder", async () => {

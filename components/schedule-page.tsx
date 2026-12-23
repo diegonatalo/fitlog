@@ -71,12 +71,8 @@ export const SchedulePage = () => {
       workouts={store.workouts}
       current={resolvePlan(store.schedule, date)}
       repeating={isRepeating(store.schedule, date)}
-      onApply={(plan, repeatWeekly) => {
-        store.planDay(date, plan, repeatWeekly);
-        setSelected(null);
-      }}
-      onStopRepeating={() => {
-        store.stopRepeating(date);
+      onApply={(plan, repeatWeekly, stopRepeating) => {
+        store.planDay(date, plan, repeatWeekly, stopRepeating);
         setSelected(null);
       }}
       onClose={() => setSelected(null)}
