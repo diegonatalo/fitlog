@@ -29,9 +29,9 @@ export const pendingSavesTab = (key: string): string | null => {
 
 /**
  * O cache do service worker com as telas do app (`/app`), para abrir sem sinal. Elas
- * trazem os dados da pessoa, então ele é apagado ao sair ou excluir a conta, quando a
- * sessão acaba e quando uma conta entra (hooks/use-app-cache.ts e public/sw.js). Tem de
- * ser igual ao `APP_CACHE` de `public/sw.js` (conferido em `lib/storage.test.ts`).
+ * trazem os dados da pessoa, então ele é apagado ao sair ou excluir a conta, ao apagar
+ * todos os dados ou retirar o consentimento de saúde, quando a sessão acaba e quando uma
+ * conta entra (hooks/use-app-cache.ts e public/sw.js). Tem de ser igual ao `APP_CACHE` de `public/sw.js` (conferido em `lib/storage.test.ts`).
  */
 export const APP_CACHE_NAME = "fitlog-app-v2";
 

@@ -1,8 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
 import type { PendingOp } from "@/lib/pending-saves";
 import type { AppData } from "@/lib/schema";
+import { APP_CACHE_NAME } from "@/lib/storage";
 
 const EMPTY: AppData = {
   sets: [],
@@ -362,6 +363,87 @@ describe("useWorkoutStore: consentimento dos dados de saúde", () => {
     expect(store.current.workouts).toEqual([workout]);
     await flush();
     expect(persist.revokeHealthConsent).toHaveBeenCalledOnce();
+  });
+});
+
+describe("useWorkoutStore: as telas guardadas no navegador ao apagar dados", () => {
+  const erase = vi.fn<(name: string) => Promise<boolean>>();
+  beforeEach(() => {
+    erase.mockReset().mockResolvedValue(true);
+    vi.stubGlobal("caches", { delete: erase });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const CASES = [
+    { name: "apagar todos os dados", method: "clearAllData", ask: "clearAll" },
+    { name: "retirar o consentimento", method: "revokeHealthConsent", ask: "revokeHealthConsent" },
+  ] as const;
+
+  describe.each(CASES)("$name", ({ method, ask }) => {
+    it("com sinal, saem só depois de o servidor confirmar", async () => {
+      const { store, persist } = setup({ healthConsentAt: 1 });
+      let confirm = () => {};
+      vi.mocked(persist[method]).mockReturnValueOnce(new Promise((resolve) => (confirm = () => resolve("saved"))));
+      act(() => store.current[ask]());
+      await flush();
+      expect(erase).not.toHaveBeenCalled();
+      confirm();
+      await flush();
+      expect(erase).toHaveBeenCalledExactlyOnceWith(APP_CACHE_NAME);
+    });
+
+    it("sem sinal, saem no pedido e de novo quando o servidor confirma", async () => {
+      const { store, persist } = setup({ healthConsentAt: 1 });
+      vi.mocked(persist[method]).mockRejectedValueOnce(new Error("offline"));
+      act(() => store.current[ask]());
+      await flush();
+      expect(erase).toHaveBeenCalledTimes(1);
+      act(() => store.current.retrySync());
+      await flush();
+      expect(erase).toHaveBeenCalledTimes(2);
+      expect(store.current.saving).toBe(false);
+    });
+
+    it("atrás de outra mudança que espera o sinal, saem no pedido", async () => {
+      const { store, persist } = setup({ healthConsentAt: 1 });
+      vi.mocked(persist.saveRestSeconds).mockRejectedValueOnce(new Error("offline"));
+      act(() => store.current.setRestSeconds(60));
+      await flush();
+      expect(erase).not.toHaveBeenCalled();
+      act(() => store.current[ask]());
+      await flush();
+      expect(persist[method]).not.toHaveBeenCalled();
+      expect(erase).toHaveBeenCalledTimes(1);
+    });
+
+    it("se o servidor recusar, ficam", async () => {
+      const { store, persist } = setup({ healthConsentAt: 1 });
+      vi.mocked(persist[method]).mockResolvedValueOnce("invalid");
+      act(() => store.current[ask]());
+      await flush();
+      expect(store.current.syncInvalid).toBe(true);
+      expect(erase).not.toHaveBeenCalled();
+    });
+
+    it("falha ao limpar não impede a exclusão nem as mudanças seguintes", async () => {
+      erase.mockRejectedValue(new Error("sem acesso ao cache"));
+      const { store, persist } = setup({ healthConsentAt: 1 });
+      act(() => store.current[ask]());
+      act(() => store.current.setRestSeconds(60));
+      await flush();
+      expect(erase).toHaveBeenCalled();
+      expect(persist[method]).toHaveBeenCalledOnce();
+      expect(persist.saveRestSeconds).toHaveBeenCalledWith(60);
+      expect(store.current.saving).toBe(false);
+    });
+  });
+
+  it("apagar só um registro não mexe nas telas guardadas", async () => {
+    const { store } = setup();
+    act(() => store.current.removeWorkout("w"));
+    await flush();
+    expect(erase).not.toHaveBeenCalled();
   });
 });
 

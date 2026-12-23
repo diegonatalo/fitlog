@@ -7,7 +7,7 @@
  * when the network fails, never a redirect or an error. It is erased when the session
  * ends and when an account signs in: here, on the way to /entrar and /confirmar-email,
  * and by the page (`clearAppCache` in hooks/use-app-cache.ts) on signing in, signing
- * out and deleting the account. API calls, Server Actions (POST), the ?_rsc payloads
+ * out, deleting the account, erasing all data and withdrawing the health consent. API calls, Server Actions (POST), the ?_rsc payloads
  * and the e-mail links with ?token= are never cached.
  */
 const CACHE = "fitlog-v8";

@@ -4,7 +4,8 @@ import { APP_CACHE_NAME } from "@/lib/storage";
 
 /**
  * Apaga as telas do app guardadas para abrir sem sinal (public/sw.js): elas trazem os
- * dados da conta. Chamada ao sair, ao excluir a conta e ao entrar.
+ * dados da conta. Chamada ao sair, ao excluir a conta, ao entrar, ao apagar todos os dados
+ * e ao retirar o consentimento dos dados de saúde. Nunca lança erro.
  */
 export const clearAppCache = async () => {
   try {

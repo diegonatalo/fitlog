@@ -143,8 +143,9 @@ export const PrivacyPage = () => (
               <p>
                 Preencher é opcional: os treinos funcionam sem esses dados. Sem a caixa marcada, o perfil e o cardio não
                 são gravados. Para <strong>retirar o consentimento</strong>, desmarque a caixa em Ajustes: o perfil e
-                todos os cardios salvos são apagados do banco na hora. A cópia das telas guardada no navegador está em
-                &quot;Cookies e o que fica no navegador&quot;. Esses dados nunca vão para URL, log ou estatística, e não
+                todos os cardios salvos são apagados na hora, e também a cópia das telas guardada neste navegador (veja
+                &quot;Cookies e o que fica no navegador&quot;). Sem internet, a cópia sai na hora e o banco é apagado quando
+                a conexão volta com o app aberto. Esses dados nunca vão para URL, log ou estatística, e não
                 são compartilhados com ninguém além dos operadores listados em &quot;Quem mais recebe dados&quot;.
               </p>
             </>
@@ -184,12 +185,14 @@ export const PrivacyPage = () => (
                   data="Cópia da tela inicial e das telas em que o app foi aberto ou recarregado, com os dados da conta: nome, e-mail, treinos, séries, histórico, observações e, se você preencheu, os dados de saúde (o perfil e os cardios salvos)"
                   purpose="o app abrir sem internet. Com internet, as telas vêm sempre do servidor. A cópia fica só neste navegador, sem criptografia própria: quem usa o mesmo aparelho pode conseguir ler."
                   basis="execução de contrato e, para os dados de saúde, o seu consentimento específico (LGPD, art. 11, I)"
-                  keep="até você sair ou excluir a conta neste navegador, ou até outra conta entrar nele. Se a sessão acabar de outro jeito (venceu, ou você saiu por outro aparelho), a cópia sai na próxima vez que o app for aberto aqui com internet; até lá, só limpando os dados do site no navegador"
+                  keep="até você, neste navegador, sair ou excluir a conta, apagar todos os dados ou retirar o consentimento dos dados de saúde, ou até outra conta entrar nele. Se a sessão acabar de outro jeito (venceu, ou você saiu por outro aparelho), a cópia sai na próxima vez que o app for aberto aqui com internet; até lá, só limpando os dados do site no navegador"
                 />
               </ul>
               <p>
-                Apagar dados ou retirar o consentimento muda o banco na hora, mas a cópia de cada tela só é trocada quando
-                o app é aberto ou recarregado nela com internet. Para apagar todas as cópias, saia da conta.
+                Depois de apagada, a cópia volta a ser guardada, já com os dados atuais, quando você abre o app com
+                internet. Apagar só um registro (um treino ou um cardio, por exemplo), ou apagar dados por outro
+                aparelho, não apaga as cópias daqui: a de cada tela é trocada quando o app é aberto ou recarregado nela
+                com internet. Para apagar todas as cópias, saia da conta.
               </p>
             </>
           ),
@@ -281,8 +284,8 @@ export const PrivacyPage = () => (
               conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
               por até 7 dias no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a
               conta, mas sai sozinha em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
-              ainda não tinham sido salvas e a cópia das telas do app; &quot;Apagar todos os dados&quot; não apaga essa
-              cópia.
+              ainda não tinham sido salvas e a cópia das telas do app; &quot;Apagar todos os dados&quot; também apaga
+              essa cópia.
             </p>
           ),
         },

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { APP_CACHE_NAME } from "@/lib/storage";
-import { createWorkout, expect, signUpByApi, signUpUnconfirmed, test, title, uniqueEmail, withDatabase } from "./fixtures";
+import { createWorkout, expect, saved, signUpByApi, signUpUnconfirmed, test, title, uniqueEmail, withDatabase } from "./fixtures";
 import { SUBJECTS, emailTo } from "./outbox";
 
 // Sem sinal na academia, o app ainda abre: o service worker (public/sw.js) guarda as telas do app.
@@ -119,4 +119,43 @@ test("abrir a tela de entrar sem sinal não apaga as telas guardadas", async ({ 
   await page.goto("/app/biblioteca");
   await expect(title(page, "Biblioteca")).toBeVisible();
   await context.setOffline(false);
+});
+
+test("apagar todos os dados apaga também as telas guardadas", async ({ page }) => {
+  await keepScreens(page);
+  await page.goto("/app/ajustes");
+  await expect.poll(() => appCache(page)).toContain("/app/ajustes");
+  await page.getByRole("button", { name: "Apagar todos os dados" }).click();
+  await page.getByRole("button", { name: "Apagar tudo" }).click();
+  await saved(page);
+  await expect.poll(() => appCache(page)).toBeNull();
+});
+
+test("retirar o consentimento sem sinal apaga as telas na hora, e de novo quando o servidor confirma", async ({ page, context }) => {
+  await keepScreens(page);
+  await page.goto("/app/ajustes");
+  const consent = page.getByRole("checkbox", { name: /Autorizo o FitLog/ });
+  await consent.check();
+  await saved(page);
+  await page.reload();
+  await expect(consent).toBeChecked();
+  await expect.poll(() => appCache(page)).toContain("/app/ajustes");
+
+  // só os salvamentos ficam sem sinal, para outra aba ainda abrir o app com os dados de antes
+  await context.route("**/*", (route) =>
+    route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.continue(),
+  );
+  await consent.click();
+  await page.getByRole("button", { name: "Retirar e apagar" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível salvar" })).toBeVisible();
+  await expect.poll(() => appCache(page)).toBeNull();
+
+  const other = await context.newPage();
+  await other.goto("/app");
+  await expect(title(other, "Hoje")).toBeVisible();
+  await context.unroute("**/*");
+  // a conexão voltou: tenta já, sem esperar a próxima tentativa
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await saved(page);
+  await expect.poll(() => appCache(page)).toBeNull();
 });
