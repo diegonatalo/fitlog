@@ -68,6 +68,66 @@ test("um registro novo criado há mais de 30 dias não é aceito", async ({ page
   await expect(page.getByText("Treino de outra época")).toHaveCount(0);
 });
 
+test("apagar tudo pedido sem sinal dias antes apaga só o que existia no pedido", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  const askedAt = Date.now() - 2 * DAY_MS;
+  const [before, after] = ["now() - interval '3 days'", "now() - interval '1 day'"];
+  await withDatabase(async (db) => {
+    // os treinos de exemplo são de antes; os outros registros, um de antes e um de depois do pedido
+    await db.query(`update workouts set created_at = ${before} where user_id = $1`, [owner]);
+    await db.query(
+      `insert into workouts (user_id, id, name, exercise_ids, created_at) values ($1, 'treino-novo', 'Treino de depois', '[]', ${after})`,
+      [owner],
+    );
+    await db.query(
+      `insert into workout_sessions (user_id, id, name, started_at, finished_at) values
+         ($1, 'sessao-velha', 'Sessão velha', ${before}, ${before}), ($1, 'sessao-nova', 'Sessão nova', ${after}, ${after})`,
+      [owner],
+    );
+    await db.query(
+      `insert into workout_sets (user_id, id, exercise_id, session_id, load_type, load, reps, created_at) values
+         ($1, 'serie-velha', 'ex-supino-reto', 'sessao-velha', 'weight', 40, 10, ${before}),
+         ($1, 'serie-nova-na-velha', 'ex-supino-reto', 'sessao-velha', 'weight', 50, 10, ${after}),
+         ($1, 'serie-nova', 'ex-supino-reto', 'sessao-nova', 'weight', 60, 10, ${after})`,
+      [owner],
+    );
+    await db.query(`update user_settings set health_consent_at = ${before}, schedule = $2 where user_id = $1`, [
+      owner,
+      { days: [{ date: "2026-12-01", plan: { type: "rest" } }, { date: "2026-12-02", plan: { type: "rest" } }], rules: [] },
+    ]);
+  });
+
+  await leaveQueue(page, owner, [
+    { method: "clearAllData", args: [askedAt, { days: [{ date: "2026-12-01", plan: { type: "rest" } }], rules: [] }] },
+  ]);
+  await expect.poll(() => queues(page)).toEqual([]);
+  await saved(page);
+  await expect(alert(page)).toHaveCount(0);
+
+  const left = await withDatabase(async (db) => {
+    const ids = async (table: string) =>
+      (await db.query<{ id: string }>(`select id from ${table} where user_id = $1 order by id`, [owner])).rows.map((r) => r.id);
+    const { rows: sets } = await db.query(`select id, session_id from workout_sets where user_id = $1 order by id`, [owner]);
+    const { rows: settings } = await db.query(
+      `select health_consent_at, schedule from user_settings where user_id = $1`,
+      [owner],
+    );
+    return { workouts: await ids("workouts"), sessions: await ids("workout_sessions"), sets, settings: settings[0] };
+  });
+  expect(left).toEqual({
+    workouts: ["treino-novo"],
+    sessions: ["sessao-nova"],
+    sets: [
+      { id: "serie-nova", session_id: "sessao-nova" },
+      { id: "serie-nova-na-velha", session_id: null },
+    ],
+    settings: { health_consent_at: null, schedule: { days: [{ date: "2026-12-02", plan: { type: "rest" } }], rules: [] } },
+  });
+  // a tela mostra o mesmo que ficou no servidor
+  await expect(page.getByRole("link", { name: /Treino de depois/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Push/ })).toHaveCount(0);
+});
+
 test("passando do limite de gravações, a mudança espera e é salva depois", async ({ page, baseURL }) => {
   const owner = await openAccount(page, baseURL!);
   const key = writeLimitKey(owner);

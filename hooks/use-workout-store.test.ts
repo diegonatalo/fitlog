@@ -477,6 +477,18 @@ describe("useWorkoutStore: geral", () => {
     expect(persist.clearAllData).toHaveBeenCalledOnce();
   });
 
+  it("apagar tudo diz quando foi pedido e como estava a agenda, para não apagar o que vier depois", async () => {
+    const schedule: AppData["schedule"] = { days: [{ date: "2026-03-02", plan: { type: "rest" } }], rules: [] };
+    const { store, persist } = setup({ schedule });
+    const before = Date.now();
+    act(() => store.current.clearAll());
+    await flush();
+    expect(persist.clearAllData).toHaveBeenCalledWith(expect.any(Number), schedule);
+    const [requestedAt] = vi.mocked(persist.clearAllData).mock.calls[0];
+    expect(requestedAt).toBeGreaterThanOrEqual(before);
+    expect(requestedAt).toBeLessThanOrEqual(Date.now());
+  });
+
   it("saving fica ligado até o servidor responder", async () => {
     const { store, persist } = setup();
     let finish = () => {};

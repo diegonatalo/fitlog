@@ -49,7 +49,8 @@ export type Persistence = {
   giveHealthConsent: (at: number) => Saving;
   /** Erases the cardio profile and every cardio session. */
   revokeHealthConsent: () => Saving;
-  clearAllData: () => Saving;
+  /** When it was asked and the schedule at the time: what was recorded after that stays. */
+  clearAllData: (requestedAt?: number, schedule?: Schedule) => Saving;
 };
 
 /**
@@ -400,8 +401,8 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     setCardioProfile(null);
     setHealthConsentAt(null);
     setSchedule({ days: [], rules: [] });
-    sync({ method: "clearAllData", args: [] });
-  }, [sync]);
+    sync({ method: "clearAllData", args: [Date.now(), schedule] });
+  }, [schedule, sync]);
 
   /* ---------- Derived ---------- */
   const setsByExercise = useMemo(() => {

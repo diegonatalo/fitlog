@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, lte, notExists, sql } from "drizzle-orm";
 import { consumeRateLimit } from "@/lib/account-rate-limit";
 import { db } from "@/lib/db";
 import {
@@ -19,12 +19,14 @@ import {
   mergeWorkout,
   type SaveResult,
 } from "@/lib/merge";
+import { clearCutoff, clearSchedule } from "@/lib/clear-request";
 import { clampRest } from "@/lib/rest";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import {
   idSchema,
   normalizeCardioProfile,
   normalizeCardioSession,
+  normalizeClearRequest,
   normalizeSchedule,
   normalizeSession,
   normalizeSet,
@@ -33,6 +35,7 @@ import {
 import { hasHealthConsent } from "@/lib/health-consent";
 import { atRecordLimit, isStaleCreate, type RecordKind, WRITE_LIMIT, writeLimitKey } from "@/lib/validation";
 import { getCurrentUser } from "@/lib/session";
+import type { Schedule } from "@/types";
 import {
   cardioToRow,
   sessionFromRow,
@@ -423,12 +426,69 @@ export async function revokeHealthConsent(owner: unknown): Promise<SaveResult> {
 
 /* ---------- Bulk ---------- */
 
-/** "Apagar todos os dados": limpa os registros e mantém a conta e o descanso. */
-export async function clearAllData(owner: unknown): Promise<SaveResult> {
+/**
+ * O que sobra de um "apagar tudo" que esperou o sinal, além dos registros novos: as mesmas
+ * regras de `clearOlder` (lib/clear-request.ts), que é como a tela mostra.
+ */
+async function keepNewSettings(
+  tx: Tx,
+  userId: string,
+  settings: Settings | undefined,
+  before: Schedule,
+  cutoff: number,
+) {
+  // a série nova de um treino antigo fica no histórico do exercício
+  await tx
+    .update(workoutSets)
+    .set({ sessionId: null })
+    .where(
+      and(
+        eq(workoutSets.userId, userId),
+        isNotNull(workoutSets.sessionId),
+        notExists(
+          tx
+            .select({ id: workoutSessions.id })
+            .from(workoutSessions)
+            .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.id, workoutSets.sessionId))),
+        ),
+      ),
+    );
+  if (!settings) return;
+  const consentIsNew = settings.healthConsentAt !== null && settings.healthConsentAt.getTime() > cutoff;
+  const [cardio] = await tx
+    .select({ id: cardioSessions.id })
+    .from(cardioSessions)
+    .where(eq(cardioSessions.userId, userId))
+    .limit(1);
+  const left = await tx.select({ id: workouts.id }).from(workouts).where(eq(workouts.userId, userId));
+  await tx
+    .update(userSettings)
+    .set({
+      cardioProfile: consentIsNew ? settings.cardioProfile : null,
+      healthConsentAt: consentIsNew || cardio ? settings.healthConsentAt : null,
+      schedule: clearSchedule(before, normalizeSchedule(settings.schedule), left.map((w) => w.id)),
+    })
+    .where(eq(userSettings.userId, userId));
+}
+
+/**
+ * "Apagar todos os dados": limpa os registros e mantém a conta e o descanso. Um pedido que
+ * esperou o sinal apaga só o que existia quando foi feito (lib/clear-request.ts); sem o
+ * `input` (aba ou fila de uma versão antiga), não dá para saber quando foi, e apaga tudo.
+ */
+export async function clearAllData(owner: unknown, input?: unknown): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
-    await withAccountLock(userId, async (tx) => {
+    const request = input === undefined || input === null ? null : valid(normalizeClearRequest(input));
+    const cutoff = request && clearCutoff(request, Date.now());
+    await withAccountLock(userId, async (tx, settings) => {
       await pruneDeletedRecords(tx);
-      for (const table of [workoutSets, workouts, workoutSessions, cardioSessions]) {
+      for (const [table, createdAt] of [
+        [workoutSets, workoutSets.createdAt],
+        [workouts, workouts.createdAt],
+        [workoutSessions, workoutSessions.startedAt],
+        [cardioSessions, cardioSessions.createdAt],
+      ] as const) {
+        const old = and(eq(table.userId, userId), cutoff === null ? undefined : lte(createdAt, new Date(cutoff)));
         // os ids ficam guardados, para um "criar" antigo na fila não trazer nada de volta
         await tx
           .insert(deletedRecords)
@@ -436,10 +496,14 @@ export async function clearAllData(owner: unknown): Promise<SaveResult> {
             tx
               .select({ userId: table.userId, id: table.id, deletedAt: sql<Date>`now()`.as("deleted_at") })
               .from(table)
-              .where(eq(table.userId, userId)),
+              .where(old),
           )
           .onConflictDoNothing();
-        await tx.delete(table).where(eq(table.userId, userId));
+        await tx.delete(table).where(old);
+      }
+      if (request && cutoff !== null) {
+        await keepNewSettings(tx, userId, settings, request.schedule, cutoff);
+        return;
       }
       await tx
         .update(userSettings)

@@ -1,3 +1,4 @@
+import { clearOlder } from "@/lib/clear-request";
 import type { AppData } from "@/lib/schema";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import type { CardioProfile, CardioSession, Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
@@ -21,7 +22,8 @@ export type PendingOp =
   | { method: "saveRestSeconds"; args: [number] }
   | { method: "giveHealthConsent"; args: [number] }
   | { method: "revokeHealthConsent"; args: [] }
-  | { method: "clearAllData"; args: [] };
+  /** Quando foi pedido e a agenda daquela hora (vazio nas filas das versões antigas: apaga tudo). */
+  | { method: "clearAllData"; args: [] | [number, Schedule] };
 
 /** O que fica guardado no navegador: as mudanças e a conta dona delas. */
 export type StoredPending = { owner: string; ops: PendingOp[] };
@@ -29,6 +31,7 @@ export type StoredPending = { owner: string; ops: PendingOp[] };
 type Raw = Record<string, unknown>;
 const isRecord = (v: unknown): v is Raw => typeof v === "object" && v !== null && !Array.isArray(v);
 const hasId = (v: unknown) => isRecord(v) && typeof v.id === "string";
+const isSchedule = (v: unknown) => isRecord(v) && Array.isArray(v.days) && Array.isArray(v.rules);
 const isId = (v: unknown) => typeof v === "string" && v.length > 0;
 
 /** Confere só o que a tela usa para mostrar a mudança; o servidor valida tudo de novo. */
@@ -41,12 +44,12 @@ const VALID: Record<PendingOp["method"], (args: unknown[]) => boolean> = {
   deleteSession: (a) => isId(a[0]),
   saveCardioSession: (a) => hasId(a[0]),
   deleteCardioSession: (a) => isId(a[0]),
-  saveSchedule: (a) => isRecord(a[0]) && Array.isArray(a[0].days) && Array.isArray(a[0].rules),
+  saveSchedule: (a) => isSchedule(a[0]),
   saveCardioProfile: (a) => isRecord(a[0]),
   saveRestSeconds: (a) => typeof a[0] === "number" && Number.isFinite(a[0]),
   giveHealthConsent: (a) => typeof a[0] === "number" && Number.isFinite(a[0]),
   revokeHealthConsent: () => true,
-  clearAllData: () => true,
+  clearAllData: (a) => a.length === 0 || (Number.isFinite(a[0]) && isSchedule(a[1])),
 };
 
 /**
@@ -107,15 +110,6 @@ export const applyPending = (data: AppData, ops: PendingOp[]): AppData =>
       case "revokeHealthConsent":
         return { ...d, healthConsentAt: null, cardioProfile: null, cardioSessions: [] };
       case "clearAllData":
-        return {
-          ...d,
-          sets: [],
-          workouts: [],
-          sessions: [],
-          cardioSessions: [],
-          cardioProfile: null,
-          healthConsentAt: null,
-          schedule: { days: [], rules: [] },
-        };
+        return clearOlder(d, op.args[0] ?? Infinity, op.args[1] ?? d.schedule);
     }
   }, data);
