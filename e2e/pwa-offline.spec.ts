@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { APP_CACHE_NAME } from "@/lib/storage";
-import { expect, signUpByApi, signUpUnconfirmed, test, title, uniqueEmail, withDatabase } from "./fixtures";
+import { createWorkout, expect, signUpByApi, signUpUnconfirmed, test, title, uniqueEmail, withDatabase } from "./fixtures";
 import { SUBJECTS, emailTo } from "./outbox";
 
 // Sem sinal na academia, o app ainda abre: o service worker (public/sw.js) guarda as telas do app.
@@ -85,7 +85,14 @@ test("a sessão encerrada em outro aparelho também apaga as telas guardadas", a
 test("a conta que entra depois não vê sem sinal as telas da anterior", async ({ page, context, baseURL }) => {
   const other = uniqueEmail();
   await signUpUnconfirmed(page.request, baseURL!, other);
+  await createWorkout(page, "Treino da conta A", ["Supino reto"]);
   await keepScreens(page);
+  await page.goto("/app/treinos");
+  await expect.poll(() => appCache(page)).toContain("/app/treinos");
+  await context.setOffline(true);
+  await page.goto("/app/treinos");
+  expect(await page.content()).toContain("Treino da conta A");
+  await context.setOffline(false);
 
   // o link do e-mail abre a sessão nova com a da conta anterior ainda aberta
   await page.goto((await emailTo(other, SUBJECTS.confirm)).link);
@@ -96,8 +103,11 @@ test("a conta que entra depois não vê sem sinal as telas da anterior", async (
   await expect(title(page, "Hoje")).toBeVisible();
   await expect.poll(() => appCache(page)).toEqual(["/app"]);
   await context.setOffline(true);
-  await page.goto("/app/biblioteca");
-  await expect(title(page, "Hoje")).toBeVisible();
+  // sem a cópia desta tela, abre a do início, com os dados da conta nova
+  await page.goto("/app/treinos");
+  const content = await page.content();
+  expect(content).toContain(other);
+  expect(content).not.toContain("Treino da conta A");
   await context.setOffline(false);
 });
 
