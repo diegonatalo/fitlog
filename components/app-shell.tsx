@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, type ReactNode } from "react";
+import { useSelectedLayoutSegments } from "next/navigation";
 import { GearSixIcon } from "@phosphor-icons/react";
-import { Link, matchPath, useLocation, useNavigate } from "@/lib/router";
+import { Link, ParamsContext, matchPath, useLocation, useNavigate } from "@/lib/router";
 import { Header, headerButtonClass } from "./header";
 import { SideNav } from "./side-nav";
 import { cn } from "@/lib/cn";
 import { BottomNav } from "./bottom-nav";
+import { SessionDetail } from "./session-detail";
+import { SessionScreen } from "./session-screen";
 import { SyncNotice } from "./sync-notice";
 import { patterns, paths, tabPatterns } from "@/lib/paths";
 import { getExercise } from "@/lib/exercises";
@@ -100,6 +103,23 @@ const HEADER_RULES: {
 /** Telas com layout de duas colunas em telas largas; as outras ficam numa coluna centralizada. */
 const WIDE_PATTERNS = [patterns.home, patterns.schedule, patterns.workouts, patterns.progress, patterns.session];
 
+/**
+ * Sem sinal, a tela que abre pode não ser a do endereço: o service worker entrega a do
+ * início no lugar de uma que não está guardada (public/sw.js). O treino em andamento e o
+ * resumo dele, que têm endereço próprio, são desenhados aqui a partir dos dados
+ * (`offlinePatterns` em lib/paths.ts). Nas outras telas, `children`.
+ */
+const ScreenAt = ({ pathname, children }: { pathname: string; children: ReactNode }) => {
+  const opened = `${paths.home}/${useSelectedLayoutSegments().join("/")}`;
+  const session = matchPath(patterns.session, pathname);
+  const detail = matchPath(patterns.sessionDetail, pathname);
+  const match = session ?? detail;
+  if (!match || opened === pathname) return children;
+  return (
+    <ParamsContext value={match.params}>{session ? <SessionScreen /> : <SessionDetail />}</ParamsContext>
+  );
+};
+
 export const AppShell = ({ children }: { children: ReactNode }) => {
   const { theme, toggle: onToggleTheme } = useTheme(THEME_KEY, THEME_COLORS);
   const store = useStore();
@@ -182,7 +202,7 @@ export const AppShell = ({ children }: { children: ReactNode }) => {
         )}
       >
         <SyncNotice />
-        {children}
+        <ScreenAt pathname={pathname}>{children}</ScreenAt>
       </main>
 
       {isTab && (

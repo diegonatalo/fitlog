@@ -175,9 +175,12 @@ export const createPendingStorage = (owner: string, getEnv: () => PendingEnv | n
   };
 
   return {
-    start(restore) {
+    start(restore, onReady) {
       const browser = setup();
-      if (!browser || tabId === null) return () => {};
+      if (!browser || tabId === null) {
+        onReady();
+        return () => {};
+      }
       const own = tabId;
       let stopped = false;
 
@@ -189,11 +192,12 @@ export const createPendingStorage = (owner: string, getEnv: () => PendingEnv | n
           if (current.length === 0) remove(own);
           if (current.length > 0) restore(current);
         }
+        onReady();
         return () => {};
       }
       const locks = browser.locks;
 
-      const adoptAll = () => {
+      const adoptAll = async () => {
         if (stopped || !held) return;
         const tabs = new Set(previous === null ? [] : [previous]);
         previous = null;
@@ -203,14 +207,16 @@ export const createPendingStorage = (owner: string, getEnv: () => PendingEnv | n
           return;
         }
         tabs.delete(own);
-        for (const tab of tabs) {
-          void locks
-            .request(lockName(tab), { ifAvailable: true }, (lock) => {
-              // trava ocupada: a aba está aberta e manda a própria fila
-              if (lock && !stopped) take(tab, restore);
-            })
-            .catch(() => {});
-        }
+        await Promise.all(
+          [...tabs].map((tab) =>
+            locks
+              .request(lockName(tab), { ifAvailable: true }, (lock) => {
+                // trava ocupada: a aba está aberta e manda a própria fila
+                if (lock && !stopped) take(tab, restore);
+              })
+              .catch(() => {}),
+          ),
+        );
       };
 
       let release = () => {};
@@ -222,15 +228,15 @@ export const createPendingStorage = (owner: string, getEnv: () => PendingEnv | n
             write(waiting);
             waiting = null;
           }
-          adoptAll();
+          void adoptAll().then(onReady);
           // segura a trava enquanto a aba estiver aberta
           return new Promise<void>((resolve) => {
             release = resolve;
           });
         })
-        .catch(() => {});
+        .catch(onReady);
 
-      const stopTimer = (browser.every ?? defaultEvery)(ADOPT_EVERY_MS, adoptAll);
+      const stopTimer = (browser.every ?? defaultEvery)(ADOPT_EVERY_MS, () => void adoptAll());
       return () => {
         // continua gravando a própria chave: o que a fila ainda mandar não volta a ser reenviado
         stopped = true;

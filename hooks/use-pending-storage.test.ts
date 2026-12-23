@@ -82,8 +82,15 @@ const browser = () => {
     };
     const storage = createPendingStorage(owner, () => env);
     const restored: PendingOp[] = [];
-    const stop = storage.start((ops) => restored.push(...ops));
-    return { storage, restored, stop, session };
+    /** O que já tinha voltado quando a aba ficou pronta (null: ainda não ficou). */
+    let atReady: PendingOp[] | null = null;
+    const stop = storage.start(
+      (ops) => restored.push(...ops),
+      () => {
+        atReady = [...restored];
+      },
+    );
+    return { storage, restored, stop, session, atReady: () => atReady };
   };
   /** O tempo passa: cada aba procura filas de abas fechadas. */
   const tick = async () => {
@@ -156,6 +163,27 @@ describe("fila guardada por aba", () => {
     expect(after.restored).toEqual([op(1)]);
     expect(after.session.getItem(TAB_ID_KEY)).not.toBe(null);
     expect(Object.values(queues(local))).toEqual([1]);
+  });
+
+  it("só fica pronta depois de recuperar a fila de antes, com ou sem Web Locks", async () => {
+    for (const withLocks of [true, false]) {
+      const { tab } = browser();
+      const before = tab("ana", new MemoryStorage(), withLocks);
+      await flush();
+      expect(before.atReady()).toEqual([]);
+      before.storage.save([op(1)]);
+      before.stop();
+      await flush();
+      const after = tab("ana", before.session, withLocks);
+      await flush();
+      expect(after.atReady()).toEqual([op(1)]);
+    }
+  });
+
+  it("sem acesso ao armazenamento, fica pronta na hora", () => {
+    const onReady = vi.fn();
+    createPendingStorage("ana", () => null).start(vi.fn(), onReady);
+    expect(onReady).toHaveBeenCalledOnce();
   });
 
   it("uma aba duplicada (mesmo sessionStorage) não pega a fila da original, que segue aberta", async () => {
