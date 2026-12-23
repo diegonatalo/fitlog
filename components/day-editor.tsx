@@ -13,8 +13,8 @@ type DayEditorProps = {
   current: ResolvedPlan | null;
   /** a repeat rule covers this date */
   repeating: boolean;
-  onApply: (plan: Plan, repeatWeekly: boolean) => void;
-  onStopRepeating: () => void;
+  /** `stopRepeating` encerra a regra semanal a partir deste dia */
+  onApply: (plan: Plan, repeatWeekly: boolean, stopRepeating: boolean) => void;
   onClose: () => void;
   /** painel fixo ao lado do calendário (telas largas) em vez de um modal */
   inline?: boolean;
@@ -34,7 +34,6 @@ export const DayEditor = ({
   current,
   repeating,
   onApply,
-  onStopRepeating,
   onClose,
   inline = false,
 }: DayEditorProps) => {
@@ -60,9 +59,7 @@ export const DayEditor = ({
 
   const save = () => {
     const plan = options.find((o) => o.key === selected)?.plan ?? { type: "none" };
-    // desligar o "repetir" encerra a regra semanal a partir deste dia
-    if (repeating && !repeat) onStopRepeating();
-    onApply(plan, repeat && plan.type !== "none");
+    onApply(plan, repeat && plan.type !== "none", repeating && !repeat);
   };
 
   const body = (

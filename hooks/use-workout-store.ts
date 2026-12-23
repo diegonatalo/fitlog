@@ -274,16 +274,14 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
 
   /* ---------- Schedule ---------- */
   const planDay = useCallback(
-    (date: string, plan: Plan, repeatWeekly: boolean) => {
-      if (plan.type === "none") changeSchedule((prev) => clearDay(prev, date));
-      else if (repeatWeekly) changeSchedule((prev) => setRepeat(prev, date, plan, uid()));
-      else changeSchedule((prev) => setDayPlan(prev, date, plan));
-    },
-    [changeSchedule],
-  );
-
-  const stopRepeating = useCallback(
-    (date: string) => changeSchedule((prev) => stopRepeat(prev, date, uid())),
+    (date: string, plan: Plan, repeatWeekly: boolean, stopRepeating = false) =>
+      changeSchedule((prev) => {
+        // one change: the weekly rule ends on this date and the date gets its own plan
+        const base = stopRepeating ? stopRepeat(prev, date, uid()) : prev;
+        if (plan.type === "none") return clearDay(base, date);
+        if (repeatWeekly) return setRepeat(base, date, plan, uid());
+        return setDayPlan(base, date, plan);
+      }),
     [changeSchedule],
   );
 
@@ -448,7 +446,6 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
     finishedSessions,
     schedule,
     planDay,
-    stopRepeating,
     restSeconds,
     setRestSeconds,
     cardioSessions,

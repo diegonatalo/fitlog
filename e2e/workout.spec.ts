@@ -65,6 +65,30 @@ test("o treino livre registra séries de exercícios escolhidos na hora", async 
   await expect(page.getByText("2 min").first()).toBeVisible();
 });
 
+test("desligar o repetir limpa as próximas semanas na hora", async ({ page }) => {
+  await page.goto("/app/agenda");
+  // as células do mês começam com o dia da semana
+  const days = page
+    .getByRole("region", { name: "Calendário" })
+    .getByRole("button", { name: /^(domingo|segunda|terça|quarta|quinta|sexta|sábado)/i });
+  await days.nth(2).click();
+  await page.getByRole("radio", { name: /Descanso/ }).click();
+  await page.getByRole("switch", { name: /Repetir/ }).press("Space");
+  await page.getByRole("button", { name: "Salvar dia" }).click();
+  await expect(days.nth(9)).toHaveAccessibleName(/Descanso/);
+
+  await days.nth(2).click();
+  await page.getByRole("switch", { name: /Repetir/ }).press("Space");
+  await page.getByRole("button", { name: "Salvar dia" }).click();
+  await expect(days.nth(9)).not.toHaveAccessibleName(/Descanso/);
+  await expect(days.nth(2)).toHaveAccessibleName(/Descanso/);
+  await saved(page);
+
+  await page.reload();
+  await expect(days.nth(2)).toHaveAccessibleName(/Descanso/);
+  await expect(days.nth(9)).not.toHaveAccessibleName(/Descanso/);
+});
+
 test("não cria treino sem nome", async ({ page }) => {
   await page.goto("/app/treino/novo");
   await expect(page.getByRole("button", { name: "Criar treino" })).toBeDisabled();

@@ -174,7 +174,7 @@ describe("useWorkoutStore: agenda", () => {
     const planned = store.current.schedule;
     await flush();
     expect(persist.saveSchedule).toHaveBeenCalledWith(planned, { days: [], rules: [] });
-    act(() => store.current.stopRepeating("2026-03-09"));
+    act(() => store.current.planDay("2026-03-09", { type: "none" }, false, true));
     await flush();
     expect(persist.saveSchedule).toHaveBeenLastCalledWith(store.current.schedule, planned);
   });
