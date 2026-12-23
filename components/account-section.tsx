@@ -3,11 +3,11 @@
 import { useId, useState } from "react";
 import { PencilSimpleIcon, SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { clearAppCache } from "@/hooks/use-app-cache";
 import { useAccount } from "@/hooks/use-store";
 import { clearPendingSaves } from "@/hooks/use-pending-storage";
 import { authClient } from "@/lib/auth-client";
 import { ACCOUNT_HEADER, NAME_MAX, deleteErrorMessage } from "@/lib/auth-form";
-import { APP_CACHE_NAME } from "@/lib/storage";
 
 /**
  * Navegação completa de propósito, não `router.push`: descarta o store e o
@@ -17,11 +17,7 @@ import { APP_CACHE_NAME } from "@/lib/storage";
 // telas do app guardadas para abrir sem sinal (public/sw.js).
 const leave = async () => {
   clearPendingSaves();
-  try {
-    if ("caches" in window) await window.caches.delete(APP_CACHE_NAME);
-  } catch {
-    // sem acesso ao cache: não há o que apagar
-  }
+  await clearAppCache();
   window.location.assign(new URL("/", window.location.origin));
 };
 

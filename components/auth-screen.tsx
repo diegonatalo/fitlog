@@ -9,6 +9,7 @@ import { BrandLink } from "@/components/landing/brand-link";
 import { Logo } from "@/components/logo";
 import { LandingThemeToggle } from "@/components/landing/landing-theme-toggle";
 import { SiteFooter } from "@/components/site-footer";
+import { clearAppCache, useClearAppCacheWhenSignedOut } from "@/hooks/use-app-cache";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage, safeRedirect, type SignUpInput } from "@/lib/auth-form";
 import { RETURN_PARAM, paths } from "@/lib/paths";
@@ -61,6 +62,8 @@ const send = async (mode: AuthMode, values: SignUpInput, onPending: (pending: Pe
     return null;
   }
   if (error) return authErrorMessage(error);
+  // as telas guardadas neste navegador podem ser de outra conta
+  await clearAppCache();
   // navegação completa: o app abre do zero, já com os dados da conta
   window.location.assign(returnTo());
   return null;
@@ -70,6 +73,7 @@ export const AuthScreen = ({ mode }: { mode: AuthMode }) => {
   const copy = COPY[mode];
   const signIn = mode === "sign-in";
   const [pending, setPending] = useState<Pending | null>(null);
+  useClearAppCacheWhenSignedOut();
   return (
     <div className="flex min-h-full flex-col bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-4 pb-8 sm:pt-8">
