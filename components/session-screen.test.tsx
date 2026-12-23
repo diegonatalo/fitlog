@@ -1,0 +1,104 @@
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { StoreContext } from "@/hooks/use-store";
+import { useWorkoutStore, type Persistence } from "@/hooks/use-workout-store";
+import type { AppData } from "@/lib/schema";
+import type { WorkoutSet } from "@/types";
+
+vi.mock("@/lib/router", () => ({
+  useParams: () => ({ id: "s1" }),
+  useNavigate: () => vi.fn(),
+  Navigate: () => null,
+}));
+
+import { SessionScreen } from "@/components/session-screen";
+
+const persist = new Proxy({} as Persistence, { get: () => async () => {} });
+
+const set = (id: string, exerciseId: string, createdAt: number): WorkoutSet => ({
+  id,
+  exerciseId,
+  sessionId: "s1",
+  equipment: "barbell",
+  loadType: "weight",
+  load: 60,
+  reps: 10,
+  createdAt,
+});
+
+const data = (overrides: Partial<AppData> = {}): AppData => ({
+  sets: [],
+  workouts: [],
+  sessions: [{ id: "s1", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: null }],
+  cardioSessions: [],
+  cardioProfile: null,
+  healthConsentAt: null,
+  schedule: { days: [], rules: [] },
+  restSeconds: 90,
+  ...overrides,
+});
+
+const Harness = ({ initial }: { initial: AppData }) => (
+  <StoreContext value={useWorkoutStore(initial, persist)}>
+    <SessionScreen />
+  </StoreContext>
+);
+
+const open = async (initial: AppData) => {
+  await act(async () => {
+    render(<Harness initial={initial} />);
+  });
+  return userEvent.setup();
+};
+
+const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("SessionScreen: treino livre", () => {
+  it("escolhe um exercício na biblioteca e registra a série nele", async () => {
+    const user = await open(data());
+    await user.type(screen.getByRole("textbox", { name: "Buscar exercício" }), "supino reto");
+    await user.click(screen.getByRole("button", { name: /Supino reto/ }));
+    expect(heading("Supino reto")).toHaveFocus();
+
+    await user.type(screen.getByLabelText("Peso (kg)"), "60");
+    await user.type(screen.getByLabelText("Repetições"), "10");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(screen.getByRole("button", { name: "Editar série 1" })).toBeInTheDocument();
+  });
+
+  it("depois do primeiro, adiciona outros, sem repetir os que já estão no treino", async () => {
+    const user = await open(data({ sets: [set("a", "ex-supino-reto", 2)] }));
+    expect(heading("Supino reto")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Adicionar exercício" }));
+    const search = screen.getByRole("textbox", { name: "Buscar exercício" });
+    expect(search).toHaveFocus();
+    await user.type(search, "supino reto");
+    expect(screen.getByText("Nenhum exercício encontrado.")).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, "crossover");
+    await user.click(screen.getByRole("button", { name: /Crossover/ }));
+    expect(heading("Crossover")).toHaveFocus();
+    expect(screen.getByRole("region", { name: "Feitos" })).toHaveTextContent("Supino reto");
+  });
+
+  it("ao reabrir, continua no último exercício feito", async () => {
+    await open(data({ sets: [set("b", "ex-crossover", 3), set("a", "ex-supino-reto", 2)] }));
+    expect(heading("Crossover")).toBeInTheDocument();
+  });
+});
+
+describe("SessionScreen: treino montado", () => {
+  it("segue a lista do treino, sem a escolha de exercícios", async () => {
+    await open(
+      data({
+        workouts: [{ id: "w1", name: "Push", exerciseIds: ["ex-supino-reto", "ex-crossover"], createdAt: 1 }],
+        sessions: [{ id: "s1", workoutId: "w1", name: "Push", startedAt: 1, finishedAt: null }],
+      }),
+    );
+    expect(heading("Supino reto")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Adicionar exercício" })).toBeNull();
+  });
+});

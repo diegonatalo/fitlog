@@ -35,6 +35,36 @@ test("o treino em andamento sobrevive a recarregar a página", async ({ page }) 
   await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
 });
 
+test("o treino livre registra séries de exercícios escolhidos na hora", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+
+  await page.getByRole("textbox", { name: "Buscar exercício" }).fill("Supino reto");
+  await page.getByRole("button", { name: /Supino reto/ }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Supino reto" })).toBeFocused();
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("60");
+  await page.getByRole("spinbutton", { name: "Repetições" }).fill("10");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+
+  await page.getByRole("button", { name: "Adicionar exercício" }).click();
+  await expect(page.getByRole("textbox", { name: "Buscar exercício" })).toBeFocused();
+  await page.getByRole("textbox", { name: "Buscar exercício" }).fill("Prancha");
+  await page.getByRole("button", { name: /Prancha/ }).click();
+  await page.getByRole("spinbutton", { name: "Minutos" }).fill("2");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await saved(page);
+
+  // recarregar mantém os dois exercícios, e o treino vai para o histórico com eles
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 2, name: "Prancha" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Feitos" }).getByRole("button", { name: /Supino reto/ })).toBeVisible();
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+  await expect(page.getByText("60 kg × 10").first()).toBeVisible();
+  await expect(page.getByText("2 min").first()).toBeVisible();
+});
+
 test("não cria treino sem nome", async ({ page }) => {
   await page.goto("/app/treino/novo");
   await expect(page.getByRole("button", { name: "Criar treino" })).toBeDisabled();

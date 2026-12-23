@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Navigate, useNavigate, useParams } from "@/lib/router";
-import { BarbellIcon, CaretRightIcon, CheckIcon, FlagIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, CheckIcon, FlagIcon } from "@phosphor-icons/react";
 import type { Exercise } from "@/types";
 import { equipmentMeta } from "@/types";
 import { getExercise, setsForEquipment } from "@/lib/exercises";
@@ -14,7 +14,7 @@ import { LIMITS } from "@/lib/validation";
 import { useStore } from "@/hooks/use-store";
 import { useNow } from "@/hooks/use-now";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
+import { ExercisePicker } from "@/components/exercise-picker";
 import { RestTimer } from "@/components/rest-timer";
 import { SessionExerciseCard } from "@/components/session-exercise-card";
 import { cn } from "@/lib/cn";
@@ -48,16 +48,25 @@ export const SessionScreen = () => {
   const workout = session.workoutId
     ? store.workouts.find((w) => w.id === session.workoutId)
     : null;
-  const exercises = (workout?.exerciseIds ?? [])
+  const planned = (workout?.exerciseIds ?? [])
     .map((exId) => getExercise(exId))
     .filter((e): e is Exercise => Boolean(e));
 
   const sessionSets = store.setsBySession.get(session.id) ?? [];
+  // sem lista pronta (o "Treino livre", ou um treino já apagado), os exercícios são os que
+  // têm série, na ordem em que foram feitos, e o que a pessoa acabou de escolher
+  const free = planned.length === 0;
+  const exercises = free
+    ? [...new Set([...sessionSets.map((s) => s.exerciseId), ...(chosenId ? [chosenId] : [])])]
+        .map((exId) => getExercise(exId))
+        .filter((e): e is Exercise => Boolean(e))
+    : planned;
   const setsOf = (exerciseId: string) => sessionSets.filter((s) => s.exerciseId === exerciseId);
   const active =
     exercises.find((ex) => ex.id === chosenId) ??
     exercises.find((ex) => setsOf(ex.id).length === 0) ??
-    exercises[0];
+    // no treino livre todos já têm série: continua no último
+    (free ? exercises[exercises.length - 1] : exercises[0]);
   const totalSets = sessionSets.length;
   const startedExercises = exercises.filter((ex) =>
     sessionSets.some((s) => s.exerciseId === ex.id),
@@ -94,7 +103,7 @@ export const SessionScreen = () => {
             Finalizar treino
           </button>
         </div>
-        {exercises.length > 0 && (
+        {!free && (
           <div
             role="progressbar"
             aria-label="Exercícios começados"
@@ -126,13 +135,7 @@ export const SessionScreen = () => {
         </div>
       )}
 
-      {exercises.length === 0 ? (
-        <EmptyState
-          icon={BarbellIcon}
-          title="Treino sem exercícios"
-          description="Este treino não possui exercícios. Finalize e edite o treino para adicioná-los."
-        />
-      ) : (
+      {active && (
         <>
           <div className="lg:col-start-1 lg:row-[2/-1]">
           <SessionExerciseCard
@@ -188,6 +191,12 @@ export const SessionScreen = () => {
           />
           </div>
         </>
+      )}
+
+      {free && (
+        <div className={active ? "lg:col-start-2" : "lg:col-start-1 lg:row-[2/-1]"}>
+          <ExercisePicker exclude={exercises.map((ex) => ex.id)} onPick={pick} />
+        </div>
       )}
 
       <div className="lg:col-start-2">
