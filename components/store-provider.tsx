@@ -23,7 +23,8 @@ const persistenceFor = (owner: string): Persistence => ({
   saveCardioProfile: (profile, before) => actions.saveCardioProfile(owner, profile, before),
   saveRestSeconds: (seconds) => actions.saveRestSeconds(owner, seconds),
   giveHealthConsent: () => actions.giveHealthConsent(owner),
-  revokeHealthConsent: () => actions.revokeHealthConsent(owner),
+  revokeHealthConsent: (requestedAt) =>
+    actions.revokeHealthConsent(owner, requestedAt === undefined ? undefined : { requestedAt, sentAt: Date.now() }),
   clearAllData: (requestedAt, schedule) =>
     actions.clearAllData(
       owner,

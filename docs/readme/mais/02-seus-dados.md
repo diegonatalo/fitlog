@@ -11,5 +11,5 @@ Os dados ficam num banco Postgres ([Neon](https://neon.tech)), ligados à sua co
 - A conta guarda só o necessário pelo tempo dito na política (`lib/auth-cleanup.ts`): depois de cada login, no máximo uma vez por hora, saem as sessões e os links vencidos, as contagens de tentativas paradas há 1 dia e os cadastros sem confirmar há 7 dias. Excluir a conta apaga também o link de troca de senha.
 
 > [!NOTE]
-> Em **Ajustes**, **Baixar meus dados** gera um JSON com a conta e tudo o que está nela, **Mudar nome** corrige o nome, **Apagar todos os dados** limpa a conta (pedido sem sinal, apaga quando a conexão volta, e só o que existia na hora do pedido), e **Excluir conta** (com a sua senha) apaga a conta e tudo o que está nela.
+> Em **Ajustes**, **Baixar meus dados** gera um JSON com a conta e tudo o que está nela, **Mudar nome** corrige o nome, **Apagar todos os dados** limpa a conta (pedido sem sinal, apaga quando a conexão volta, e só o que existia na hora do pedido; retirar o consentimento do cardio segue a mesma regra), e **Excluir conta** (com a sua senha) apaga a conta e tudo o que está nela.
 > Trocar o e-mail da conta se pede pelo contato da página de privacidade.

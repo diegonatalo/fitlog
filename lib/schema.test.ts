@@ -13,6 +13,7 @@ import {
   normalizeCardioProfile,
   normalizeCardioSession,
   normalizeClearRequest,
+  normalizeEraseRequest,
   normalizeSchedule,
   normalizeList,
   normalizeSession,
@@ -32,6 +33,9 @@ describe("normalizeClearRequest", () => {
     expect(normalizeClearRequest({ ...request, schedule: "x" })).toBeNull();
     expect(normalizeClearRequest({ schedule: request.schedule })).toBeNull();
     expect(normalizeClearRequest(null)).toBeNull();
+    const { requestedAt, sentAt } = request;
+    expect(normalizeEraseRequest({ requestedAt, sentAt })).toEqual({ requestedAt, sentAt });
+    expect(normalizeEraseRequest({ requestedAt })).toBeNull();
   });
 });
 

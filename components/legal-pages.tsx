@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-22";
+const UPDATED_AT = "2026-12-23";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -145,7 +145,9 @@ export const PrivacyPage = () => (
                 são gravados. Para <strong>retirar o consentimento</strong>, desmarque a caixa em Ajustes: o perfil e
                 todos os cardios salvos são apagados na hora, e também a cópia das telas guardada neste navegador (veja
                 &quot;Cookies e o que fica no navegador&quot;). Sem internet, a cópia sai na hora e o banco é apagado quando
-                a conexão volta com o app aberto. Esses dados nunca vão para URL, log ou estatística, e não
+                a conexão volta com o app aberto, e só com o que existia na hora do pedido: um cardio registrado depois,
+                em outro aparelho, fica, e o consentimento continua valendo para ele até você o retirar de novo. Esses
+                dados nunca vão para URL, log ou estatística, e não
                 são compartilhados com ninguém além dos operadores listados em &quot;Quem mais recebe dados&quot;.
               </p>
             </>
@@ -231,7 +233,7 @@ export const PrivacyPage = () => (
               </li>
               <li>
                 O <strong>Resend</strong>, que entrega os e-mails da conta: o link para confirmar o e-mail e o link
-                para trocar a senha. Ele recebe só o seu <strong>nome e e-mail</strong> e o conteúdo dessas mensagens,
+                para trocar a senha. Ele recebe só o seu <strong>e-mail</strong> e o conteúdo dessas mensagens,
                 e trata esses dados nos <strong>Estados Unidos</strong> (transferência internacional, LGPD, art. 33).
                 O FitLog não manda propaganda nem newsletter.
               </li>

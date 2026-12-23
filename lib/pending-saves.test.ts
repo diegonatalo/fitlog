@@ -97,6 +97,15 @@ describe("applyPending", () => {
     expect(result).toEqual(data({ sets: [set("s1", 40)] }));
   });
 
+  it("retirar pedido antes não esconde o cardio registrado depois, em outro aparelho", () => {
+    const cardio = { id: "c", createdAt: 20, speedKmh: 6, inclinePct: 2, minutes: 30, weightKg: 70, kcal: 200, avgHr: 130 };
+    const op: PendingOp = { method: "revokeHealthConsent", args: [10] };
+    const start = data({ healthConsentAt: 1, cardioSessions: [cardio, { ...cardio, id: "velho", createdAt: 5 }] });
+    expect(applyPending(start, [op])).toEqual(data({ healthConsentAt: 1, cardioSessions: [cardio] }));
+    expect(readPending({ owner: "ana", ops: [op] }, "ana")).toEqual([op]);
+    expect(readPending({ owner: "ana", ops: [{ method: "revokeHealthConsent", args: ["ontem"] }] }, "ana")).toEqual([]);
+  });
+
   it("a fila guardada aceita a autorização e a revogação, e recusa uma data estragada", () => {
     const ops: PendingOp[] = [
       { method: "giveHealthConsent", args: [5] },
