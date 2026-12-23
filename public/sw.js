@@ -9,9 +9,14 @@
  * and by the page (`clearAppCache` in hooks/use-app-cache.ts) on signing in, signing
  * out, deleting the account, erasing all data and withdrawing the health consent. API calls, Server Actions (POST), the ?_rsc payloads
  * and the e-mail links with ?token= are never cached.
+ *
+ * The page keeps the account's latest data in the same cache (KEPT_DATA_PATH in
+ * lib/storage.ts), so it goes away with the screens. A kept screen is marked with
+ * KEPT_PAGE, which tells the page to open with that data instead of its own, older one.
  */
-const CACHE = "fitlog-v8";
-const APP_CACHE = "fitlog-app-v2";
+const CACHE = "fitlog-v9";
+const APP_CACHE = "fitlog-app-v3";
+const KEPT_PAGE = "data-kept-page";
 const APP_HOME = "/app";
 const SIGN_IN = "/entrar";
 const CONFIRM_EMAIL = "/confirmar-email";
@@ -53,7 +58,8 @@ async function keepAppPage(key, response) {
     return;
   }
   const cache = await caches.open(APP_CACHE);
-  await cache.put(key, response);
+  const marked = html.replace("<html", `<html ${KEPT_PAGE}`);
+  await cache.put(key, new Response(marked, { headers: response.headers }));
   await cacheAssets(html).catch(() => undefined);
 }
 

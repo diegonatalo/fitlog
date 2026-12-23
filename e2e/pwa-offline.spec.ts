@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { APP_CACHE_NAME } from "@/lib/storage";
+import { APP_CACHE_NAME, KEPT_DATA_PATH } from "@/lib/storage";
 import { createWorkout, expect, saved, signUpByApi, signUpUnconfirmed, test, title, uniqueEmail, withDatabase } from "./fixtures";
 import { SUBJECTS, emailTo } from "./outbox";
 
@@ -11,13 +11,18 @@ const controlled = async (page: Page) => {
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 };
 
-/** Os caminhos guardados no cache das telas do app. */
+/** Os caminhos das telas guardadas no cache do app, ou null se ele foi apagado (com os dados guardados junto). */
 const appCache = (page: Page) =>
-  page.evaluate(async (name) => {
-    if (!(await caches.has(name))) return null;
-    const cache = await caches.open(name);
-    return (await cache.keys()).map((request) => new URL(request.url).pathname + new URL(request.url).search);
-  }, APP_CACHE_NAME);
+  page.evaluate(
+    async ([name, data]) => {
+      if (!(await caches.has(name))) return null;
+      const cache = await caches.open(name);
+      return (await cache.keys())
+        .map((request) => new URL(request.url).pathname + new URL(request.url).search)
+        .filter((path) => path !== data);
+    },
+    [APP_CACHE_NAME, KEPT_DATA_PATH],
+  );
 
 test("depois da primeira visita, o app abre sem sinal", async ({ page, context }) => {
   await page.goto("/app");

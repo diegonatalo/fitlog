@@ -644,3 +644,55 @@ describe("useWorkoutStore: fila guardada entre visitas", () => {
     expect(stop).toHaveBeenCalled();
   });
 });
+
+describe("useWorkoutStore: o que o servidor aceitou", () => {
+  const setupSaved = (persist: Persistence) => {
+    const onSaved = vi.fn<(op: PendingOp) => Promise<void>>(async () => {});
+    const { result } = renderHook(() => useWorkoutStore(EMPTY, persist, undefined, onSaved));
+    return { store: result, onSaved };
+  };
+
+  it("cada mudança salva é avisada antes de sair da fila", async () => {
+    const { store, onSaved } = setupSaved(mockPersistence());
+    let finish: () => void = () => {};
+    onSaved.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    act(() => {
+      store.current.startSession(null);
+    });
+    await flush();
+    expect(onSaved).toHaveBeenCalledWith({ method: "saveSession", args: [store.current.activeSession] });
+    expect(store.current.saving).toBe(true);
+    await act(async () => finish());
+    await flush();
+    expect(store.current.saving).toBe(false);
+  });
+
+  it("o que foi recusado, ou apaga os dados, não é avisado", async () => {
+    const persist = mockPersistence();
+    vi.mocked(persist.saveSet).mockResolvedValue("conflict");
+    const { store, onSaved } = setupSaved(persist);
+    act(() => {
+      store.current.addSet("supino-reto", "barbell", "weight", 40, 10);
+    });
+    act(() => store.current.revokeHealthConsent());
+    act(() => store.current.clearAll());
+    await flush();
+    expect(persist.clearAllData).toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("só fica pronto depois de o armazenamento devolver a fila de antes", () => {
+    let ready: () => void = () => {};
+    const storage: PendingStorage = {
+      start: (_, onReady) => {
+        ready = onReady;
+        return () => {};
+      },
+      save: vi.fn(),
+    };
+    const { result } = renderHook(() => useWorkoutStore(EMPTY, mockPersistence(), storage));
+    expect(result.current.restored).toBe(false);
+    act(() => ready());
+    expect(result.current.restored).toBe(true);
+  });
+});
