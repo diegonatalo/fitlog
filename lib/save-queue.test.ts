@@ -71,6 +71,19 @@ describe("createSaveQueue", () => {
     expect(last()).toEqual({ ...IDLE });
   });
 
+  it("diz o que está esperando ao falhar e quando outra mudança entra na espera", async () => {
+    const onWaiting = vi.fn();
+    const queue = createSaveQueue<string>(() => {}, { onError: () => {}, onWaiting });
+    queue.enqueue(vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined), "série");
+    expect(onWaiting).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onWaiting).toHaveBeenLastCalledWith(["série"]);
+    queue.enqueue(async () => {}, "apagar tudo");
+    expect(onWaiting).toHaveBeenLastCalledWith(["série", "apagar tudo"]);
+    await vi.runAllTimersAsync();
+    expect(onWaiting).toHaveBeenCalledTimes(2);
+  });
+
   it("conflito avisa e segue com a fila", async () => {
     const { queue, last } = setup();
     const next = vi.fn(async () => {});

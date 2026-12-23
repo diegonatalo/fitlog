@@ -10,6 +10,7 @@ import type {
   WorkoutSession,
   WorkoutSet,
 } from "@/types";
+import { clearAppCache } from "@/hooks/use-app-cache";
 import type { SaveResult } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { uid } from "@/lib/storage";
@@ -83,6 +84,9 @@ export type PendingStorage = {
 const run = (persist: Persistence, op: PendingOp): Saving =>
   (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
 
+/** Changes that erase data the kept /app screens (public/sw.js) may still show. */
+const erasesData = (op: PendingOp) => op.method === "clearAllData" || op.method === "revokeHealthConsent";
+
 export function useWorkoutStore(initial: AppData, persist: Persistence, storage?: PendingStorage) {
   const [sets, setSets] = useState(initial.sets);
   const [workouts, setWorkouts] = useState(initial.workouts);
@@ -105,7 +109,13 @@ export function useWorkoutStore(initial: AppData, persist: Persistence, storage?
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, {
       onQueueChange: (ops) => storage?.save(ops),
+      // without a connection the erasing waits, but the kept screens go now
+      onWaiting: (ops) => {
+        if (ops.some(erasesData)) void clearAppCache();
+      },
       onResult: (op, result) => {
+        // also after a wait: a screen opened meanwhile was kept with the old data
+        if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
         // only a new session is refused for being the second one open (or for having been deleted)
         if (result !== "conflict" || op.method !== "saveSession" || op.args.length !== 1) return;
         const { id } = op.args[0];

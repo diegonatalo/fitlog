@@ -44,6 +44,8 @@ type Options<T> = {
   onQueueChange?: (items: T[]) => void;
   /** Chamada com a resposta final de cada mudança que sai da fila (salva ou recusada). */
   onResult?: (item: T, result: unknown) => void;
+  /** Chamada com o que está na fila quando ela para à espera de tentar de novo, e a cada mudança que entra nessa espera. */
+  onWaiting?: (items: T[]) => void;
 };
 
 /** Respostas finais: repetir a mudança daria a mesma resposta. */
@@ -73,6 +75,7 @@ export const createSaveQueue = <T = undefined>(
     onError = (error) => console.error(error),
     onQueueChange,
     onResult,
+    onWaiting,
   }: Options<T> = {},
 ) => {
   const queue: { save: () => Promise<unknown>; item: T }[] = [];
@@ -89,7 +92,8 @@ export const createSaveQueue = <T = undefined>(
       stuck: failure === "network" && failures >= STUCK_AFTER,
       ...refused,
     });
-  const changed = () => onQueueChange?.(queue.map((entry) => entry.item));
+  const items = () => queue.map((entry) => entry.item);
+  const changed = () => onQueueChange?.(items());
 
   /** Tira a primeira da fila e zera a contagem de falhas. */
   const shift = () => {
@@ -109,6 +113,7 @@ export const createSaveQueue = <T = undefined>(
       timer = undefined;
       void drain();
     });
+    onWaiting?.(items());
   };
 
   const drain = async () => {
@@ -151,7 +156,8 @@ export const createSaveQueue = <T = undefined>(
       queue.push({ save, item: item as T });
       changed();
       emit();
-      if (!timer) void drain();
+      if (timer) onWaiting?.(items());
+      else void drain();
     },
     retryNow,
     /**

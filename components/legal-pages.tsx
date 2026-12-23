@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-10";
+const UPDATED_AT = "2026-12-22";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -143,7 +143,9 @@ export const PrivacyPage = () => (
               <p>
                 Preencher é opcional: os treinos funcionam sem esses dados. Sem a caixa marcada, o perfil e o cardio não
                 são gravados. Para <strong>retirar o consentimento</strong>, desmarque a caixa em Ajustes: o perfil e
-                todos os cardios salvos são apagados na hora. Esses dados nunca vão para URL, log ou estatística, e não
+                todos os cardios salvos são apagados na hora, e também a cópia das telas guardada neste navegador (veja
+                &quot;Cookies e o que fica no navegador&quot;). Sem internet, a cópia sai na hora e o banco é apagado quando
+                a conexão volta com o app aberto. Esses dados nunca vão para URL, log ou estatística, e não
                 são compartilhados com ninguém além dos operadores listados em &quot;Quem mais recebe dados&quot;.
               </p>
             </>
@@ -175,7 +177,22 @@ export const PrivacyPage = () => (
                 novo quando a conexão volta, quando outra aba do FitLog continua aberta depois de você fechar a que
                 tinha as mudanças, ou na próxima vez que você abrir o app, e saem do navegador assim que são salvas,
                 quando você sai da conta ou quando outra conta entra neste navegador. Para abrir sem internet, o
-                navegador guarda também as páginas públicas do site, nunca as telas do app nem os links dos e-mails.
+                navegador guarda também as páginas públicas do site e uma cópia das telas do app, nunca os links dos
+                e-mails:
+              </p>
+              <ul className={listClass}>
+                <Item
+                  data="Cópia da tela inicial e das telas em que o app foi aberto ou recarregado, com os dados da conta: nome, e-mail, treinos, séries, histórico, observações e, se você preencheu, os dados de saúde (o perfil e os cardios salvos)"
+                  purpose="o app abrir sem internet. Com internet, as telas vêm sempre do servidor. A cópia fica só neste navegador, sem criptografia própria: quem usa o mesmo aparelho pode conseguir ler."
+                  basis="execução de contrato e, para os dados de saúde, o seu consentimento específico (LGPD, art. 11, I)"
+                  keep="até você, neste navegador, sair ou excluir a conta, apagar todos os dados ou retirar o consentimento dos dados de saúde, ou até outra conta entrar nele. Se a sessão acabar de outro jeito (venceu, ou você saiu por outro aparelho), a cópia sai na próxima vez que o app for aberto aqui com internet; até lá, só limpando os dados do site no navegador"
+                />
+              </ul>
+              <p>
+                Depois de apagada, a cópia volta a ser guardada, já com os dados atuais, quando você abre o app com
+                internet. Apagar só um registro (um treino ou um cardio, por exemplo), ou apagar dados por outro
+                aparelho, não apaga as cópias daqui: a de cada tela é trocada quando o app é aberto ou recarregado nela
+                com internet. Para apagar todas as cópias, saia da conta.
               </p>
             </>
           ),
@@ -267,7 +284,8 @@ export const PrivacyPage = () => (
               conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
               por até 7 dias no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a
               conta, mas sai sozinha em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
-              ainda não tinham sido salvas.
+              ainda não tinham sido salvas e a cópia das telas do app; &quot;Apagar todos os dados&quot; também apaga
+              essa cópia.
             </p>
           ),
         },

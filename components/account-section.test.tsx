@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountContext } from "@/hooks/use-store";
+import { APP_CACHE_NAME } from "@/lib/storage";
 
 const authClient = vi.hoisted(() => ({
   signOut: vi.fn(),
@@ -88,6 +89,16 @@ describe("AccountSection", () => {
     expect(authClient.revokeOtherSessions).toHaveBeenCalled();
     expect(authClient.signOut).toHaveBeenCalled();
     expect(assign).toHaveBeenCalledWith(new URL("http://localhost:3000/"));
+  });
+
+  it("sair apaga as telas do app guardadas no navegador antes de sair da página", async () => {
+    const steps: string[] = [];
+    vi.stubGlobal("caches", { delete: async (name: string) => steps.push(name) });
+    assign.mockImplementationOnce(() => steps.push("sai da página"));
+    authClient.signOut.mockResolvedValue({ error: null });
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    await waitFor(() => expect(steps).toEqual([APP_CACHE_NAME, "sai da página"]));
   });
 
   it("se não der para encerrar os outros aparelhos, avisa e continua na conta", async () => {

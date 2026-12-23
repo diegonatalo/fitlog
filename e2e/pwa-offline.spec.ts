@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { APP_CACHE_NAME } from "@/lib/storage";
-import { expect, test, title } from "./fixtures";
+import { createWorkout, expect, saved, signUpByApi, signUpUnconfirmed, test, title, uniqueEmail, withDatabase } from "./fixtures";
+import { SUBJECTS, emailTo } from "./outbox";
 
 // Sem sinal na academia, o app ainda abre: o service worker (public/sw.js) guarda as telas do app.
 
@@ -50,4 +51,111 @@ test("sair da conta apaga as telas do app guardadas no aparelho", async ({ page 
   await page.getByRole("button", { name: "Sair", exact: true }).click();
   await expect(page).toHaveURL("/");
   expect(await appCache(page)).toBeNull();
+});
+
+/** Abre o app e outra tela com sinal, para as duas ficarem guardadas. */
+const keepScreens = async (page: Page) => {
+  await page.goto("/app");
+  await controlled(page);
+  await page.goto("/app");
+  await page.goto("/app/biblioteca");
+  await expect(title(page, "Biblioteca")).toBeVisible();
+  await expect.poll(() => appCache(page)).toEqual(expect.arrayContaining(["/app", "/app/biblioteca"]));
+};
+
+test("quando a sessão acaba, abrir o app apaga as telas guardadas", async ({ page, context }) => {
+  await keepScreens(page);
+  await context.clearCookies();
+  await page.goto("/app/biblioteca");
+  await expect(page).toHaveURL(/\/entrar\?de=/);
+  await expect.poll(() => appCache(page)).toBeNull();
+});
+
+test("a sessão encerrada em outro aparelho também apaga as telas guardadas", async ({ page, context, baseURL }) => {
+  const email = await signUpByApi(page.request, baseURL!);
+  await keepScreens(page);
+  // o cookie da sessão continua no navegador; o da cópia dela vence em 1 minuto
+  await withDatabase((db) => db.query(`delete from session where user_id = (select id from "user" where email = $1)`, [email]));
+  await context.clearCookies({ name: /session_data/ });
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/entrar/);
+  await expect.poll(() => appCache(page)).toBeNull();
+});
+
+test("a conta que entra depois não vê sem sinal as telas da anterior", async ({ page, context, baseURL }) => {
+  const other = uniqueEmail();
+  await signUpUnconfirmed(page.request, baseURL!, other);
+  await createWorkout(page, "Treino da conta A", ["Supino reto"]);
+  await keepScreens(page);
+  await page.goto("/app/treinos");
+  await expect.poll(() => appCache(page)).toContain("/app/treinos");
+  await context.setOffline(true);
+  await page.goto("/app/treinos");
+  expect(await page.content()).toContain("Treino da conta A");
+  await context.setOffline(false);
+
+  // o link do e-mail abre a sessão nova com a da conta anterior ainda aberta
+  await page.goto((await emailTo(other, SUBJECTS.confirm)).link);
+  await expect(page).toHaveURL("/confirmar-email");
+  expect(await appCache(page)).toBeNull();
+
+  await page.goto("/app");
+  await expect(title(page, "Hoje")).toBeVisible();
+  await expect.poll(() => appCache(page)).toEqual(["/app"]);
+  await context.setOffline(true);
+  // sem a cópia desta tela, abre a do início, com os dados da conta nova
+  await page.goto("/app/treinos");
+  const content = await page.content();
+  expect(content).toContain(other);
+  expect(content).not.toContain("Treino da conta A");
+  await context.setOffline(false);
+});
+
+test("abrir a tela de entrar sem sinal não apaga as telas guardadas", async ({ page, context }) => {
+  await keepScreens(page);
+  await context.setOffline(true);
+  await page.goto("/entrar");
+  expect(await appCache(page)).toEqual(expect.arrayContaining(["/app", "/app/biblioteca"]));
+  await page.goto("/app/biblioteca");
+  await expect(title(page, "Biblioteca")).toBeVisible();
+  await context.setOffline(false);
+});
+
+test("apagar todos os dados apaga também as telas guardadas", async ({ page }) => {
+  await keepScreens(page);
+  await page.goto("/app/ajustes");
+  await expect.poll(() => appCache(page)).toContain("/app/ajustes");
+  await page.getByRole("button", { name: "Apagar todos os dados" }).click();
+  await page.getByRole("button", { name: "Apagar tudo" }).click();
+  await saved(page);
+  await expect.poll(() => appCache(page)).toBeNull();
+});
+
+test("retirar o consentimento sem sinal apaga as telas na hora, e de novo quando o servidor confirma", async ({ page, context }) => {
+  await keepScreens(page);
+  await page.goto("/app/ajustes");
+  const consent = page.getByRole("checkbox", { name: /Autorizo o FitLog/ });
+  await consent.check();
+  await saved(page);
+  await page.reload();
+  await expect(consent).toBeChecked();
+  await expect.poll(() => appCache(page)).toContain("/app/ajustes");
+
+  // só os salvamentos ficam sem sinal, para outra aba ainda abrir o app com os dados de antes
+  await context.route("**/*", (route) =>
+    route.request().method() === "POST" && route.request().headers()["next-action"] ? route.abort() : route.continue(),
+  );
+  await consent.click();
+  await page.getByRole("button", { name: "Retirar e apagar" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível salvar" })).toBeVisible();
+  await expect.poll(() => appCache(page)).toBeNull();
+
+  const other = await context.newPage();
+  await other.goto("/app");
+  await expect(title(other, "Hoje")).toBeVisible();
+  await context.unroute("**/*");
+  // a conexão voltou: tenta já, sem esperar a próxima tentativa
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await saved(page);
+  await expect.poll(() => appCache(page)).toBeNull();
 });

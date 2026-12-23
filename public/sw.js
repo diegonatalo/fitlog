@@ -4,14 +4,17 @@
  *
  * Pages under /app carry the person's data (the HTML holds the initial data), so
  * they live in their own cache, APP_CACHE: network first, the cached copy only
- * when the network fails, never a redirect (signed out) or an error, and the page
- * erases it when the person signs out or deletes the account (`clearAppCache` in
- * components/account-section.tsx). API calls, Server Actions (POST), the ?_rsc
- * payloads and the e-mail links with ?token= are never cached.
+ * when the network fails, never a redirect or an error. It is erased when the session
+ * ends and when an account signs in: here, on the way to /entrar and /confirmar-email,
+ * and by the page (`clearAppCache` in hooks/use-app-cache.ts) on signing in, signing
+ * out, deleting the account, erasing all data and withdrawing the health consent. API calls, Server Actions (POST), the ?_rsc payloads
+ * and the e-mail links with ?token= are never cached.
  */
 const CACHE = "fitlog-v8";
-const APP_CACHE = "fitlog-app-v1";
+const APP_CACHE = "fitlog-app-v2";
 const APP_HOME = "/app";
+const SIGN_IN = "/entrar";
+const CONFIRM_EMAIL = "/confirmar-email";
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png"];
 
 const assetsIn = (html) => new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) ?? []);
@@ -26,21 +29,32 @@ async function cacheAssets(html) {
   );
 }
 
+/** Erases the kept /app pages (best effort). */
+const eraseAppPages = () => caches.delete(APP_CACHE).catch(() => undefined);
+
 /**
- * Keeps an /app page for offline use, with the files it needs. Only a real page of
- * the signed-in app: a redirect (to /entrar, session over) or an error is not kept,
- * and a redirect erases what was kept, since the session that saw it is gone.
+ * How Next redirects when the page had already started to stream: a 200 with this tag.
+ * It is what a cookie whose session was ended elsewhere gets (components/signed-in-app.tsx).
+ */
+const SIGNED_OUT_TAG = new RegExp(`<meta id="__next-page-redirect"[^>]*url=${SIGN_IN}["?]`);
+
+/**
+ * Keeps an /app page for offline use, with the files it needs. Only a real page of the
+ * signed-in app: an error or a redirect is not kept. A redirected navigation arrives as
+ * an `opaqueredirect`, which hides the destination (it can also be a Wi-Fi login page),
+ * so it erases nothing: the browser then asks for /entrar, and that erases the pages.
  */
 async function keepAppPage(key, response) {
-  if (response.redirected) {
-    await caches.delete(APP_CACHE);
-    return;
-  }
   const type = response.headers.get("content-type") ?? "";
   if (!response.ok || !type.includes("text/html")) return;
+  const html = await response.clone().text();
+  if (SIGNED_OUT_TAG.test(html)) {
+    await eraseAppPages();
+    return;
+  }
   const cache = await caches.open(APP_CACHE);
-  await cache.put(key, response.clone());
-  await cacheAssets(await response.text()).catch(() => undefined);
+  await cache.put(key, response);
+  await cacheAssets(html).catch(() => undefined);
 }
 
 /**
@@ -56,7 +70,10 @@ async function precache() {
     /* precaching assets is best effort: they are also cached when first used */
   }
   try {
-    await keepAppPage(APP_HOME, await fetch(APP_HOME, { credentials: "same-origin" }));
+    // signed out, this fetch follows the redirect and gets another page
+    const home = await fetch(APP_HOME, { credentials: "same-origin" });
+    if (!home.redirected) await keepAppPage(APP_HOME, home);
+    else if (new URL(home.url).pathname === SIGN_IN) await eraseAppPages();
   } catch {
     /* offline or signed out: the app home is kept on the next visit */
   }
@@ -91,6 +108,13 @@ const isPrivate = (url) =>
   url.searchParams.has("_rsc");
 
 const isApp = (url) => url.pathname === APP_HOME || url.pathname.startsWith(`${APP_HOME}/`);
+
+// The session ended (/entrar) or an account has just signed in through the e-mail link
+// (/confirmar-email, without the ?error= of an expired link): the kept pages may be
+// somebody else's.
+const changesAccount = (url) =>
+  url.pathname === SIGN_IN ||
+  (url.pathname === CONFIRM_EMAIL && !url.searchParams.has("error"));
 
 const isStatic = (url) =>
   url.pathname.startsWith("/_next/static/") ||
@@ -135,12 +159,18 @@ self.addEventListener("fetch", (event) => {
 
   // Public pages: network first so deploys show up, cache as the offline fallback.
   // A page with a query string is left to the network: a ?token= under another name,
-  // or a ?next= with a path, would stay on the device.
+  // or a ?next= with a path, would stay on the device. The pages that change the account
+  // erase the kept /app pages, but only when the server answers: without signal, opening
+  // /entrar says nothing about the session.
   if (request.mode === "navigate") {
-    if (url.search !== "") return;
+    const erases = changesAccount(url);
+    if (url.search !== "" && !erases) return;
     event.respondWith(
       fetch(request)
-        .then((response) => keep(request, response))
+        .then(async (response) => {
+          if (erases && response.ok) await eraseAppPages();
+          return url.search === "" ? keep(request, response) : response;
+        })
         .catch(() =>
           caches.match(request).then((cached) => cached || caches.match("/")),
         ),
