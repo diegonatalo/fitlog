@@ -51,6 +51,8 @@ test("o treino livre registra séries de exercícios escolhidos na hora", async 
   await expect(page.getByRole("textbox", { name: "Buscar exercício" })).toBeFocused();
   await page.getByRole("textbox", { name: "Buscar exercício" }).fill("Prancha");
   await page.getByRole("button", { name: /Prancha/ }).click();
+  await expect(page.getByRole("columnheader", { name: "MIN" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "REPS" })).toHaveCount(0);
   await page.getByRole("spinbutton", { name: "Minutos" }).fill("2");
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await saved(page);

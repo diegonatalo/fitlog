@@ -57,6 +57,48 @@ describe("SessionExerciseCard", () => {
     expect(next).toHaveTextContent("ainda não feita");
   });
 
+  /** Os cabeçalhos e o texto da primeira linha da tabela de um exercício com estas séries. */
+  const tableOf = (id: string, sets: Partial<WorkoutSet>[]) => {
+    render(
+      <SessionExerciseCard
+        exercise={getExercise(id)!}
+        position={1}
+        total={1}
+        sets={sets.map((s, i) => ({ ...set(`s${i}`, 10, 12), exerciseId: id, ...s }))}
+        history={[]}
+        previous={[]}
+        onAddSet={() => false}
+        onUpdateSet={vi.fn()}
+        onRemoveSet={vi.fn()}
+      />,
+    );
+    const table = screen.getByRole("table");
+    return {
+      headers: within(table).getAllByRole("columnheader").map((h) => h.textContent).slice(2, -1),
+      rows: within(table).getAllByRole("row").slice(1),
+    };
+  };
+
+  it("em exercício de placas, a coluna da carga diz placas", () => {
+    expect(tableOf("ex-voador", []).headers).toEqual(["PLACAS", "REPS"]);
+  });
+
+  it("em exercício de tempo, a coluna diz minutos e não há repetições", () => {
+    const { headers, rows } = tableOf("ex-prancha", [{ equipment: "time", loadType: "time", load: 2, reps: 1 }]);
+    expect(headers).toEqual(["MIN"]);
+    expect(within(rows[0]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["—sem série anterior", "2", "feita"]);
+  });
+
+  it("com séries em kg e em placas, cada uma leva a própria unidade", () => {
+    const { headers, rows } = tableOf("ex-crucifixo", [
+      { equipment: "dumbbell", loadType: "weight" },
+      { equipment: "machine", loadType: "plates" },
+    ]);
+    expect(headers).toEqual(["CARGA", "REPS"]);
+    expect(within(rows[0]).getAllByRole("cell")[1]).toHaveTextContent("10kg");
+    expect(within(rows[1]).getAllByRole("cell")[1]).toHaveTextContent("10placas");
+  });
+
   it("leva o foco ao nome do exercício quando ele é aberto pela lista", () => {
     render(<Harness initial={[]} focusTitle />);
     expect(screen.getByRole("heading", { name: "Supino reto" })).toHaveFocus();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "@phosphor-icons/react";
 import type { Equipment, Exercise, WorkoutSet } from "@/types";
-import { muscleLabel } from "@/types";
+import { equipmentMeta, loadTypeMeta, muscleLabel } from "@/types";
 import { setsForEquipment } from "@/lib/exercises";
 import { useEquipmentChoice } from "@/hooks/use-equipment-choice";
 import { formatSet, loadParts } from "@/lib/format";
@@ -72,6 +72,11 @@ export const SessionExerciseCard = ({
     setsForEquipment([...sets].reverse(), exercise, equipment)[0] ??
     setsForEquipment(history, exercise, equipment)[0];
   const rows = Math.max(sets.length + 1, previous.length);
+  // as colunas seguem o que foi registrado ou, sem série ainda, o equipamento escolhido
+  const metas = (sets.length > 0 ? sets.map((s) => s.loadType) : [equipmentMeta(equipment).loadType]).map(loadTypeMeta);
+  const mixed = metas.some((m) => m.unit !== metas[0].unit);
+  // série de tempo não tem repetições
+  const showReps = metas.some((m) => m.hasReps);
 
   return (
     <section aria-label={exercise.name} className="overflow-hidden rounded-[28px] border border-border bg-card">
@@ -102,7 +107,7 @@ export const SessionExerciseCard = ({
             <col className="w-10" />
             <col />
             <col className="w-[4.5rem]" />
-            <col className="w-[3.75rem]" />
+            {showReps && <col className="w-[3.75rem]" />}
             <col className="w-11" />
           </colgroup>
           <thead>
@@ -114,11 +119,13 @@ export const SessionExerciseCard = ({
                 ANTERIOR
               </th>
               <th scope="col" className={cn(HEAD, "pr-2 text-right")}>
-                KG
+                {mixed ? "CARGA" : metas[0].unit.toUpperCase()}
               </th>
-              <th scope="col" className={cn(HEAD, "pr-2 text-right")}>
-                REPS
-              </th>
+              {showReps && (
+                <th scope="col" className={cn(HEAD, "pr-2 text-right")}>
+                  REPS
+                </th>
+              )}
               <th scope="col" className={HEAD}>
                 <span className="sr-only">Situação</span>
               </th>
@@ -176,10 +183,17 @@ export const SessionExerciseCard = ({
                     )}
                   >
                     {set ? loadParts(set.loadType, set.load).value : empty}
+                    {set && mixed && (
+                      <span className="block text-[10px] leading-tight font-normal text-muted-foreground">
+                        {loadTypeMeta(set.loadType).unit}
+                      </span>
+                    )}
                   </td>
-                  <td className={cn("pr-2 text-right font-mono text-base font-bold", !set && "text-muted-foreground")}>
-                    {set ? set.reps : empty}
-                  </td>
+                  {showReps && (
+                    <td className={cn("pr-2 text-right font-mono text-base font-bold", !set && "text-muted-foreground")}>
+                      {set && loadTypeMeta(set.loadType).hasReps ? set.reps : empty}
+                    </td>
+                  )}
                   <td>
                     {set ? (
                       <span className="grid size-7 place-items-center ml-auto rounded-[9px] bg-accent/15 text-accent-text">
