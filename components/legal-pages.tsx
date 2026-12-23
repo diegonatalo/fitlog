@@ -233,7 +233,7 @@ export const PrivacyPage = () => (
               </li>
               <li>
                 O <strong>Resend</strong>, que entrega os e-mails da conta: o link para confirmar o e-mail e o link
-                para trocar a senha. Ele recebe só o seu <strong>nome e e-mail</strong> e o conteúdo dessas mensagens,
+                para trocar a senha. Ele recebe só o seu <strong>e-mail</strong> e o conteúdo dessas mensagens,
                 e trata esses dados nos <strong>Estados Unidos</strong> (transferência internacional, LGPD, art. 33).
                 O FitLog não manda propaganda nem newsletter.
               </li>
