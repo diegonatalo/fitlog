@@ -47,8 +47,8 @@ export type Persistence = {
   saveRestSeconds: (seconds: number) => Saving;
   /** The time is only for the screen: the server keeps its own. */
   giveHealthConsent: (at: number) => Saving;
-  /** Erases the cardio profile and every cardio session. */
-  revokeHealthConsent: () => Saving;
+  /** Erases the cardio profile and the cardio sessions. When it was asked: what was recorded after that stays. */
+  revokeHealthConsent: (requestedAt?: number) => Saving;
   /** When it was asked and the schedule at the time: what was recorded after that stays. */
   clearAllData: (requestedAt?: number, schedule?: Schedule) => Saving;
 };
@@ -456,7 +456,7 @@ export function useWorkoutStore(
     setHealthConsentAt(null);
     setCardioProfile(null);
     setCardioSessions([]);
-    sync({ method: "revokeHealthConsent", args: [] });
+    sync({ method: "revokeHealthConsent", args: [Date.now()] });
   }, [sync]);
 
   /* ---------- Bulk ---------- */

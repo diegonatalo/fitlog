@@ -14,7 +14,7 @@ import type {
 } from "@/types";
 import { EQUIPMENT, LOAD_TYPES, equipmentMeta, loadTypeMeta } from "@/types";
 import { CARDIO_LIMITS, inRange, sessionKcal, type Range } from "@/lib/cardio";
-import type { ClearRequest } from "@/lib/clear-request";
+import type { ClearRequest, EraseRequest } from "@/lib/clear-request";
 import { getExercise } from "@/lib/exercises";
 import { SET_LIMITS, checkSet, maxLoadFor } from "@/lib/set-input";
 import { LIMITS } from "@/lib/validation";
@@ -261,10 +261,10 @@ export const normalizeRepeatRule = (v: unknown) => parsed(repeatRuleSchema, v);
 
 export const normalizeSchedule = (v: unknown): Schedule => parsed(scheduleSchema, v) ?? { days: [], rules: [] };
 
-const clearRequestSchema = z
-  .object({ requestedAt: instantSchema, sentAt: instantSchema, schedule: scheduleSchema })
-  .transform((v): ClearRequest => v);
+const eraseRequestSchema = z.object({ requestedAt: instantSchema, sentAt: instantSchema });
+const clearRequestSchema = eraseRequestSchema.extend({ schedule: scheduleSchema }).transform((v): ClearRequest => v);
 
+export const normalizeEraseRequest = (v: unknown): EraseRequest | null => parsed(eraseRequestSchema, v);
 export const normalizeClearRequest = (v: unknown) => parsed(clearRequestSchema, v);
 
 export function normalizeList<T>(raw: unknown, normalize: (v: unknown) => T | null): T[] | null {

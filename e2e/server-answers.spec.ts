@@ -128,6 +128,44 @@ test("apagar tudo pedido sem sinal dias antes apaga só o que existia no pedido"
   await expect(page.getByRole("link", { name: /Push/ })).toHaveCount(0);
 });
 
+test("retirar o consentimento sem sinal dias antes mantém o cardio registrado depois", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  await withDatabase(async (db) => {
+    await db.query(
+      `insert into cardio_sessions (user_id, id, created_at, speed_kmh, incline_pct, minutes, weight_kg, kcal, avg_hr) values
+         ($1, 'cardio-velho', now() - interval '3 days', 6, 0, 30, 70, 200, 120),
+         ($1, 'cardio-novo', now() - interval '1 day', 6, 0, 30, 70, 200, 120)`,
+      [owner],
+    );
+    await db.query(
+      `update user_settings set health_consent_at = now() - interval '3 days', cardio_profile = $2 where user_id = $1`,
+      [owner, { weightKg: 70, age: 30, sex: "female" }],
+    );
+  });
+
+  const state = () =>
+    withDatabase(async (db) => {
+      const { rows: cardio } = await db.query<{ id: string }>(`select id from cardio_sessions where user_id = $1`, [owner]);
+      const { rows } = await db.query<{ consent: boolean; profile: unknown }>(
+        `select health_consent_at is not null as consent, cardio_profile as profile from user_settings where user_id = $1`,
+        [owner],
+      );
+      return { cardio: cardio.map((row) => row.id), ...rows[0] };
+    });
+
+  await leaveQueue(page, owner, [{ method: "revokeHealthConsent", args: [Date.now() - 2 * DAY_MS] }]);
+  await expect.poll(() => queues(page)).toEqual([]);
+  await saved(page);
+  await expect(alert(page)).toHaveCount(0);
+  expect(await state()).toEqual({ cardio: ["cardio-novo"], consent: true, profile: null });
+
+  // pedido com sinal: apaga tudo na hora
+  await leaveQueue(page, owner, [{ method: "revokeHealthConsent", args: [Date.now()] }]);
+  await expect.poll(() => queues(page)).toEqual([]);
+  await saved(page);
+  expect(await state()).toEqual({ cardio: [], consent: false, profile: null });
+});
+
 test("passando do limite de gravações, a mudança espera e é salva depois", async ({ page, baseURL }) => {
   const owner = await openAccount(page, baseURL!);
   const key = writeLimitKey(owner);

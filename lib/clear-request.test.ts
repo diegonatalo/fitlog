@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLEAR_NOW_MS, clearCutoff, clearOlder, clearSchedule } from "@/lib/clear-request";
+import { CLEAR_NOW_MS, clearCutoff, clearOlder, clearSchedule, revokeOlder } from "@/lib/clear-request";
 import type { AppData } from "@/lib/schema";
 import type { Schedule, WorkoutSet } from "@/types";
 
@@ -9,21 +9,21 @@ const EMPTY: Schedule = { days: [], rules: [] };
 
 describe("clearCutoff", () => {
   it("um pedido que chega na hora apaga tudo", () => {
-    expect(clearCutoff({ requestedAt: NOW, sentAt: NOW + CLEAR_NOW_MS - 1, schedule: EMPTY }, NOW)).toBeNull();
+    expect(clearCutoff({ requestedAt: NOW, sentAt: NOW + CLEAR_NOW_MS - 1 }, NOW)).toBeNull();
   });
 
   it("um pedido que esperou vale para a hora em que foi feito", () => {
-    expect(clearCutoff({ requestedAt: NOW - 3 * DAY, sentAt: NOW, schedule: EMPTY }, NOW)).toBe(NOW - 3 * DAY);
+    expect(clearCutoff({ requestedAt: NOW - 3 * DAY, sentAt: NOW }, NOW)).toBe(NOW - 3 * DAY);
   });
 
   it("com o relógio do aparelho atrasado, a espera é descontada da hora do servidor", () => {
     const late = NOW - 30 * DAY;
-    expect(clearCutoff({ requestedAt: late - DAY, sentAt: late, schedule: EMPTY }, NOW)).toBe(NOW - DAY);
+    expect(clearCutoff({ requestedAt: late - DAY, sentAt: late }, NOW)).toBe(NOW - DAY);
   });
 
   it("com o relógio adiantado, sai também o que foi registrado nele antes do pedido", () => {
     const ahead = NOW + DAY;
-    expect(clearCutoff({ requestedAt: ahead - DAY / 2, sentAt: ahead, schedule: EMPTY }, NOW)).toBe(ahead - DAY / 2);
+    expect(clearCutoff({ requestedAt: ahead - DAY / 2, sentAt: ahead }, NOW)).toBe(ahead - DAY / 2);
   });
 });
 
@@ -112,5 +112,12 @@ describe("clearOlder", () => {
     const result = clearOlder({ ...data, cardioSessions: [cardio("c1", 1), cardio("c2", 11)] }, 10, EMPTY);
     expect(result.cardioSessions.map((c) => c.id)).toEqual(["c2"]);
     expect(result).toMatchObject({ healthConsentAt: 1, cardioProfile: null });
+  });
+
+  it("retirar o consentimento segue a mesma regra e só mexe nos dados de saúde", () => {
+    const mixed = { ...data, cardioSessions: [cardio("c1", 1), cardio("c2", 11)] };
+    expect(revokeOlder(mixed, 10)).toEqual({ ...data, cardioSessions: [cardio("c2", 11)], cardioProfile: null });
+    expect(revokeOlder(data, 10)).toEqual({ ...data, cardioSessions: [], cardioProfile: null, healthConsentAt: null });
+    expect(revokeOlder({ ...data, healthConsentAt: 11 }, 10)).toMatchObject({ healthConsentAt: 11, cardioProfile: profile });
   });
 });

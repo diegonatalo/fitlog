@@ -433,13 +433,16 @@ describe("useWorkoutStore: consentimento dos dados de saúde", () => {
       cardioSessions: [cardio],
       workouts: [workout],
     });
+    const askedAt = Date.now();
     act(() => store.current.revokeHealthConsent());
     expect(store.current.healthConsentAt).toBeNull();
     expect(store.current.cardioProfile).toBeNull();
     expect(store.current.cardioSessions).toEqual([]);
     expect(store.current.workouts).toEqual([workout]);
     await flush();
-    expect(persist.revokeHealthConsent).toHaveBeenCalledOnce();
+    // a hora do pedido vai junto: se ele esperar o sinal, o cardio registrado depois fica
+    expect(persist.revokeHealthConsent).toHaveBeenCalledExactlyOnceWith(expect.any(Number));
+    expect(vi.mocked(persist.revokeHealthConsent).mock.calls[0][0]).toBeGreaterThanOrEqual(askedAt);
   });
 });
 

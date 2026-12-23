@@ -1,4 +1,4 @@
-import { clearOlder } from "@/lib/clear-request";
+import { clearOlder, revokeOlder } from "@/lib/clear-request";
 import type { AppData } from "@/lib/schema";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import type { CardioProfile, CardioSession, Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
@@ -21,7 +21,8 @@ export type PendingOp =
   | { method: "saveCardioProfile"; args: [CardioProfile] | [CardioProfile, CardioProfile | undefined] }
   | { method: "saveRestSeconds"; args: [number] }
   | { method: "giveHealthConsent"; args: [number] }
-  | { method: "revokeHealthConsent"; args: [] }
+  /** Quando foi pedido (vazio nas filas das versões antigas: apaga tudo). */
+  | { method: "revokeHealthConsent"; args: [] | [number] }
   /** Quando foi pedido e a agenda daquela hora (vazio nas filas das versões antigas: apaga tudo). */
   | { method: "clearAllData"; args: [] | [number, Schedule] };
 
@@ -48,7 +49,7 @@ const VALID: Record<PendingOp["method"], (args: unknown[]) => boolean> = {
   saveCardioProfile: (a) => isRecord(a[0]),
   saveRestSeconds: (a) => typeof a[0] === "number" && Number.isFinite(a[0]),
   giveHealthConsent: (a) => typeof a[0] === "number" && Number.isFinite(a[0]),
-  revokeHealthConsent: () => true,
+  revokeHealthConsent: (a) => a.length === 0 || Number.isFinite(a[0]),
   clearAllData: (a) => a.length === 0 || (Number.isFinite(a[0]) && isSchedule(a[1])),
 };
 
@@ -108,7 +109,7 @@ export const applyPending = (data: AppData, ops: PendingOp[]): AppData =>
       case "giveHealthConsent":
         return { ...d, healthConsentAt: d.healthConsentAt ?? op.args[0] };
       case "revokeHealthConsent":
-        return { ...d, healthConsentAt: null, cardioProfile: null, cardioSessions: [] };
+        return revokeOlder(d, op.args[0] ?? Infinity);
       case "clearAllData":
         return clearOlder(d, op.args[0] ?? Infinity, op.args[1] ?? d.schedule);
     }

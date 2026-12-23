@@ -19,7 +19,7 @@ import {
   mergeWorkout,
   type SaveResult,
 } from "@/lib/merge";
-import { clearCutoff, clearSchedule } from "@/lib/clear-request";
+import { clearCutoff, clearSchedule, keepHealth } from "@/lib/clear-request";
 import { clampRest } from "@/lib/rest";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import {
@@ -27,6 +27,7 @@ import {
   normalizeCardioProfile,
   normalizeCardioSession,
   normalizeClearRequest,
+  normalizeEraseRequest,
   normalizeSchedule,
   normalizeSession,
   normalizeSet,
@@ -406,19 +407,44 @@ export async function giveHealthConsent(owner: unknown): Promise<SaveResult> {
   });
 }
 
-/** Retira a autorização e apaga na hora o perfil do cardio e todas as sessões de cardio. */
-export async function revokeHealthConsent(owner: unknown): Promise<SaveResult> {
+/** Se a conta tem algum cardio salvo. */
+async function hasCardio(tx: Tx, userId: string) {
+  const rows = await tx
+    .select({ id: cardioSessions.id })
+    .from(cardioSessions)
+    .where(eq(cardioSessions.userId, userId))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/**
+ * Retira a autorização e apaga o perfil do cardio e as sessões de cardio. Um pedido que
+ * esperou o sinal apaga só o que existia quando foi feito, como em `clearAllData`; sem o
+ * `input` (aba ou fila de uma versão antiga), apaga tudo.
+ */
+export async function revokeHealthConsent(owner: unknown, input?: unknown): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
-    await withAccountLock(userId, async (tx) => {
+    const request = input === undefined || input === null ? null : valid(normalizeEraseRequest(input));
+    const cutoff = request && clearCutoff(request, Date.now());
+    await withAccountLock(userId, async (tx, settings) => {
       const gone = await tx
         .delete(cardioSessions)
-        .where(eq(cardioSessions.userId, userId))
+        .where(
+          and(
+            eq(cardioSessions.userId, userId),
+            cutoff === null ? undefined : lte(cardioSessions.createdAt, new Date(cutoff)),
+          ),
+        )
         .returning({ id: cardioSessions.id });
       // um cardio antigo ainda na fila de outra aba não volta
       await bury(tx, userId, gone.map((row) => row.id));
       await tx
         .update(userSettings)
-        .set({ cardioProfile: null, healthConsentAt: null })
+        .set(
+          settings && cutoff !== null
+            ? keepHealth(settings, await hasCardio(tx, userId), cutoff)
+            : { cardioProfile: null, healthConsentAt: null },
+        )
         .where(eq(userSettings.userId, userId));
     });
   });
@@ -454,18 +480,11 @@ async function keepNewSettings(
       ),
     );
   if (!settings) return;
-  const consentIsNew = settings.healthConsentAt !== null && settings.healthConsentAt.getTime() > cutoff;
-  const [cardio] = await tx
-    .select({ id: cardioSessions.id })
-    .from(cardioSessions)
-    .where(eq(cardioSessions.userId, userId))
-    .limit(1);
   const left = await tx.select({ id: workouts.id }).from(workouts).where(eq(workouts.userId, userId));
   await tx
     .update(userSettings)
     .set({
-      cardioProfile: consentIsNew ? settings.cardioProfile : null,
-      healthConsentAt: consentIsNew || cardio ? settings.healthConsentAt : null,
+      ...keepHealth(settings, await hasCardio(tx, userId), cutoff),
       schedule: clearSchedule(before, normalizeSchedule(settings.schedule), left.map((w) => w.id)),
     })
     .where(eq(userSettings.userId, userId));
