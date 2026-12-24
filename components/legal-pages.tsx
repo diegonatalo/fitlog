@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-23";
+const UPDATED_AT = "2026-12-24";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -229,7 +229,7 @@ export const PrivacyPage = () => (
                 saúde. O banco fica na região de <strong>São Paulo</strong>, mas a empresa fica nos{" "}
                 <strong>Estados Unidos</strong> e pode tratar dados fora do Brasil, por exemplo em suporte e manutenção
                 (transferência internacional, LGPD, art. 33). O Neon guarda um histórico de recuperação do banco por
-                até 7 dias.
+                até 6 horas.
               </li>
               <li>
                 O <strong>Resend</strong>, que entrega os e-mails da conta: o link para confirmar o e-mail e o link
@@ -285,7 +285,7 @@ export const PrivacyPage = () => (
               dados&quot; espera a conexão voltar com o app aberto e apaga só o que existia na hora do pedido. &quot;Apagar todos os dados&quot; mantém
               só os identificadores do que foi apagado, sem o conteúdo (por cerca de 2 meses), e &quot;Excluir
               conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
-              por até 7 dias no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a
+              por até 6 horas no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a
               conta, mas sai sozinha em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
               ainda não tinham sido salvas e a cópia das telas do app; &quot;Apagar todos os dados&quot; também apaga
               essa cópia.
