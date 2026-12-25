@@ -121,7 +121,7 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
           maxLength={LIMITS.name}
           autoFocus
           placeholder="Ex: Treino A — Peito e Tríceps"
-          className="h-14 w-full rounded-2xl border border-field bg-card px-4 text-[17px] font-bold outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+          className="h-14 w-full rounded-2xl border border-field bg-card px-4 text-[17px] font-bold outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
 
@@ -199,7 +199,7 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar exercício..."
                 aria-label="Buscar exercício"
-                className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-4 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+                className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-4 text-base outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             <ul className="flex flex-col gap-2">

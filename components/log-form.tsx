@@ -120,7 +120,7 @@ export const LogForm = ({
         className={cn(
           "mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold transition-all font-stretch-semi-expanded disabled:cursor-not-allowed disabled:opacity-40",
           feedback === "record"
-            ? "bg-record text-black"
+            ? "bg-record text-record-foreground"
             : "bg-primary text-primary-foreground",
         )}
       >

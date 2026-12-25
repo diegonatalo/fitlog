@@ -25,6 +25,7 @@
   --color-ring: var(--ring);
 
   --color-record: var(--record);
+  --color-record-foreground: var(--record-foreground);
   /* verde legível como texto: o limão no escuro, um verde fechado no claro */
   --color-accent-text: var(--accent-text);
 
@@ -55,7 +56,9 @@
   --destructive: #b82f26;
   --destructive-foreground: #ffffff;
   --ring: #4d7c0f;
-  --record: #b45309;
+  /* 4,5:1 como texto, inclusive sobre o próprio tom translúcido dos selos */
+  --record: #9a4507;
+  --record-foreground: #ffffff;
   --accent-text: #3f6212;
 }
 
@@ -79,6 +82,7 @@
   --destructive-foreground: #1a0b09;
   --ring: #c6f24e;
   --record: #ffb547;
+  --record-foreground: #0b0d10;
   --accent-text: #c6f24e;
 }
 
