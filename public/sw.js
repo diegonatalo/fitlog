@@ -20,7 +20,7 @@ const KEPT_PAGE = "data-kept-page";
 const APP_HOME = "/app";
 const SIGN_IN = "/entrar";
 const CONFIRM_EMAIL = "/confirmar-email";
-const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png"];
+const SHELL = ["/", "/favicon.svg", "/icon-192.png"];
 
 const assetsIn = (html) => new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) ?? []);
 
@@ -122,9 +122,10 @@ const changesAccount = (url) =>
   url.pathname === SIGN_IN ||
   (url.pathname === CONFIRM_EMAIL && !url.searchParams.has("error"));
 
+// The manifest is left to the network: a cached one would hide its changes from the installed app.
 const isStatic = (url) =>
   url.pathname.startsWith("/_next/static/") ||
-  /\.(?:png|svg|ico|webp|webmanifest|woff2?)$/.test(url.pathname);
+  /\.(?:png|svg|ico|webp|woff2?)$/.test(url.pathname);
 
 const keep = (request, response) => {
   if (response.ok) {

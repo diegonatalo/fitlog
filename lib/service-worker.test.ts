@@ -87,6 +87,9 @@ const setup = () => {
     },
     install: () => dispatch("install"),
     visit: (path: string) => dispatch("fetch", { request: { method: "GET", mode: "navigate", url: ORIGIN + path } }),
+    /** Se o service worker responde a um arquivo do site; senão, o navegador vai à rede. */
+    answers: async (path: string) =>
+      (await dispatch("fetch", { request: { method: "GET", mode: "cors", url: ORIGIN + path } })) !== undefined,
     kept: () => [...(stores.get(APP_CACHE_NAME)?.keys() ?? [])].map((url) => new URL(url).pathname),
   };
 };
@@ -100,6 +103,13 @@ beforeEach(async () => {
   await sw.visit("/app");
   await sw.visit("/app/progresso");
   expect(sw.kept()).toEqual(["/app", "/app/progresso"]);
+});
+
+it("os arquivos fixos saem do cache, mas o manifesto vem sempre da rede", async () => {
+  sw.online(() => new Response("arquivo"));
+  expect(await sw.answers("/icon-192.png")).toBe(true);
+  // guardado, o app instalado nunca veria uma mudança nele
+  expect(await sw.answers("/manifest.webmanifest")).toBe(false);
 });
 
 describe("telas do app sem sinal", () => {
