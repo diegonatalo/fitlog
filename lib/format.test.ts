@@ -110,6 +110,8 @@ describe("carga", () => {
   it("formatSet inclui as repetições, exceto em exercícios de tempo", () => {
     expect(formatSet({ loadType: "weight", load: 40, reps: 12 })).toBe("40 kg × 12");
     expect(formatSet({ loadType: "time", load: 20, reps: 1 })).toBe("20 min");
+    expect(formatSet({ loadType: "time", load: 0.75, reps: 1 })).toBe("0:45 min");
+    expect(formatSet({ loadType: "time", load: 1 + 5 / 60, reps: 1 })).toBe("1:05 min");
   });
 });
 

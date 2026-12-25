@@ -62,6 +62,18 @@ describe("LogForm", () => {
     expect(screen.getByRole("button", { name: /salvar/i })).toBeDisabled();
   });
 
+  it("no tempo, registra 45 segundos sem conta e avisa o teto em minutos", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<LogForm equipments={["time"]} equipment="time" onEquipmentChange={() => {}} onSave={onSave} />);
+    await user.type(screen.getByLabelText("Segundos"), "45");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(onSave).toHaveBeenCalledWith(0.75, 1);
+    await user.type(screen.getByLabelText("Minutos"), "180");
+    expect(screen.getByRole("alert")).toHaveTextContent("Use no máximo 180 min.");
+    expect(screen.getByRole("button", { name: /salv/i })).toBeDisabled();
+  });
+
   it("anuncia a série salva numa região de status que já existia", async () => {
     const user = userEvent.setup();
     render(<Harness onSave={() => {}} />);

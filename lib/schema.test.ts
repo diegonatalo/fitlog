@@ -86,7 +86,9 @@ describe("normalizeSet", () => {
     expect(normalizeSet({ ...base, load: 1e300 })).toBeNull();
     expect(normalizeSet({ ...base, reps: 99_999_999_999 })).toBeNull();
     const plank = { ...base, exerciseId: "ex-prancha", equipment: "time", loadType: "time" };
+    // acima do teto da tela (180 min): as séries antigas continuam valendo ao carregar e sincronizar
     expect(normalizeSet({ ...plank, load: 86_400 })?.load).toBe(86_400);
+    expect(normalizeSet({ ...plank, load: 86_400 }, lenient)?.load).toBe(86_400);
     expect(normalizeSet({ ...plank, load: 86_401 })).toBeNull();
   });
 

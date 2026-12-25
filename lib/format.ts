@@ -76,6 +76,13 @@ export function formatNumber(value: number) {
   return numberFmt.format(value);
 }
 
+/** Minutes with seconds when they are not whole: "20", "0:45", "1:30". */
+function formatMinutes(minutes: number) {
+  const seconds = Math.round(Math.abs(minutes) * 60);
+  if (seconds % 60 === 0) return formatNumber(minutes);
+  return `${minutes < 0 ? "-" : ""}${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 /** The number and its unit, split so layouts can style them separately. */
 export function loadParts(loadType: LoadType, load: number) {
   const { unit } = loadTypeMeta(loadType);
@@ -84,7 +91,7 @@ export function loadParts(loadType: LoadType, load: number) {
       ? { value: "0", unit: "corporal" }
       : { value: `+${formatNumber(load)}`, unit };
   }
-  return { value: formatNumber(load), unit };
+  return { value: loadType === "time" ? formatMinutes(load) : formatNumber(load), unit };
 }
 
 export function formatLoad(loadType: LoadType, load: number) {
@@ -92,7 +99,7 @@ export function formatLoad(loadType: LoadType, load: number) {
   return `${value} ${unit}`;
 }
 
-/** "40 kg × 12", or just "20 min" for time-based sets. */
+/** "40 kg × 12", or just "20 min" ("0:45 min") for time-based sets. */
 export function formatSet(set: Pick<WorkoutSet, "loadType" | "load" | "reps">) {
   const load = formatLoad(set.loadType, set.load);
   return loadTypeMeta(set.loadType).hasReps ? `${load} × ${set.reps}` : load;
