@@ -74,6 +74,12 @@ describe("WorkoutForm (novo)", () => {
     expect(names.every((n) => n.toLowerCase().includes("supino"))).toBe(true);
   });
 
+  it("a busca não liga para acentos", async () => {
+    setup();
+    await userEvent.type(screen.getByLabelText("Buscar exercício"), "triceps");
+    expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(6);
+  });
+
   it("clicar de novo no exercício tira ele do treino", async () => {
     setup();
     const supino = libraryButton("Supino reto");

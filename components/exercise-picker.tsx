@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MagnifyingGlassIcon, PlusIcon } from "@phosphor-icons/react";
 import type { Exercise } from "@/types";
 import { MuscleBadge } from "@/components/muscle-badge";
-import { EXERCISES } from "@/lib/exercises";
+import { EXERCISES, matchesSearch } from "@/lib/exercises";
 
 type ExercisePickerProps = {
   /** os exercícios que já estão no treino, fora da lista */
@@ -25,8 +25,7 @@ export const ExercisePicker = ({ exclude, onPick }: ExercisePickerProps) => {
     if (opened) searchRef.current?.focus();
   }, [opened]);
 
-  const search = query.trim().toLowerCase();
-  const items = EXERCISES.filter((e) => !exclude.includes(e.id) && e.name.toLowerCase().includes(search)).sort(
+  const items = EXERCISES.filter((e) => !exclude.includes(e.id) && matchesSearch(e, query)).sort(
     (a, b) => a.name.localeCompare(b.name, "pt-BR"),
   );
 

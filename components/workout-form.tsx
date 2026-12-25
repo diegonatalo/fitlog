@@ -10,7 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { Navigate, useNavigate, useParams } from "@/lib/router";
 import { MuscleBadge } from "@/components/muscle-badge";
-import { EXERCISES, getExercise } from "@/lib/exercises";
+import { EXERCISES, getExercise, matchesSearch } from "@/lib/exercises";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
 import { LIMITS } from "@/lib/validation";
@@ -51,10 +51,9 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
     .filter((e): e is NonNullable<typeof e> => Boolean(e));
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return [...EXERCISES]
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
-      .filter((e) => (q ? e.name.toLowerCase().includes(q) : true));
+      .filter((e) => matchesSearch(e, query));
   }, [query]);
 
   const toggle = (exId: string) =>
