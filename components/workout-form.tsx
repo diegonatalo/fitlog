@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -14,7 +14,8 @@ import { EXERCISES, getExercise, matchesSearch } from "@/lib/exercises";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
 import { LIMITS } from "@/lib/validation";
-import { useStore } from "@/hooks/use-store";
+import { clearWorkoutDraft, readWorkoutDraft, writeWorkoutDraft, type DraftOf } from "@/lib/workout-draft";
+import { useAccount, useStore } from "@/hooks/use-store";
 
 export const WorkoutForm = () => {
   const store = useStore();
@@ -34,10 +35,20 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
   const editing = workoutId
     ? store.workouts.find((w) => w.id === workoutId)
     : undefined;
-  const [name, setName] = useState(editing?.name ?? "");
-  const [selected, setSelected] = useState<string[]>(
-    editing?.exerciseIds ?? [],
+  const account = useAccount();
+  // o que a pessoa mudou em relação ao que está salvo volta se a página recarregar
+  const draftOf = useMemo<DraftOf>(
+    () => ({
+      owner: account.id,
+      workoutId,
+      base: { name: editing?.name ?? "", exerciseIds: editing?.exerciseIds ?? [] },
+    }),
+    [account.id, workoutId, editing],
   );
+  const [initial] = useState(() => readWorkoutDraft(draftOf) ?? draftOf.base);
+  const [name, setName] = useState(initial.name);
+  const [selected, setSelected] = useState(initial.exerciseIds);
+  const saved = useRef(false);
   const [query, setQuery] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -60,6 +71,25 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
     setSelected((prev) =>
       prev.includes(exId) ? prev.filter((x) => x !== exId) : [...prev, exId],
     );
+
+  useEffect(() => {
+    if (!saved.current) writeWorkoutDraft(draftOf, { name, exerciseIds: selected });
+  }, [draftOf, name, selected]);
+
+  // Sair da tela pelo app descarta o rascunho. O Next guarda a tela escondida: voltando a ela,
+  // o que estava preenchido continua lá, menos depois de criar o treino, que recomeça do zero.
+  useLayoutEffect(
+    () => () => {
+      clearWorkoutDraft();
+      const created = saved.current && !workoutId;
+      saved.current = false;
+      if (!created) return;
+      setName("");
+      setSelected([]);
+      setQuery("");
+    },
+    [workoutId],
+  );
 
   useEffect(() => {
     const target = focusAfterRemove.current;
@@ -95,7 +125,10 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
   const canSave = name.trim().length > 0;
 
   const save = () => {
-    if (!canSave) return;
+    // um segundo toque antes de a tela trocar criaria o treino duas vezes
+    if (!canSave || saved.current) return;
+    saved.current = true;
+    clearWorkoutDraft();
     // drop ids of exercises that no longer exist
     const exerciseIds = selected.filter((exId) => getExercise(exId));
     if (editing) {

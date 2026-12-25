@@ -7,6 +7,7 @@ import { clearAppCache } from "@/hooks/use-app-cache";
 import { useAccount } from "@/hooks/use-store";
 import { clearPendingSaves } from "@/hooks/use-pending-storage";
 import { authClient } from "@/lib/auth-client";
+import { clearWorkoutDraft } from "@/lib/workout-draft";
 import { ACCOUNT_HEADER, NAME_MAX, deleteErrorMessage } from "@/lib/auth-form";
 
 /**
@@ -17,6 +18,7 @@ import { ACCOUNT_HEADER, NAME_MAX, deleteErrorMessage } from "@/lib/auth-form";
 // telas do app guardadas para abrir sem sinal (public/sw.js).
 const leave = async () => {
   clearPendingSaves();
+  clearWorkoutDraft();
   await clearAppCache();
   window.location.assign(new URL("/", window.location.origin));
 };

@@ -1,8 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Store } from "@/hooks/use-workout-store";
-import { StoreContext } from "@/hooks/use-store";
+import { AccountContext, StoreContext } from "@/hooks/use-store";
+import { WORKOUT_DRAFT_KEY } from "@/lib/storage";
 import type { Workout } from "@/types";
 
 const router = vi.hoisted(() => ({
@@ -19,18 +21,32 @@ import { WorkoutForm } from "./workout-form";
 
 const push: Workout = { id: "w1", name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"], createdAt: 1 };
 
-const setup = (workouts: Workout[] = []) => {
+const setup = (workouts: Workout[] = [], account = "ana") => {
   const store = {
     workouts,
     addWorkout: vi.fn((name: string, exerciseIds: string[]) => ({ id: "novo", name, exerciseIds, createdAt: 2 })),
     updateWorkout: vi.fn(),
   };
-  render(
-    <StoreContext value={store as unknown as Store}>
-      <WorkoutForm />
-    </StoreContext>,
+  // a tela escondida continua montada, como o Next faz ao navegar
+  const screenIn = (mode: "visible" | "hidden") => (
+    <AccountContext value={{ id: account, name: "Ana", email: "ana@exemplo.com" }}>
+      <StoreContext value={store as unknown as Store}>
+        <Activity mode={mode}>
+          <WorkoutForm />
+        </Activity>
+      </StoreContext>
+    </AccountContext>
   );
-  return store;
+  const { rerender } = render(screenIn("visible"));
+  return { ...store, show: (mode: "visible" | "hidden") => rerender(screenIn(mode)) };
+};
+
+/** Recarregar a página: a tela some sem se despedir, e o sessionStorage da aba continua. */
+const reload = (workouts: Workout[] = [], account?: string) => {
+  const kept = sessionStorage.getItem(WORKOUT_DRAFT_KEY);
+  cleanup();
+  if (kept) sessionStorage.setItem(WORKOUT_DRAFT_KEY, kept);
+  return setup(workouts, account);
 };
 
 /** Botão da biblioteca pelo nome exato do exercício (o nome acessível inclui o grupo muscular). */
@@ -42,6 +58,7 @@ const libraryButton = (name: string) =>
 beforeEach(() => {
   router.params = {};
   router.navigate.mockReset();
+  sessionStorage.clear();
 });
 
 describe("WorkoutForm (novo)", () => {
@@ -129,6 +146,70 @@ describe("WorkoutForm (foco e anúncios)", () => {
     editPush();
     await userEvent.click(screen.getByRole("button", { name: "Remover Supino reto" }));
     expect(screen.getByRole("button", { name: "Remover Crucifixo" })).toHaveFocus();
+  });
+});
+
+describe("WorkoutForm (rascunho)", () => {
+  const nameField = () => screen.getByLabelText("Nome do treino");
+
+  it("recarregar a página devolve o treino que estava sendo montado", async () => {
+    setup();
+    await userEvent.type(nameField(), "Peito");
+    await userEvent.click(libraryButton("Crucifixo"));
+    const store = reload();
+    expect(nameField()).toHaveValue("Peito");
+    await userEvent.click(screen.getByRole("button", { name: "Criar treino" }));
+    expect(store.addWorkout).toHaveBeenCalledWith("Peito", ["ex-crucifixo"]);
+    // salvo: nada volta
+    reload();
+    expect(nameField()).toHaveValue("");
+  });
+
+  it("não aparece para outra conta nem em outro treino", async () => {
+    setup();
+    await userEvent.type(nameField(), "Peito");
+    reload([], "bia");
+    expect(nameField()).toHaveValue("");
+
+    sessionStorage.clear();
+    reload();
+    await userEvent.type(nameField(), "Peito");
+    router.params = { id: "w1" };
+    reload([push]);
+    expect(nameField()).toHaveValue("Push");
+  });
+
+  it("na edição, volta sobre o treino em que foi feito, e não sobre um que mudou depois", async () => {
+    router.params = { id: "w1" };
+    setup([push]);
+    await userEvent.type(nameField(), " pesado");
+    reload([push]);
+    expect(nameField()).toHaveValue("Push pesado");
+    reload([{ ...push, exerciseIds: ["ex-voador"] }]);
+    expect(nameField()).toHaveValue("Push");
+    expect(screen.getByText("1 exercício")).toBeInTheDocument();
+  });
+
+  it("sair da tela pelo app descarta o rascunho, mas a tela guardada continua preenchida", async () => {
+    const { show } = setup();
+    await userEvent.type(nameField(), "Peito");
+    show("hidden");
+    expect(sessionStorage.getItem(WORKOUT_DRAFT_KEY)).toBeNull();
+    show("visible");
+    expect(nameField()).toHaveValue("Peito");
+  });
+
+  it("dois toques criam um treino só, e a tela guardada recomeça vazia", async () => {
+    const { addWorkout, show } = setup();
+    await userEvent.type(nameField(), "Peito");
+    await userEvent.dblClick(screen.getByRole("button", { name: "Criar treino" }));
+    expect(addWorkout).toHaveBeenCalledTimes(1);
+    show("hidden");
+    show("visible");
+    expect(nameField()).toHaveValue("");
+    await userEvent.type(nameField(), "Costas");
+    await userEvent.click(screen.getByRole("button", { name: "Criar treino" }));
+    expect(addWorkout).toHaveBeenLastCalledWith("Costas", []);
   });
 });
 
