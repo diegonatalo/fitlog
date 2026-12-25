@@ -81,7 +81,8 @@ export const sessionFromRow = (
   workoutId: r.workoutId,
   name: r.name,
   startedAt: ms(r.startedAt),
-  finishedAt: r.finishedAt ? ms(r.finishedAt) : null,
+  // as sessões antigas podem ter um término antes do início, que estragaria a duração média
+  finishedAt: r.finishedAt ? Math.max(ms(r.finishedAt), ms(r.startedAt)) : null,
   ...(r.note ? { note: r.note } : {}),
 });
 

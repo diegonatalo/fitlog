@@ -167,6 +167,12 @@ describe("normalizeSession", () => {
     });
   });
 
+  it("um término antes do início vira o próprio início", () => {
+    const startedAt = Date.UTC(2026, 0, 1, 10);
+    expect(normalizeSession({ id: "s", startedAt, finishedAt: startedAt - 3_600_000 })?.finishedAt).toBe(startedAt);
+    expect(normalizeSession({ id: "s", startedAt, finishedAt: startedAt + 60_000 })?.finishedAt).toBe(startedAt + 60_000);
+  });
+
   it("exige id e início", () => {
     expect(normalizeSession({ id: "s" })).toBeNull();
     expect(normalizeSession({ startedAt: 1 })).toBeNull();

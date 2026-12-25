@@ -166,7 +166,12 @@ export const sessionSchema = z
     finishedAt: instantSchema.nullable().catch(null),
     note: optionalText(LIMITS.sessionNote),
   })
-  .transform((v): WorkoutSession => v);
+  // o relógio do aparelho pode ter voltado durante o treino: o término nunca fica antes do
+  // início (ajustado, e não recusado, para a fila de um aparelho não perder o treino)
+  .transform((v): WorkoutSession => ({
+    ...v,
+    finishedAt: v.finishedAt === null ? null : Math.max(v.finishedAt, v.startedAt),
+  }));
 
 /**
  * Uma sessão na esteira, nas mesmas faixas da tela. As calorias são recalculadas aqui

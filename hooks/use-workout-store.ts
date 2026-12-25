@@ -376,7 +376,8 @@ export function useWorkoutStore(
       const current = sessions.find((s) => s.id === id);
       if (!current) return;
       flushNote();
-      const next: WorkoutSession = { ...current, finishedAt: Date.now() };
+      // with a clock that went back, the end is the start, never before it
+      const next: WorkoutSession = { ...current, finishedAt: Math.max(current.startedAt, Date.now()) };
       setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
       sync({ method: "saveSession", args: [next, current] });
     },

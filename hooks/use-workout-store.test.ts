@@ -214,6 +214,20 @@ describe("useWorkoutStore: sessões", () => {
     );
   });
 
+  it("com o relógio atrasado, finalizar ainda funciona, e o término é o início", async () => {
+    const startedAt = Date.now() + 3_600_000;
+    const { store, persist } = setup({
+      sessions: [{ id: "x", workoutId: null, name: "Treino livre", startedAt, finishedAt: null }],
+    });
+    act(() => store.current.finishSession("x"));
+    expect(store.current.activeSession).toBeNull();
+    await flush();
+    expect(persist.saveSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ finishedAt: startedAt }),
+      expect.objectContaining({ finishedAt: null }),
+    );
+  });
+
   it("anotar a sessão salva a nota", async () => {
     const { store, persist } = setup();
     let id = "";
