@@ -26,6 +26,7 @@
 │   ├── dashboard.ts  números da tela inicial
 │   ├── progress.ts   volume semanal, consistência e recordes recentes
 │   ├── workout-stats.ts  tempo médio, próximo dia na agenda e sessão anterior de cada treino
+│   ├── finish-time.ts  reabrir um treino recém-terminado e corrigir o término
 │   ├── workout-draft.ts  rascunho do treino que está sendo montado, guardado na aba
 │   ├── week.ts       a semana da tela inicial
 │   ├── cardio.ts     calorias, FC estimada, zonas, comparação e dicas da esteira
