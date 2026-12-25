@@ -131,6 +131,8 @@ export const workoutSessions = pgTable(
     name: text("name").notNull(),
     startedAt: at("started_at").notNull(),
     finishedAt: at("finished_at"),
+    /** the last reopening: an older end, still queued on another device, must not undo it (lib/merge.ts) */
+    reopenedAt: at("reopened_at"),
     note: text("note"),
   },
   // the app loads them newest first

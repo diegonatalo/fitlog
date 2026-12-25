@@ -164,6 +164,8 @@ export type WorkoutSession = {
   startedAt: number;
   /** null while the session is in progress */
   finishedAt: number | null;
+  /** last time the person reopened it after finishing; an end recorded before it no longer counts */
+  reopenedAt?: number;
   note?: string;
 };
 

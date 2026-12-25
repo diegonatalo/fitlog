@@ -33,14 +33,28 @@ export const mergeWorkout = (base: Workout | undefined, next: Workout, current: 
   return rest && { ...rest, exerciseIds };
 };
 
-/** Finishing what the other device already finished keeps the first time. */
+/**
+ * Finishing what the other device already finished keeps the first time, and reopening what it
+ * already reopened keeps its reopening. An end recorded before a reopening this screen had not
+ * seen (it waited in a queue without signal) does not finish the workout again: it is a conflict.
+ */
 export const mergeSession = (
   base: WorkoutSession | undefined,
   next: WorkoutSession,
   current: WorkoutSession | undefined,
 ): WorkoutSession | null => {
-  const finishedByBoth = base?.finishedAt === null && next.finishedAt !== null && current?.finishedAt != null;
-  return mergeRecord(base, finishedByBoth ? { ...next, finishedAt: current.finishedAt } : next, current);
+  if (!base || !current) return mergeRecord(base, next, current);
+  const finishing = base.finishedAt === null && next.finishedAt !== null;
+  const reopening = base.finishedAt !== null && next.finishedAt === null;
+  if (finishing && current.finishedAt !== null) {
+    return mergeRecord(base, { ...next, finishedAt: current.finishedAt }, current);
+  }
+  if (reopening && current.finishedAt === null) {
+    return mergeRecord(base, { ...next, reopenedAt: current.reopenedAt }, current);
+  }
+  const reopenedSince = current.reopenedAt !== undefined && current.reopenedAt !== base.reopenedAt;
+  if (finishing && reopenedSince && (next.finishedAt as number) <= (current.reopenedAt as number)) return null;
+  return mergeRecord(base, next, current);
 };
 
 /** An entry is its place in the calendar, and its value is the plan (setting it again makes a new id). */

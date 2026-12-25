@@ -164,6 +164,7 @@ export const sessionSchema = z
     name: nameSchema.catch("Treino livre"),
     startedAt: instantSchema,
     finishedAt: instantSchema.nullable().catch(null),
+    reopenedAt: instantSchema.optional().catch(undefined),
     note: optionalText(LIMITS.sessionNote),
   })
   // o relógio do aparelho pode ter voltado durante o treino: o término nunca fica antes do

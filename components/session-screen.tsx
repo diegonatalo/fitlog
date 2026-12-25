@@ -30,6 +30,7 @@ export const SessionScreen = () => {
   const navigate = useNavigate();
   const now = useNow(1000);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
   // ao abrir de novo (a página recarregou), o descanso da última série continua de onde estava
   const [restStartedAt, setRestStartedAt] = useState(() =>
     restToResume(store.setsBySession.get(id)?.at(-1)?.createdAt, store.restSeconds, readRestSkipped(), Date.now()),
@@ -84,6 +85,11 @@ export const SessionScreen = () => {
     store.finishSession(session.id);
     navigate(paths.sessionDetail(session.id), { replace: true });
   };
+  const askToFinish = () => (totalSets === 0 ? setConfirmEmpty(true) : finish());
+  const discard = () => {
+    store.removeSession(session.id);
+    navigate(paths.home, { replace: true });
+  };
 
   return (
     // telas largas: o exercício à esquerda; descanso, lista e observações à direita
@@ -104,7 +110,7 @@ export const SessionScreen = () => {
             {formatClock((now - session.startedAt) / 1000)}
           </p>
           <button
-            onClick={finish}
+            onClick={askToFinish}
             className="hidden h-13 items-center gap-2 rounded-2xl border-[1.5px] border-accent-text px-5 font-extrabold text-accent-text lg:flex"
           >
             <FlagIcon size={18} weight="bold" />
@@ -228,7 +234,7 @@ export const SessionScreen = () => {
       </div>
 
       <button
-        onClick={finish}
+        onClick={askToFinish}
         data-sticky-bottom
         className="sticky bottom-4 lg:hidden flex h-14 w-full items-center justify-center gap-2.5 rounded-[18px] border-[1.5px] border-accent-text bg-background text-base font-extrabold text-accent-text shadow-[0_12px_40px_rgb(0_0_0/0.4)] font-stretch-semi-expanded"
       >
@@ -249,12 +255,27 @@ export const SessionScreen = () => {
           description="As séries registradas nesta sessão serão apagadas e o treino não irá para o histórico."
           confirmLabel="Descartar"
           cancelLabel="Continuar treino"
-          onConfirm={() => {
-            store.removeSession(session.id);
-            navigate(paths.home, { replace: true });
-          }}
+          onConfirm={discard}
           onCancel={() => setConfirmDiscard(false)}
         />
+      )}
+      {confirmEmpty && (
+        <ConfirmDialog
+          title="Descartar o treino vazio?"
+          description="Nenhuma série foi registrada. Se você finalizar mesmo assim, ele conta como treino feito no histórico."
+          confirmLabel="Descartar"
+          cancelLabel="Continuar treino"
+          onConfirm={discard}
+          onCancel={() => setConfirmEmpty(false)}
+        >
+          <button
+            type="button"
+            onClick={finish}
+            className="h-13 w-full rounded-2xl border border-input font-bold hover:bg-muted"
+          >
+            Finalizar mesmo assim
+          </button>
+        </ConfirmDialog>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { cn } from "@/lib/cn";
 
 type ConfirmDialogProps = {
   title: string;
@@ -11,6 +12,8 @@ type ConfirmDialogProps = {
   /** Campos entre o texto e os botões (ex.: a senha para excluir a conta); Enter confirma. */
   children?: ReactNode;
   confirmDisabled?: boolean;
+  /** `false` quando confirmar não apaga nada: o botão fica na cor principal, não na de perigo. */
+  destructive?: boolean;
 };
 
 export const ConfirmDialog = ({
@@ -22,6 +25,7 @@ export const ConfirmDialog = ({
   onCancel,
   children,
   confirmDisabled = false,
+  destructive = true,
 }: ConfirmDialogProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, onCancel);
@@ -61,7 +65,10 @@ export const ConfirmDialog = ({
             <button
               type="submit"
               disabled={confirmDisabled}
-              className="h-13 flex-1 rounded-2xl bg-destructive font-extrabold text-destructive-foreground hover:opacity-90 disabled:opacity-50"
+              className={cn(
+                "h-13 flex-1 rounded-2xl font-extrabold hover:opacity-90 disabled:opacity-50",
+                destructive ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground",
+              )}
             >
               {confirmLabel}
             </button>

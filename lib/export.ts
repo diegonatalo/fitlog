@@ -17,7 +17,12 @@ export function buildExport(account: Account, data: AppData, now = Date.now()) {
     restSeconds: data.restSeconds,
     schedule: data.schedule,
     workouts: data.workouts.map((w) => ({ ...w, createdAt: iso(w.createdAt) })),
-    sessions: data.sessions.map((s) => ({ ...s, startedAt: iso(s.startedAt), finishedAt: iso(s.finishedAt) })),
+    sessions: data.sessions.map((s) => ({
+      ...s,
+      startedAt: iso(s.startedAt),
+      finishedAt: iso(s.finishedAt),
+      ...(s.reopenedAt !== undefined && { reopenedAt: iso(s.reopenedAt) }),
+    })),
     sets: data.sets.map((s) => ({ ...s, createdAt: iso(s.createdAt) })),
     cardioSessions: data.cardioSessions.map((c) => ({ ...c, createdAt: iso(c.createdAt) })),
   };

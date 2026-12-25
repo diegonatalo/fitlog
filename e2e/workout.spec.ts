@@ -75,6 +75,54 @@ test("o treino livre registra séries de exercícios escolhidos na hora", async 
   await expect(page.getByText("2 min").first()).toBeVisible();
 });
 
+test("um treino finalizado por engano é reaberto, continua e pode ter o término corrigido", async ({ page }) => {
+  await createWorkout(page, "Treino R", ["Supino reto"]);
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("60");
+  await page.getByRole("spinbutton", { name: "Repetições" }).fill("10");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+  await saved(page);
+
+  await page.getByRole("button", { name: "Reabrir treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(page);
+  // reaberto também no servidor, com a série que já tinha
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("65");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+  await expect(page.getByText("Série 2")).toBeVisible();
+
+  await page.getByRole("button", { name: "Corrigir término" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Corrigir término" });
+  await dialog.getByLabel("Término do treino").fill("2020-01-01T10:00");
+  await dialog.getByRole("button", { name: "Salvar" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("não pode ser antes do início");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await saved(page);
+  await page.reload();
+  await expect(page.getByText("Série 2")).toBeVisible();
+});
+
+test("finalizar sem nenhuma série oferece descartar", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+  await expect(page).toHaveURL("/app");
+  await saved(page);
+  await page.goto("/app/historico");
+  await expect(page.getByText("Nenhum treino concluído")).toBeVisible();
+});
+
 test("a observação do treino junta as teclas num salvamento e não se perde ao recarregar", async ({ page }) => {
   await page.goto("/app");
   await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();

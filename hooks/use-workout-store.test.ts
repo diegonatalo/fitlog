@@ -228,6 +228,49 @@ describe("useWorkoutStore: sessões", () => {
     );
   });
 
+  it("reabrir devolve a sessão ao andamento com as mesmas séries, e salva", async () => {
+    const { store, persist } = setup();
+    let id = "";
+    act(() => {
+      id = store.current.startSession(null).id;
+    });
+    act(() => {
+      store.current.addSet("supino-reto", "barbell", "weight", 40, 10, id);
+    });
+    act(() => store.current.finishSession(id));
+    act(() => store.current.reopenSession(id));
+    expect(store.current.activeSession?.id).toBe(id);
+    expect(store.current.setsBySession.get(id)).toHaveLength(1);
+    await flush();
+    expect(persist.saveSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id, finishedAt: null, reopenedAt: expect.any(Number) }),
+      expect.objectContaining({ id, finishedAt: expect.any(Number) }),
+    );
+  });
+
+  it("não reabre com outra sessão em andamento", async () => {
+    const { store, persist } = setup({
+      sessions: [
+        { id: "aberta", workoutId: null, name: "Outra", startedAt: 5, finishedAt: null },
+        { id: "x", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: 2 },
+      ],
+    });
+    act(() => store.current.reopenSession("x"));
+    expect(store.current.activeSession?.id).toBe("aberta");
+    await flush();
+    expect(persist.saveSession).not.toHaveBeenCalled();
+  });
+
+  it("corrigir o término salva o novo horário, nunca antes do início", async () => {
+    const { store } = setup({
+      sessions: [{ id: "x", workoutId: null, name: "Treino livre", startedAt: 100, finishedAt: 900 }],
+    });
+    act(() => store.current.finishSession("x", 300));
+    expect(store.current.finishedSessions[0].finishedAt).toBe(300);
+    act(() => store.current.finishSession("x", 50));
+    expect(store.current.finishedSessions[0].finishedAt).toBe(100);
+  });
+
   it("anotar a sessão salva a nota", async () => {
     const { store, persist } = setup();
     let id = "";
@@ -360,6 +403,21 @@ describe("useWorkoutStore: sessão recusada", () => {
     expect(store.current.sets).toHaveLength(1);
     expect(store.current.sets[0].sessionId).toBeUndefined();
     expect(store.current.setsByExercise.get("supino-reto")).toHaveLength(1);
+  });
+
+  it("a reabertura recusada volta a mostrar a sessão terminada, com as séries", async () => {
+    const { store, persist } = setup({
+      sessions: [{ id: "x", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: 2 }],
+      sets: [{ id: "a", exerciseId: "supino-reto", sessionId: "x", loadType: "weight", load: 40, reps: 10, createdAt: 1 }],
+    });
+    vi.mocked(persist.saveSession).mockResolvedValueOnce("conflict");
+    act(() => store.current.reopenSession("x"));
+    await flush();
+    expect(store.current.activeSession).toBeNull();
+    expect(store.current.finishedSessions[0]).toMatchObject({ id: "x", finishedAt: 2 });
+    expect(store.current.setsBySession.get("x")).toHaveLength(1);
+    expect(store.current.syncConflict).toBe(true);
+    expect(store.current.sessionRefused).toBe(false);
   });
 
   it("o conflito de uma edição da sessão não a tira da tela", async () => {

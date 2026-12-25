@@ -60,7 +60,7 @@ describe("sessões", () => {
   });
 
   it("finalizadas e com nota vão e voltam iguais", () => {
-    const session: WorkoutSession = { id: "x", workoutId: "w", name: "Push", startedAt: 10, finishedAt: 20, note: "ok" };
+    const session: WorkoutSession = { id: "x", workoutId: "w", name: "Push", startedAt: 10, finishedAt: 20, reopenedAt: 15, note: "ok" };
     expect(roundTrip(sessionToRow, sessionFromRow, session)).toEqual(session);
   });
 });

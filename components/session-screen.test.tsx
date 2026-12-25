@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StoreContext } from "@/hooks/use-store";
@@ -116,6 +116,37 @@ describe("SessionScreen: descanso", () => {
     expect(timer()).toBeNull();
     await again.click(screen.getByRole("button", { name: "Salvar" }));
     expect(timer()).toBeInTheDocument();
+  });
+});
+
+describe("SessionScreen: finalizar", () => {
+  const live = () => screen.queryByText(/Ao vivo/);
+  const finishButton = () => screen.getAllByRole("button", { name: "Finalizar treino" })[0];
+
+  it("sem nenhuma série, pergunta se quer descartar", async () => {
+    const user = await open(data());
+    await user.click(finishButton());
+    const dialog = screen.getByRole("alertdialog", { name: "Descartar o treino vazio?" });
+    await user.click(within(dialog).getByRole("button", { name: "Continuar treino" }));
+    expect(live()).toBeInTheDocument();
+
+    await user.click(finishButton());
+    await user.click(screen.getByRole("button", { name: "Descartar" }));
+    expect(live()).toBeNull();
+  });
+
+  it("sem séries, ainda dá para finalizar", async () => {
+    const user = await open(data());
+    await user.click(finishButton());
+    await user.click(screen.getByRole("button", { name: "Finalizar mesmo assim" }));
+    expect(live()).toBeNull();
+  });
+
+  it("com séries, finaliza direto", async () => {
+    const user = await open(data({ sets: [set("a", "ex-supino-reto", 2)] }));
+    await user.click(finishButton());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(live()).toBeNull();
   });
 });
 

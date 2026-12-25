@@ -64,7 +64,8 @@ export type Persistence = {
  * (STALE_CREATE_MS), `syncFull` when the account reached its record limit, and
  * `syncInvalid` when the server refused a change. `sessionRefused` turns on when
  * a session started here was refused because another device already has one open:
- * it leaves the screen, and its sets stay without a session, as on the server.
+ * it leaves the screen, and its sets stay without a session, as on the server. A refused
+ * reopening shows the session finished again, with `syncConflict`.
  */
 /**
  * Where the changes not saved yet are kept between visits (the browser, in the app):
@@ -131,9 +132,16 @@ export function useWorkoutStore(
       onResult: (op, result) => {
         // also after a wait: a screen opened meanwhile was kept with the old data
         if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
-        // only a new session is refused for being the second one open (or for having been deleted)
-        if (result !== "conflict" || op.method !== "saveSession" || op.args.length !== 1) return;
-        const { id } = op.args[0];
+        if (result !== "conflict" || op.method !== "saveSession") return;
+        const [{ id, finishedAt }, before] = op.args;
+        if (before) {
+          // a refused reopening (another session is open elsewhere): it is still finished, as on the server
+          if (finishedAt !== null || before.finishedAt === null) return;
+          const { finishedAt: end, reopenedAt } = before;
+          setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, finishedAt: end, reopenedAt } : s)));
+          return;
+        }
+        // a new session is refused for being the second one open (or for having been deleted)
         setSessions((prev) => prev.filter((s) => s.id !== id));
         setSets((prev) => prev.map((s) => (s.sessionId === id ? { ...s, sessionId: undefined } : s)));
         setSessionRefused(true);
@@ -371,17 +379,34 @@ export function useWorkoutStore(
     [activeSession, sync],
   );
 
-  const finishSession = useCallback(
-    (id: string) => {
+  /** Changes the session's times and saves them now. */
+  const saveTimes = useCallback(
+    (id: string, change: (current: WorkoutSession) => Pick<WorkoutSession, "finishedAt" | "reopenedAt">) => {
       const current = sessions.find((s) => s.id === id);
       if (!current) return;
       flushNote();
-      // with a clock that went back, the end is the start, never before it
-      const next: WorkoutSession = { ...current, finishedAt: Math.max(current.startedAt, Date.now()) };
+      const next: WorkoutSession = { ...current, ...change(current) };
       setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
       sync({ method: "saveSession", args: [next, current] });
     },
     [sessions, flushNote, sync],
+  );
+
+  /** Ends the session now, or at `at` (correcting the time). With a clock that went back, the end is the start. */
+  const finishSession = useCallback(
+    (id: string, at?: number) =>
+      saveTimes(id, ({ startedAt }) => ({ finishedAt: Math.max(startedAt, at ?? Date.now()) })),
+    [saveTimes],
+  );
+
+  /** Puts a finished session back in progress; not while another one is, as only one can run at a time. */
+  const reopenSession = useCallback(
+    (id: string) => {
+      if (activeSession) return;
+      // never before the end being undone, even with a clock that went back
+      saveTimes(id, ({ finishedAt }) => ({ finishedAt: null, reopenedAt: Math.max(finishedAt ?? 0, Date.now()) }));
+    },
+    [activeSession, saveTimes],
   );
 
   /** Saved after a pause (NOTE_DELAY_MS), not at each key. */
@@ -536,6 +561,7 @@ export function useWorkoutStore(
     removeWorkout,
     startSession,
     finishSession,
+    reopenSession,
     updateSession,
     removeSession,
     clearAll,
