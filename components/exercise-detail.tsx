@@ -7,7 +7,7 @@ import { paths } from "@/lib/paths";
 import { getExercise, setsForEquipment } from "@/lib/exercises";
 import { TrophyIcon } from "@phosphor-icons/react";
 import { formatLoad, loadParts, relativeDay } from "@/lib/format";
-import { bestOneRepMax, bestSet, dailyBest, isNewRecord } from "@/lib/stats";
+import { ONE_REP_MAX_REPS, bestOneRepMax, bestSet, dailyBest, isNewRecord } from "@/lib/stats";
 import { dateKey } from "@/lib/dates";
 import { useStore } from "@/hooks/use-store";
 import { useEquipmentChoice } from "@/hooks/use-equipment-choice";
@@ -76,8 +76,11 @@ const ExerciseDetailBody = ({ exerciseId }: { exerciseId: string }) => {
                 </span>
               )}
             </p>
-            {oneRepMax !== null && (
-              <p className="font-mono text-xs text-muted-foreground">1RM estimado {formatLoad("weight", oneRepMax)}</p>
+            {loadType === "weight" && best && (
+              <p className="text-xs text-muted-foreground">
+                <span className="font-mono">1RM estimado {oneRepMax === null ? "—" : formatLoad("weight", oneRepMax)}</span>
+                <span className="block">só séries de até {ONE_REP_MAX_REPS} repetições</span>
+              </p>
             )}
           </div>
           {best && <span className="pt-0.5 text-xs text-muted-foreground">{relativeDay(best.createdAt).toLowerCase()}</span>}

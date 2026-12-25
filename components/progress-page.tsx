@@ -90,6 +90,10 @@ export const ProgressPage = () => {
             </p>
           )}
         </div>
+        <p className="mt-2 text-[13px] text-muted-foreground text-pretty">
+          Só séries em kg: placas, peso corporal e tempo não entram.
+          {data.delta !== null && " A variação compara com a semana passada até o mesmo dia."}
+        </p>
         <ol aria-label="Volume por semana" className="mt-5 grid h-36 grid-cols-8 items-end gap-2 lg:h-56 lg:gap-3.5">
           {data.volume.map((w, i) => {
             const current = i === data.volume.length - 1;

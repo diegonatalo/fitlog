@@ -219,6 +219,7 @@ export const HomePage = () => {
                   {volumeDelta >= 0 ? "▲" : "▼"} {Math.abs(volumeDelta)}% vs 7 dias anteriores
                 </p>
               )}
+              <p className="text-[13px] text-muted-foreground">só séries em kg</p>
             </Stat>
             <Stat label="Recordes · 30 dias">
               <p className="flex items-center gap-2 font-mono text-3xl leading-none font-bold">
