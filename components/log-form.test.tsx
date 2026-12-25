@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Equipment } from "@/types";
 import { LogForm } from "@/components/log-form";
@@ -71,6 +71,29 @@ describe("LogForm", () => {
     await user.type(screen.getByLabelText("Repetições"), "8");
     await user.click(screen.getByRole("button", { name: /salvar/i }));
     expect(status).toHaveTextContent("Série salva.");
+  });
+
+  it("um segundo toque logo depois não grava a mesma série de novo", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<Harness onSave={onSave} />);
+    await user.type(screen.getByLabelText("Peso (kg)"), "40");
+    await user.type(screen.getByLabelText("Repetições"), "8");
+    const save = screen.getByRole("button", { name: "Salvar" });
+    await user.dblClick(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(save).toHaveFocus();
+    expect(save).toHaveAttribute("aria-disabled", "true");
+
+    // passado o retorno, a mesma série pode ser feita de novo
+    await waitFor(() => expect(save).toHaveTextContent("Salvar"), { timeout: 2500 });
+    await user.click(save);
+    expect(onSave).toHaveBeenCalledTimes(2);
+
+    // e outra carga vale na hora, sem esperar
+    await user.click(screen.getByRole("button", { name: "Aumentar Peso (kg)" }));
+    await user.click(save);
+    expect(onSave).toHaveBeenCalledTimes(3);
   });
 
   it("o equipamento é um radiogroup: um Tab só e setas para trocar", async () => {
