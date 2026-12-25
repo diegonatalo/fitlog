@@ -6,7 +6,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const UPDATED_AT = "2026-12-24";
+const PRIVACY_UPDATED_AT = "2026-12-25";
+const TERMS_UPDATED_AT = "2026-12-24";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -46,7 +47,7 @@ export const PrivacyPage = () => (
       header={<Header />}
       title="Privacidade"
       summary="O FitLog guarda seus treinos na sua conta, num banco de dados, para você acessar de qualquer aparelho. Esta página diz o que é guardado, para quê, por quanto tempo, quem consegue ler e como apagar."
-      updatedAt={UPDATED_AT}
+      updatedAt={PRIVACY_UPDATED_AT}
       sections={[
         {
           id: "responsavel",
@@ -74,19 +75,19 @@ export const PrivacyPage = () => (
                   data="Cadastro que nunca confirmou o e-mail"
                   purpose="deixar você confirmar depois."
                   basis="execução de contrato"
-                  keep="apagado automaticamente 7 dias depois do cadastro"
+                  keep="7 dias depois do cadastro, e então sai na limpeza automática, explicada abaixo"
                 />
                 <Item
                   data="Endereço IP e navegador de cada sessão"
                   purpose="manter você conectado."
                   basis="legítimo interesse (segurança)"
-                  keep="até você sair ou até 30 dias sem uso; a sessão vencida é apagada automaticamente"
+                  keep="até você sair ou até 30 dias sem uso; a sessão vencida sai na limpeza automática"
                 />
                 <Item
                   data="Contagem de tentativas de login, cadastro e envio de e-mail, com o IP e, nos envios, um código derivado do e-mail (hash)"
                   purpose="limitar tentativas e evitar abusos. O código só serve para contar os envios a um mesmo endereço: o e-mail em si não fica nessa contagem."
                   basis="legítimo interesse (segurança)"
-                  keep="apagada automaticamente 1 dia depois da última tentativa"
+                  keep="1 dia depois da última tentativa, e então sai na limpeza automática"
                 />
                 <Item
                   data="Contagem de gravações da conta"
@@ -98,7 +99,7 @@ export const PrivacyPage = () => (
                   data="Links de confirmar o e-mail e de trocar a senha"
                   purpose="confirmar que o e-mail é seu."
                   basis="execução de contrato"
-                  keep="vencem em 24 horas (confirmação) ou 1 hora (senha) e são apagados automaticamente depois disso"
+                  keep="vencem em 24 horas (confirmação) ou 1 hora (senha) e saem na limpeza automática depois disso"
                 />
                 <Item
                   data="Seus treinos, a agenda da semana, as séries (carga e repetições), o histórico das sessões e o tempo de descanso"
@@ -116,9 +117,14 @@ export const PrivacyPage = () => (
                   data="Identificador e data do que você apagou, sem o conteúdo"
                   purpose="uma mudança antiga que ainda estava a caminho (de uma aba ou de um aparelho sem sinal) não trazer o registro de volta."
                   basis="execução de contrato"
-                  keep="cerca de 2 meses, apagados automaticamente"
+                  keep="cerca de 2 meses, e então sai na próxima vez que alguém abrir o app"
                 />
               </ul>
+              <p>
+                <strong>Limpeza automática:</strong> roda quando alguém entra na conta, seja quem for, no máximo uma vez
+                por hora. O que passou do prazo é apagado nela: em geral, no primeiro login de qualquer pessoa depois do
+                prazo, e não no minuto em que ele termina.
+              </p>
               <p>
                 Esses dados ficam num banco de dados Postgres, ligados à sua conta, e só são usados para o app funcionar.
                 Nunca vão para propaganda nem para estatísticas. Não pedimos CPF nem outros dados sensíveis além dos de
@@ -289,7 +295,7 @@ export const PrivacyPage = () => (
               só os identificadores do que foi apagado, sem o conteúdo (por cerca de 2 meses), e &quot;Excluir
               conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
               por até 6 horas no histórico de recuperação do Neon. A contagem de tentativas por IP e a de envios por e-mail
-              não são apagadas com a conta, mas saem sozinhas em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
+              não são apagadas com a conta, mas saem na limpeza automática, 1 dia depois da última tentativa. Sair ou excluir a conta também apaga deste navegador as mudanças que
               ainda não tinham sido salvas e a cópia das telas do app; &quot;Apagar todos os dados&quot; também apaga
               essa cópia.
             </p>
@@ -320,7 +326,7 @@ export const TermsPage = () => (
       header={<Header />}
       title="Termos de uso"
       summary="As regras para usar o FitLog. Ao usar o app, você concorda com elas."
-      updatedAt={UPDATED_AT}
+      updatedAt={TERMS_UPDATED_AT}
       sections={[
         {
           id: "o-que-e",
