@@ -216,7 +216,7 @@ export const HomePage = () => {
               </p>
               {volumeDelta !== null && (
                 <p className="text-[13px] font-semibold text-accent-text">
-                  {volumeDelta >= 0 ? "▲" : "▼"} {Math.abs(volumeDelta)}% vs semana passada
+                  {volumeDelta >= 0 ? "▲" : "▼"} {Math.abs(volumeDelta)}% vs 7 dias anteriores
                 </p>
               )}
             </Stat>

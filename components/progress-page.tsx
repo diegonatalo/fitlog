@@ -53,7 +53,7 @@ export const ProgressPage = () => {
     return {
       volume,
       total: volume.reduce((n, w) => n + w.volume, 0),
-      delta: weekOverWeek(volume),
+      delta: weekOverWeek(store.sets, today),
       grid: consistencyGrid(trained, today, GRID_WEEKS),
       streak: weekStreak(trained, today),
       records: recentRecords(store.sets, 5).map((r) => ({ ...r, before: previousBest(store.sets, r) })),
@@ -86,7 +86,7 @@ export const ProgressPage = () => {
               )}
             >
               {data.delta >= 0 ? "▲" : "▼"} {Math.abs(data.delta)}%
-              <span className="sr-only"> em relação à semana passada</span>
+              <span className="sr-only"> em relação à semana passada até o mesmo dia</span>
             </p>
           )}
         </div>

@@ -1,11 +1,8 @@
 import type { WorkoutSession, WorkoutSet } from "@/types";
-import { addDays, dateKey, weekdayOf } from "./dates";
+import { addDays, dateKey, weekStart } from "./dates";
 import { recordIdsByExercise } from "./stats";
 
 const dayOf = (ts: number) => dateKey(new Date(ts));
-
-/** Domingo da semana de `key`, como na agenda. */
-export const weekStart = (key: string) => addDays(key, -weekdayOf(key));
 
 export type WeekVolume = { start: string; volume: number };
 
@@ -30,18 +27,27 @@ export function weeklyVolume(sets: WorkoutSet[], today: string, weeks: number): 
   return result;
 }
 
-/** Variação da semana atual sobre a anterior, em %; null sem base de comparação. */
-export function weekOverWeek(weeks: WeekVolume[]): number | null {
-  if (weeks.length < 2) return null;
-  const prev = weeks[weeks.length - 2].volume;
-  const last = weeks[weeks.length - 1].volume;
+/**
+ * Variação do volume da semana atual, até hoje, sobre o mesmo trecho da anterior (da segunda
+ * até o mesmo dia da semana), em %; null sem base de comparação.
+ */
+export function weekOverWeek(sets: WorkoutSet[], today: string): number | null {
+  const volumeBetween = (from: string, to: string) =>
+    sets.reduce((sum, s) => {
+      if (s.loadType !== "weight") return sum;
+      const day = dayOf(s.createdAt);
+      return day >= from && day <= to ? sum + s.load * s.reps : sum;
+    }, 0);
+  const monday = weekStart(today);
+  const prev = volumeBetween(addDays(monday, -7), addDays(today, -7));
   if (prev === 0) return null;
+  const last = volumeBetween(monday, today);
   return Math.round(((last - prev) / prev) * 100);
 }
 
 export type ConsistencyDay = { key: string; trained: boolean; future: boolean };
 
-/** As últimas `weeks` semanas, uma coluna por semana, de domingo a sábado. */
+/** As últimas `weeks` semanas, uma coluna por semana, de segunda a domingo. */
 export function consistencyGrid(trainedDays: ReadonlySet<string>, today: string, weeks: number): ConsistencyDay[][] {
   const current = weekStart(today);
   return Array.from({ length: weeks }, (_, w) => {
