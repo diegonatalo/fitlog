@@ -199,10 +199,12 @@ test.describe("320 px, logado", () => {
 
 test.describe("320 px, com dados", () => {
   test.use({ viewport: { width: 320, height: 640 } });
-  test("telas com recorde, histórico e cardio não rolam para o lado", async ({ page }) => {
+  test("telas com recorde, histórico e cardio não rolam para o lado nem têm violações", async ({ page }) => {
     test.slow();
     await visitFilled(page, async (heading) => {
       await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      // o que só rola em tela estreita (a tabela do cardio) precisa funcionar pelo teclado
+      await expectNoA11yViolations(page);
       await expectNoHorizontalScroll(page);
     });
   });
