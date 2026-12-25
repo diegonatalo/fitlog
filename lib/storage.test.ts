@@ -1,11 +1,23 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APP_CACHE_NAME, PENDING_SAVES_KEY, TAB_ID_KEY, THEME_KEY, pendingSavesKey, pendingSavesTab, uid } from "@/lib/storage";
+import {
+  APP_CACHE_NAME,
+  PENDING_SAVES_KEY,
+  REST_SKIPPED_KEY,
+  TAB_ID_KEY,
+  THEME_KEY,
+  WORKOUT_DRAFT_KEY,
+  pendingSavesKey,
+  pendingSavesTab,
+  uid,
+} from "@/lib/storage";
 
 describe("chaves", () => {
   it("seguem o formato <projeto>:<nome>:v1", () => {
-    for (const key of [THEME_KEY, PENDING_SAVES_KEY, TAB_ID_KEY]) expect(key).toMatch(/^fitlog:[a-z-]+:v1$/);
+    for (const key of [THEME_KEY, PENDING_SAVES_KEY, TAB_ID_KEY, WORKOUT_DRAFT_KEY, REST_SKIPPED_KEY]) {
+      expect(key).toMatch(/^fitlog:[a-z-]+:v1$/);
+    }
   });
 });
 
