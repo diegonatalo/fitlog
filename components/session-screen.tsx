@@ -8,6 +8,7 @@ import { equipmentMeta } from "@/types";
 import { getExercise, setsForEquipment } from "@/lib/exercises";
 import { paths } from "@/lib/paths";
 import { formatClock, formatSet } from "@/lib/format";
+import { readRestSkipped, restToResume, saveRestSkipped } from "@/lib/rest";
 import { previousSessionSets } from "@/lib/workout-stats";
 import { isNewRecord } from "@/lib/stats";
 import { LIMITS } from "@/lib/validation";
@@ -19,7 +20,7 @@ import { RestTimer } from "@/components/rest-timer";
 import { SessionExerciseCard } from "@/components/session-exercise-card";
 import { cn } from "@/lib/cn";
 
-// só chamada ao salvar uma série (num evento), nunca durante a renderização
+// só chamada num evento (salvar uma série, pular o descanso), nunca durante a renderização
 const nowMs = () => Date.now();
 
 export const SessionScreen = () => {
@@ -29,7 +30,14 @@ export const SessionScreen = () => {
   const navigate = useNavigate();
   const now = useNow(1000);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [restStartedAt, setRestStartedAt] = useState<number | null>(null);
+  // ao abrir de novo (a página recarregou), o descanso da última série continua de onde estava
+  const [restStartedAt, setRestStartedAt] = useState(() =>
+    restToResume(store.setsBySession.get(id)?.at(-1)?.createdAt, store.restSeconds, readRestSkipped(), Date.now()),
+  );
+  const dismissRest = () => {
+    saveRestSkipped(nowMs());
+    setRestStartedAt(null);
+  };
   // o exercício aberto; sem escolha, o primeiro que ainda não tem série
   const [chosenId, setChosenId] = useState<string | null>(null);
   // ao abrir outro exercício pela lista, o foco vai para o nome dele (o botão da lista some)
@@ -130,7 +138,7 @@ export const SessionScreen = () => {
           startedAt={restStartedAt}
           duration={store.restSeconds}
           onDurationChange={store.setRestSeconds}
-          onDismiss={() => setRestStartedAt(null)}
+          onDismiss={dismissRest}
         />
         </div>
       )}
@@ -215,7 +223,7 @@ export const SessionScreen = () => {
           rows={2}
           maxLength={LIMITS.sessionNote}
           placeholder="Como foi o treino? Ritmo, cargas, o que ajustar..."
-          className="w-full resize-none rounded-2xl border border-field bg-card px-4 py-3 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+          className="w-full resize-none rounded-2xl border border-field bg-card px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
 

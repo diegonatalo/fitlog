@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -10,11 +10,12 @@ import {
 } from "@phosphor-icons/react";
 import { Navigate, useNavigate, useParams } from "@/lib/router";
 import { MuscleBadge } from "@/components/muscle-badge";
-import { EXERCISES, getExercise } from "@/lib/exercises";
+import { EXERCISES, getExercise, matchesSearch } from "@/lib/exercises";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
 import { LIMITS } from "@/lib/validation";
-import { useStore } from "@/hooks/use-store";
+import { clearWorkoutDraft, readWorkoutDraft, writeWorkoutDraft, type DraftOf } from "@/lib/workout-draft";
+import { useAccount, useStore } from "@/hooks/use-store";
 
 export const WorkoutForm = () => {
   const store = useStore();
@@ -34,10 +35,20 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
   const editing = workoutId
     ? store.workouts.find((w) => w.id === workoutId)
     : undefined;
-  const [name, setName] = useState(editing?.name ?? "");
-  const [selected, setSelected] = useState<string[]>(
-    editing?.exerciseIds ?? [],
+  const account = useAccount();
+  // o que a pessoa mudou em relação ao que está salvo volta se a página recarregar
+  const draftOf = useMemo<DraftOf>(
+    () => ({
+      owner: account.id,
+      workoutId,
+      base: { name: editing?.name ?? "", exerciseIds: editing?.exerciseIds ?? [] },
+    }),
+    [account.id, workoutId, editing],
   );
+  const [initial] = useState(() => readWorkoutDraft(draftOf) ?? draftOf.base);
+  const [name, setName] = useState(initial.name);
+  const [selected, setSelected] = useState(initial.exerciseIds);
+  const saved = useRef(false);
   const [query, setQuery] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const removeButtons = useRef(new Map<string, HTMLButtonElement>());
@@ -51,16 +62,34 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
     .filter((e): e is NonNullable<typeof e> => Boolean(e));
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return [...EXERCISES]
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
-      .filter((e) => (q ? e.name.toLowerCase().includes(q) : true));
+      .filter((e) => matchesSearch(e, query));
   }, [query]);
 
   const toggle = (exId: string) =>
     setSelected((prev) =>
       prev.includes(exId) ? prev.filter((x) => x !== exId) : [...prev, exId],
     );
+
+  useEffect(() => {
+    if (!saved.current) writeWorkoutDraft(draftOf, { name, exerciseIds: selected });
+  }, [draftOf, name, selected]);
+
+  // Sair da tela pelo app descarta o rascunho. O Next guarda a tela escondida: voltando a ela,
+  // o que estava preenchido continua lá, menos depois de criar o treino, que recomeça do zero.
+  useLayoutEffect(
+    () => () => {
+      clearWorkoutDraft();
+      const created = saved.current && !workoutId;
+      saved.current = false;
+      if (!created) return;
+      setName("");
+      setSelected([]);
+      setQuery("");
+    },
+    [workoutId],
+  );
 
   useEffect(() => {
     const target = focusAfterRemove.current;
@@ -96,7 +125,10 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
   const canSave = name.trim().length > 0;
 
   const save = () => {
-    if (!canSave) return;
+    // um segundo toque antes de a tela trocar criaria o treino duas vezes
+    if (!canSave || saved.current) return;
+    saved.current = true;
+    clearWorkoutDraft();
     // drop ids of exercises that no longer exist
     const exerciseIds = selected.filter((exId) => getExercise(exId));
     if (editing) {
@@ -122,7 +154,7 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
           maxLength={LIMITS.name}
           autoFocus
           placeholder="Ex: Treino A — Peito e Tríceps"
-          className="h-14 w-full rounded-2xl border border-field bg-card px-4 text-[17px] font-bold outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+          className="h-14 w-full rounded-2xl border border-field bg-card px-4 text-[17px] font-bold outline-none focus:ring-2 focus:ring-ring"
         />
       </div>
 
@@ -200,7 +232,7 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Buscar exercício..."
                 aria-label="Buscar exercício"
-                className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-4 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+                className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-4 text-base outline-none focus:ring-2 focus:ring-ring"
               />
             </div>
             <ul className="flex flex-col gap-2">

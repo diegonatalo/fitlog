@@ -2,7 +2,8 @@ import type { ThemeColors } from "@/lib/theme";
 
 /**
  * O que fica no navegador: o tema e, só enquanto não chegam ao banco, as mudanças
- * ainda não salvas (sem sinal na academia). Treinos, séries e o resto moram no
+ * ainda não salvas (sem sinal na academia); e, só nesta aba, o rascunho do treino que está
+ * sendo montado e o descanso pulado. Treinos, séries e o resto moram no
  * banco, ligados à conta (veja `lib/db/schema.ts`).
  */
 export const THEME_KEY = "fitlog:theme:v1";
@@ -47,6 +48,12 @@ export const KEPT_PAGE_ATTRIBUTE = "data-kept-page";
 
 /** O id desta aba (no sessionStorage, que sobrevive a recarregar e é só desta aba). */
 export const TAB_ID_KEY = "fitlog:tab-id:v1";
+
+/** O treino que está sendo montado e ainda não foi salvo (no sessionStorage; lib/workout-draft.ts). */
+export const WORKOUT_DRAFT_KEY = "fitlog:workout-draft:v1";
+
+/** Quando a pessoa pulou o descanso, para ele não voltar ao recarregar (no sessionStorage; lib/rest.ts). */
+export const REST_SKIPPED_KEY = "fitlog:rest-skipped:v1";
 
 /** Cor da barra do navegador em cada tema (fundo do app). */
 export const THEME_COLORS: ThemeColors = { dark: "#0b0d10", light: "#f3f4ef" };

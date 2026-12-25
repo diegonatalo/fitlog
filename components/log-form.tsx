@@ -56,13 +56,21 @@ export const LogForm = ({
     setSeenEquipment(equipment);
     setLoad(initialLoad);
     setReps(initialReps);
+    setFeedback(null);
   }
+
+  // mudar os valores já é outra série: o botão volta a salvar na hora
+  const change = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setFeedback(null);
+  };
 
   const meta = loadTypeMeta(equipmentMeta(equipment).loadType);
   const { load: loadNum, reps: repsNum, valid, tooBig } = parseSetInput(load, reps, meta);
 
   const submit = () => {
-    if (!valid) return;
+    // um segundo toque enquanto o botão diz "Salvo!" gravaria a mesma série de novo
+    if (!valid || feedback) return;
     const isRecord = onSave(loadNum, repsNum);
     // values stay in place: the next set is usually close to this one
     setFeedback(isRecord ? "record" : "saved");
@@ -95,14 +103,14 @@ export const LogForm = ({
         <Stepper
           label={meta.loadLabel}
           value={load}
-          onChange={setLoad}
+          onChange={change(setLoad)}
           step={meta.step}
         />
         {meta.hasReps && (
           <Stepper
             label="Repetições"
             value={reps}
-            onChange={(v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5))}
+            onChange={change((v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5)))}
             step={1}
           />
         )}
@@ -117,10 +125,11 @@ export const LogForm = ({
       <button
         onClick={submit}
         disabled={!valid}
+        aria-disabled={feedback !== null || undefined}
         className={cn(
           "mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold transition-all font-stretch-semi-expanded disabled:cursor-not-allowed disabled:opacity-40",
           feedback === "record"
-            ? "bg-record text-black"
+            ? "bg-record text-record-foreground"
             : "bg-primary text-primary-foreground",
         )}
       >

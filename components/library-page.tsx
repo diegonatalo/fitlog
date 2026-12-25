@@ -10,7 +10,7 @@ import { Link } from "@/lib/router";
 import type { MuscleGroup } from "@/types";
 import { MUSCLE_GROUPS, equipmentMeta } from "@/types";
 import { EmptyState } from "@/components/empty-state";
-import { EXERCISES } from "@/lib/exercises";
+import { EXERCISES, matchesSearch } from "@/lib/exercises";
 import { paths } from "@/lib/paths";
 import { cn } from "@/lib/cn";
 import { formatSet } from "@/lib/format";
@@ -24,9 +24,8 @@ export const LibraryPage = () => {
   const [filter, setFilter] = useState<MuscleGroup | "all">("all");
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return EXERCISES.filter((e) => filter === "all" || e.muscleGroup === filter)
-      .filter((e) => (q ? e.name.toLowerCase().includes(q) : true))
+      .filter((e) => matchesSearch(e, query))
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   }, [query, filter]);
 
@@ -52,7 +51,7 @@ export const LibraryPage = () => {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar exercício..."
             aria-label="Buscar exercício"
-            className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-12 text-base outline-none focus:border-accent focus:ring-2 focus:ring-ring/40"
+            className="h-13 w-full rounded-2xl border border-field bg-card pl-11 pr-12 text-base outline-none focus:ring-2 focus:ring-ring"
           />
           {query && (
             <button

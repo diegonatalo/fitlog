@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountContext } from "@/hooks/use-store";
-import { APP_CACHE_NAME } from "@/lib/storage";
+import { APP_CACHE_NAME, WORKOUT_DRAFT_KEY } from "@/lib/storage";
 
 const authClient = vi.hoisted(() => ({
   signOut: vi.fn(),
@@ -68,8 +68,10 @@ describe("AccountSection", () => {
   it("sair encerra a sessão e volta para a página inicial", async () => {
     authClient.signOut.mockResolvedValue({ error: null });
     setup();
+    sessionStorage.setItem(WORKOUT_DRAFT_KEY, "{}");
     await userEvent.click(screen.getByRole("button", { name: "Sair" }));
     expect(authClient.signOut).toHaveBeenCalled();
+    expect(sessionStorage.getItem(WORKOUT_DRAFT_KEY)).toBeNull();
     expect(assign).toHaveBeenCalledWith(new URL("http://localhost:3000/"));
   });
 

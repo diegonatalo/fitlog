@@ -33,6 +33,14 @@ test("o treino em andamento sobrevive a recarregar a página", async ({ page }) 
   await page.reload();
   await expect(page.getByRole("main").getByText("Ao vivo")).toBeVisible();
   await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  // o descanso também continua, e pulado não volta
+  const rest = page.getByRole("timer", { name: "Descanso" });
+  await expect(rest).toContainText("Descansando");
+  await rest.getByRole("button", { name: "Pular" }).click();
+  await expect(rest).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await expect(rest).toHaveCount(0);
 });
 
 test("o treino livre registra séries de exercícios escolhidos na hora", async ({ page }) => {
@@ -112,6 +120,24 @@ test("desligar o repetir limpa as próximas semanas na hora", async ({ page }) =
   await page.reload();
   await expect(days.nth(2)).toHaveAccessibleName(/Descanso/);
   await expect(days.nth(9)).not.toHaveAccessibleName(/Descanso/);
+});
+
+test("o treino que está sendo montado volta ao recarregar, e salvar limpa o rascunho", async ({ page }) => {
+  await page.goto("/app/treino/novo");
+  const name = page.getByRole("textbox", { name: "Nome do treino" });
+  await name.fill("Treino C");
+  await page.getByRole("textbox", { name: "Buscar exercício" }).fill("triceps corda");
+  await page.getByRole("button", { name: /Tríceps corda/, pressed: false }).click();
+
+  await page.reload();
+  await expect(name).toHaveValue("Treino C");
+  await expect(page.getByRole("button", { name: "Remover Tríceps corda" })).toBeVisible();
+  await page.getByRole("button", { name: "Criar treino" }).click();
+  await expect(title(page, "Treino C")).toBeVisible();
+  await saved(page);
+
+  await page.goto("/app/treino/novo");
+  await expect(name).toHaveValue("");
 });
 
 test("não cria treino sem nome", async ({ page }) => {

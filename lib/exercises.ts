@@ -111,6 +111,18 @@ export function getExercise(id: string): Exercise | undefined {
   return BY_ID.get(id);
 }
 
+/** Texto sem acentos e em minúsculas, para comparar na busca. */
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+/** Se o nome do exercício tem o que foi digitado, com ou sem acento. Busca vazia aceita todos. */
+export function matchesSearch(exercise: Exercise, query: string): boolean {
+  return plain(exercise.name).includes(plain(query.trim()));
+}
+
 /** The equipment a stored set was performed with (legacy sets have none). */
 export function setEquipment(set: WorkoutSet, exercise: Exercise): Equipment {
   if (set.equipment && exercise.equipments.includes(set.equipment)) {

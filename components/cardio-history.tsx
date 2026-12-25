@@ -4,7 +4,7 @@ import { Link } from "@/lib/router";
 import { ConfirmDialog } from "./confirm-dialog";
 import { EmptyState } from "./empty-state";
 import { paths } from "@/lib/paths";
-import { formatTime, relativeDay } from "@/lib/format";
+import { formatNumber, formatTime, relativeDay } from "@/lib/format";
 import { useStore } from "@/hooks/use-store";
 
 export const CardioHistory = () => {
@@ -36,8 +36,8 @@ export const CardioHistory = () => {
     <section>
       <p className="mb-3 font-mono text-xs text-muted-foreground">
         {cardioSessions.length}{" "}
-        {cardioSessions.length === 1 ? "sessão" : "sessões"} · {totalMin} min ·{" "}
-        {totalKcal} kcal
+        {cardioSessions.length === 1 ? "sessão" : "sessões"} · {formatNumber(totalMin)} min ·{" "}
+        {formatNumber(totalKcal)} kcal
       </p>
       <ul className="flex flex-col gap-2">
         {cardioSessions.map((s) => (
@@ -53,11 +53,11 @@ export const CardioHistory = () => {
                 </span>
               </span>
               <span className="block font-mono text-xs text-muted-foreground">
-                {s.minutes} min · {s.speedKmh} km/h · {s.inclinePct}%
+                {formatNumber(s.minutes)} min · {formatNumber(s.speedKmh)} km/h · {formatNumber(s.inclinePct)}%
               </span>
             </span>
             <span className="text-right font-mono text-xs">
-              <span className="block font-bold">{s.kcal} kcal</span>
+              <span className="block font-bold">{formatNumber(s.kcal)} kcal</span>
               <span className="block text-muted-foreground">
                 ~{s.avgHr} bpm
               </span>

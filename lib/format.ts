@@ -6,13 +6,26 @@ const dateFmt = new Intl.DateTimeFormat("pt-BR", {
   month: "short",
 });
 
+const dateWithYearFmt = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+});
+
 const timeFmt = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
 });
 
+/** O ano da data quando não é o atual, senão null (no ano atual ele seria só ruído). */
+export function otherYear(ts: number): number | null {
+  const year = new Date(ts).getFullYear();
+  return year === new Date().getFullYear() ? null : year;
+}
+
+/** "12 de mar.", ou "12 de mar. de 2025" quando é de outro ano. */
 export function formatDate(ts: number) {
-  return dateFmt.format(ts);
+  return (otherYear(ts) === null ? dateFmt : dateWithYearFmt).format(ts);
 }
 
 export function formatTime(ts: number) {
@@ -57,7 +70,11 @@ export function formatClock(totalSeconds: number) {
 }
 
 // vírgula decimal e ponto de milhar, como no resto do app: "62,5", "1.000"
-const loadNumber = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+const numberFmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
+
+export function formatNumber(value: number) {
+  return numberFmt.format(value);
+}
 
 /** The number and its unit, split so layouts can style them separately. */
 export function loadParts(loadType: LoadType, load: number) {
@@ -65,9 +82,9 @@ export function loadParts(loadType: LoadType, load: number) {
   if (loadType === "bodyweight") {
     return load === 0
       ? { value: "0", unit: "corporal" }
-      : { value: `+${loadNumber.format(load)}`, unit };
+      : { value: `+${formatNumber(load)}`, unit };
   }
-  return { value: loadNumber.format(load), unit };
+  return { value: formatNumber(load), unit };
 }
 
 export function formatLoad(loadType: LoadType, load: number) {

@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import type { WorkoutSet } from "@/types";
 import { dateKey, parseKey } from "@/lib/dates";
-import { formatSet } from "@/lib/format";
+import { formatSet, otherYear } from "@/lib/format";
 import { recordIds } from "@/lib/stats";
 import { cn } from "@/lib/cn";
 import { EditSetDialog } from "./edit-set-dialog";
@@ -50,11 +50,13 @@ export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps
         <ol className="flex flex-col gap-2.5">
           {days.map((day) => {
             const date = parseKey(day.key);
+            const year = otherYear(date.getTime());
             return (
               <li key={day.key} className="flex items-start gap-3.5 rounded-[20px] border border-border bg-card p-3.5">
                 <span className="flex w-10 shrink-0 flex-col items-center pt-0.5">
                   <span className="font-mono text-xl leading-none font-bold">{date.getDate()}</span>
                   <span className="text-[11px] font-bold text-muted-foreground">{MONTH[date.getMonth()]}</span>
+                  {year !== null && <span className="text-[11px] text-muted-foreground">{year}</span>}
                 </span>
                 <ul className="flex flex-1 flex-wrap gap-1.5">
                   {day.sets.map((s) => {

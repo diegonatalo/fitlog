@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StoreContext } from "@/hooks/use-store";
@@ -54,7 +54,10 @@ const open = async (initial: AppData) => {
 
 const heading = (name: string) => screen.getByRole("heading", { level: 2, name });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+});
 
 describe("SessionScreen: treino livre", () => {
   it("escolhe um exercício na biblioteca e registra a série nele", async () => {
@@ -87,6 +90,32 @@ describe("SessionScreen: treino livre", () => {
   it("ao reabrir, continua no último exercício feito", async () => {
     await open(data({ sets: [set("b", "ex-crossover", 3), set("a", "ex-supino-reto", 2)] }));
     expect(heading("Crossover")).toBeInTheDocument();
+  });
+});
+
+describe("SessionScreen: descanso", () => {
+  const timer = () => screen.queryByRole("timer", { name: "Descanso" });
+
+  it("recarregar no meio do descanso continua de onde estava", async () => {
+    await open(data({ sets: [set("a", "ex-supino-reto", Date.now() - 30_000)] }));
+    expect(timer()).toHaveTextContent(/01:00|00:59/);
+  });
+
+  it("o descanso que já acabou não aparece ao abrir", async () => {
+    await open(data({ sets: [set("a", "ex-supino-reto", Date.now() - 91_000)] }));
+    expect(timer()).toBeNull();
+  });
+
+  it("o descanso pulado não volta ao recarregar, e o da próxima série começa", async () => {
+    const sets = [set("a", "ex-supino-reto", Date.now() - 30_000)];
+    const user = await open(data({ sets }));
+    await user.click(screen.getByRole("button", { name: "Pular" }));
+    expect(timer()).toBeNull();
+    cleanup();
+    const again = await open(data({ sets }));
+    expect(timer()).toBeNull();
+    await again.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(timer()).toBeInTheDocument();
   });
 });
 

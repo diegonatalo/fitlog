@@ -87,6 +87,72 @@ const startAndSaveSet = async (page: Page) => {
   await expect(page.getByRole("button", { name: "Editar série 1" })).toBeVisible();
 };
 
+/** Uma sessão aberta com duas séries, a segunda mais pesada: um recorde. */
+const startWithRecord = async (page: Page) => {
+  await createWorkout(page, "Treino A", ["Supino reto"]);
+  await startAndSaveSet(page);
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("62.5");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await expect(page.getByRole("table", { name: /Séries de/ }).getByText("RECORDE")).toBeVisible();
+};
+
+/** Autoriza os dados de saúde, preenche o perfil e salva um cardio. */
+const saveCardio = async (page: Page) => {
+  await page.goto("/app/ajustes");
+  await page.getByRole("checkbox", { name: /Autorizo o FitLog/ }).check();
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("80.5");
+  await page.getByRole("spinbutton", { name: "Idade (anos)" }).fill("30");
+  await page.getByRole("button", { name: "Masculino" }).click();
+  await saved(page);
+  await page.goto("/app/cardio");
+  await page.getByRole("button", { name: "Salvar sessão" }).click();
+  await saved(page);
+};
+
+/** As telas com dados: o recorde, o histórico, os gráficos e o cardio só aparecem com eles. */
+const FILLED = [
+  { path: "/app", heading: "Hoje", shows: "Ver tudo" },
+  { path: "/app/biblioteca", heading: "Biblioteca", shows: "62,5 kg × 10" },
+  { path: "/app/exercicio/ex-supino-reto", heading: "Supino reto", shows: "62,5 kg × 10" },
+  { path: "/app/progresso", heading: "Progresso", shows: "62,5 kg × 10" },
+  { path: "/app/cardio", heading: "Cardio", shows: "80,5 kg · 30 anos · masc." },
+  { path: "/app/historico", heading: "Histórico", shows: "Treino A" },
+  { path: "/app/historico?tipo=cardio", heading: "Histórico", shows: "30 min · 6 km/h · 5%" },
+];
+
+/** Passa pelas telas com dados, da sessão em andamento ao cardio, e roda `run` em cada uma. */
+const visitFilled = async (page: Page, run: (heading: string) => Promise<void>) => {
+  await test.step("sessão com recorde", async () => {
+    await startWithRecord(page);
+    await run("Treino A");
+  });
+  await test.step("resumo da sessão com recorde", async () => {
+    await page.getByRole("button", { name: "Finalizar treino" }).click();
+    await expect(page.getByRole("list", { name: "Recordes desta sessão" })).toBeVisible();
+    await saved(page);
+    await run("Treino A");
+  });
+  await saveCardio(page);
+  for (const { path, heading, shows } of FILLED) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect(page.getByRole("main").getByText(shows).filter({ visible: true }).first()).toBeVisible();
+      if (path === "/app/cardio") await page.getByText("Ver os valores em tabela").click();
+      await run(heading);
+    });
+  }
+};
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`tema ${colorScheme === "dark" ? "escuro" : "claro"}, com dados`, () => {
+    test.use({ colorScheme });
+    test("telas com recorde, histórico e cardio sem violações de acessibilidade", async ({ page }) => {
+      test.slow();
+      await visitFilled(page, (heading) => check(page, heading, colorScheme));
+    });
+  });
+}
+
 /** O elemento com o foco aparece na tela, e não atrás de uma barra fixa (WCAG 2.4.11). */
 const expectFocusNotCovered = async (page: Page) => {
   const covered = await page.evaluate(() => {
@@ -128,6 +194,19 @@ test.describe("320 px, logado", () => {
     await page.getByRole("main").getByRole("button", { name: "Treino livre" }).click();
     await expect(page.getByRole("textbox", { name: "Buscar exercício" })).toBeVisible();
     await expectNoHorizontalScroll(page);
+  });
+});
+
+test.describe("320 px, com dados", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+  test("telas com recorde, histórico e cardio não rolam para o lado nem têm violações", async ({ page }) => {
+    test.slow();
+    await visitFilled(page, async (heading) => {
+      await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+      // o que só rola em tela estreita (a tabela do cardio) precisa funcionar pelo teclado
+      await expectNoA11yViolations(page);
+      await expectNoHorizontalScroll(page);
+    });
   });
 });
 

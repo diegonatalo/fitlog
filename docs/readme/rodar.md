@@ -1,4 +1,4 @@
-Requer [Node.js](https://nodejs.org), [pnpm](https://pnpm.io) e um banco Postgres (uma branch `dev` no [Neon](https://neon.tech) serve).
+Requer [Node.js](https://nodejs.org) 24 ou mais novo, [pnpm](https://pnpm.io) e um banco Postgres (uma branch `dev` no [Neon](https://neon.tech) serve).
 
 ```bash
 git clone https://github.com/diegonatalo/fitlog.git

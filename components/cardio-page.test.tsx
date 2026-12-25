@@ -80,4 +80,25 @@ describe("CardioPage", () => {
     });
     expect(screen.getByRole("button", { name: "Salvo no histórico!" })).toBeInTheDocument();
   });
+
+  it("um segundo toque logo depois não grava a mesma sessão de novo", async () => {
+    const store = setup(profile);
+    const save = screen.getByRole("button", { name: "Salvar sessão" });
+    await userEvent.dblClick(save);
+    expect(store.addCardioSession).toHaveBeenCalledTimes(1);
+    expect(save).toHaveFocus();
+    // outros valores são outra sessão
+    fireEvent.change(screen.getByLabelText("Tempo (min)"), { target: { value: "45" } });
+    await userEvent.click(save);
+    expect(store.addCardioSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("os números usam vírgula decimal e ponto de milhar", () => {
+    setup({ ...profile, weightKg: 80.5 });
+    expect(screen.getByText("80,5 kg · 30 anos · masc.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tempo (min)"), { target: { value: "300" } });
+    const { kcal } = estimate({ speedKmh: 6, inclinePct: 5, minutes: 300 }, { ...profile, weightKg: 80.5 });
+    expect(kcal).toBeGreaterThan(1000);
+    expect(screen.getByText(kcal.toLocaleString("pt-BR"))).toBeInTheDocument();
+  });
 });

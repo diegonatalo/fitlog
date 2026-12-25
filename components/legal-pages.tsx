@@ -83,8 +83,8 @@ export const PrivacyPage = () => (
                   keep="até você sair ou até 30 dias sem uso; a sessão vencida é apagada automaticamente"
                 />
                 <Item
-                  data="Contagem de tentativas de login, cadastro e envio de e-mail, com o IP"
-                  purpose="limitar tentativas e evitar abusos. Não fica ligada à conta."
+                  data="Contagem de tentativas de login, cadastro e envio de e-mail, com o IP e, nos envios, um código derivado do e-mail (hash)"
+                  purpose="limitar tentativas e evitar abusos. O código só serve para contar os envios a um mesmo endereço: o e-mail em si não fica nessa contagem."
                   basis="legítimo interesse (segurança)"
                   keep="apagada automaticamente 1 dia depois da última tentativa"
                 />
@@ -178,7 +178,10 @@ export const PrivacyPage = () => (
                 separadas por aba, com um identificador aleatório de cada aba guardado só nela. Elas são enviadas de
                 novo quando a conexão volta, quando outra aba do FitLog continua aberta depois de você fechar a que
                 tinha as mudanças, ou na próxima vez que você abrir o app, e saem do navegador assim que são salvas,
-                quando você sai da conta ou quando outra conta entra neste navegador. Para abrir sem internet, o
+                quando você sai da conta ou quando outra conta entra neste navegador. Só na aba aberta, e até ela ser
+                fechada, ficam também o treino que você está montando e ainda não salvou (apagado ao salvar, ao sair da
+                tela ou ao sair da conta) e a hora em que você pulou o descanso, para não se perderem se a página
+                recarregar. Para abrir sem internet, o
                 navegador guarda também as páginas públicas do site e uma cópia das telas do app e dos dados da conta,
                 nunca os links dos e-mails:
               </p>
@@ -285,8 +288,8 @@ export const PrivacyPage = () => (
               dados&quot; espera a conexão voltar com o app aberto e apaga só o que existia na hora do pedido. &quot;Apagar todos os dados&quot; mantém
               só os identificadores do que foi apagado, sem o conteúdo (por cerca de 2 meses), e &quot;Excluir
               conta&quot; apaga também esses identificadores e a contagem de gravações da conta. Cópias podem continuar
-              por até 6 horas no histórico de recuperação do Neon. A contagem de tentativas por IP não é apagada com a
-              conta, mas sai sozinha em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
+              por até 6 horas no histórico de recuperação do Neon. A contagem de tentativas por IP e a de envios por e-mail
+              não são apagadas com a conta, mas saem sozinhas em 1 dia. Sair ou excluir a conta também apaga deste navegador as mudanças que
               ainda não tinham sido salvas e a cópia das telas do app; &quot;Apagar todos os dados&quot; também apaga
               essa cópia.
             </p>

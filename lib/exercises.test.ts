@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EXERCISES,
   getExercise,
+  matchesSearch,
   preferredEquipment,
   setEquipment,
   setsForEquipment,
@@ -11,6 +12,22 @@ import { equipmentMeta } from "@/types";
 import type { WorkoutSet } from "@/types";
 
 const supino = getExercise("ex-supino-reto")!;
+
+describe("matchesSearch", () => {
+  const found = (query: string) => EXERCISES.filter((e) => matchesSearch(e, query)).map((e) => e.id);
+
+  it("acha o mesmo com e sem acento", () => {
+    expect(found("triceps")).toHaveLength(6);
+    expect(found("triceps")).toEqual(found("tríceps"));
+    expect(found("ELEVACAO")).toHaveLength(4);
+    expect(found(" gluteo ")).toHaveLength(2);
+  });
+
+  it("vazia acha todos; termo que não existe, nenhum", () => {
+    expect(found("  ")).toHaveLength(EXERCISES.length);
+    expect(found("xyz")).toEqual([]);
+  });
+});
 
 const set = (patch: Partial<WorkoutSet>): WorkoutSet => ({
   id: "s",

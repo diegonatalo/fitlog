@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "@/lib/router";
 import {
@@ -17,6 +17,7 @@ import { Stepper } from "@/components/stepper";
 import { CARDIO_LIMITS, ZONES, estimate, inRange, tips } from "@/lib/cardio";
 import type { CardioInput } from "@/lib/cardio";
 import { cn } from "@/lib/cn";
+import { formatNumber } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { useStore } from "@/hooks/use-store";
 
@@ -45,11 +46,24 @@ export const CardioPage = () => {
   const [minutes, setMinutes] = useState(String(last?.minutes ?? 30));
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    if (!saved) return;
+    const id = window.setTimeout(() => setSaved(false), 1400);
+    return () => window.clearTimeout(id);
+  }, [saved]);
+
+  // mudar os valores já é outra sessão: o botão volta a salvar na hora
+  const change = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setSaved(false);
+  };
+
   const input = parseInput(speed, incline, minutes);
   const result = profile && input ? estimate(input, profile) : null;
 
   const save = () => {
-    if (!profile || !input || !result) return;
+    // um segundo toque enquanto o botão diz "Salvo" gravaria a mesma sessão de novo
+    if (saved || !profile || !input || !result) return;
     store.addCardioSession({
       speedKmh: input.speedKmh,
       inclinePct: input.inclinePct,
@@ -59,7 +73,6 @@ export const CardioPage = () => {
       avgHr: result.avgHr,
     });
     setSaved(true);
-    window.setTimeout(() => setSaved(false), 1400);
   };
 
   return (
@@ -67,7 +80,7 @@ export const CardioPage = () => {
       {profile ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card py-2.5 pr-2.5 pl-4">
           <p className="font-mono text-sm text-muted-foreground">
-            {profile.weightKg} kg · {profile.age} anos ·{" "}
+            {formatNumber(profile.weightKg)} kg · {profile.age} anos ·{" "}
             {profile.sex === "male" ? "masc." : "fem."}
           </p>
           <Link
@@ -94,10 +107,10 @@ export const CardioPage = () => {
 
       <Card title="Sessão na esteira" icon={<PersonSimpleRunIcon size={18} />}>
         <div className="grid grid-cols-2 gap-3">
-          <Stepper label="Velocidade (km/h)" value={speed} onChange={setSpeed} step={0.1} min={CARDIO_LIMITS.speedKmh.min} />
-          <Stepper label="Inclinação (%)" value={incline} onChange={setIncline} step={1} />
+          <Stepper label="Velocidade (km/h)" value={speed} onChange={change(setSpeed)} step={0.1} min={CARDIO_LIMITS.speedKmh.min} />
+          <Stepper label="Inclinação (%)" value={incline} onChange={change(setIncline)} step={1} />
           <div className="col-span-2">
-            <Stepper label="Tempo (min)" value={minutes} onChange={setMinutes} step={5} min={CARDIO_LIMITS.minutes.min} />
+            <Stepper label="Tempo (min)" value={minutes} onChange={change(setMinutes)} step={5} min={CARDIO_LIMITS.minutes.min} />
           </div>
         </div>
       </Card>
@@ -144,6 +157,7 @@ export const CardioPage = () => {
 
             <button
               onClick={save}
+              aria-disabled={saved || undefined}
               className={cn(
                 "mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-extrabold transition-all font-stretch-semi-expanded",
                 saved
@@ -227,7 +241,7 @@ const Stat = ({
         {icon} {label}
       </p>
       <p className="font-mono text-4xl font-bold leading-none">
-        {value}
+        {formatNumber(value)}
         <span className="ml-1 text-sm font-medium text-muted-foreground">
           {unit}
         </span>

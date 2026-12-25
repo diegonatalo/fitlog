@@ -6,7 +6,7 @@
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
 │                 mudanças não salvas, uma por aba), use-equipment-choice (equipamento escolhido no exercício),
 │                 use-focus-trap (foco preso nos diálogos), use-media-query, use-store, use-theme, use-theme-choice,
-│                 use-today, use-now
+│                 use-today, use-now, use-wake-lock (tela ligada no descanso)
 ├── lib/
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
 │   ├── data/         consultas, Server Actions, marcas do apagado (`deleted_records`) e conversão entre linhas
@@ -26,6 +26,7 @@
 │   ├── dashboard.ts  números da tela inicial
 │   ├── progress.ts   volume semanal, consistência e recordes recentes
 │   ├── workout-stats.ts  tempo médio, próximo dia na agenda e sessão anterior de cada treino
+│   ├── workout-draft.ts  rascunho do treino que está sendo montado, guardado na aba
 │   ├── week.ts       a semana da tela inicial
 │   ├── cardio.ts     calorias, FC estimada, zonas, comparação e dicas da esteira
 │   ├── format.ts     datas, durações e cargas (vírgula decimal)

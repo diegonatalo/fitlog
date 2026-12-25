@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { MinusIcon, PlusIcon, TimerIcon } from "@phosphor-icons/react";
 import { useNow } from "@/hooks/use-now";
+import { useWakeLock } from "@/hooks/use-wake-lock";
 import { cn } from "@/lib/cn";
 import { formatClock } from "@/lib/format";
 import {
@@ -29,6 +30,8 @@ export const RestTimer = ({
   const now = useNow(250);
   const remaining = duration - (now - startedAt) / 1000;
   const done = remaining <= 0;
+  // com a tela apagada, a página não avisa o fim do descanso
+  useWakeLock(!done);
   const buzzedFor = useRef<number | null>(null);
 
   useEffect(() => {
