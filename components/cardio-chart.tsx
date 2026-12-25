@@ -220,7 +220,8 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
         <summary className="cursor-pointer rounded-lg py-1 text-center font-bold text-muted-foreground hover:text-foreground">
           Ver os valores em tabela
         </summary>
-        <div className="mt-2 overflow-x-auto">
+        {/* em telas estreitas a tabela rola para o lado: focável, para rolar também pelo teclado */}
+        <div role="region" aria-label="Valores do gráfico" tabIndex={0} className="mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-right font-mono tabular-nums">
             <caption className="sr-only">
               {meta.label} ({meta.unit}) por velocidade e inclinação
