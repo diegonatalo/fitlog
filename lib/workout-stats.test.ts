@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EMPTY_SCHEDULE, setRepeat, stopRepeat } from "@/lib/schedule";
 import type { Schedule, WorkoutSession, WorkoutSet } from "@/types";
 import {
   averageMinutes,
@@ -63,9 +64,28 @@ describe("dayName", () => {
 
 describe("weeklyLabel", () => {
   it("lista os dias da regra semanal", () => {
-    expect(weeklyLabel(schedule, "w1")).toBe("Toda terça e quinta");
-    expect(weeklyLabel(schedule, "w2")).toBe("Todo sábado");
-    expect(weeklyLabel(schedule, "w9")).toBeNull();
+    expect(weeklyLabel(schedule, "w1", TODAY)).toBe("Toda terça e quinta");
+    expect(weeklyLabel(schedule, "w2", TODAY)).toBe("Todo sábado");
+    expect(weeklyLabel(schedule, "w9", TODAY)).toBeNull();
+  });
+
+  const plan = (workoutId: string) => ({ type: "workout" as const, workoutId });
+
+  it("treino trocado perde o texto, o novo ganha, e voltar ao primeiro não repete o dia", () => {
+    // três terças seguidas
+    const first = setRepeat(EMPTY_SCHEDULE, "2026-11-10", plan("w1"), "r1");
+    const swapped = setRepeat(first, "2026-11-17", plan("w2"), "r2");
+    expect(weeklyLabel(swapped, "w1", TODAY)).toBeNull();
+    expect(weeklyLabel(swapped, "w2", TODAY)).toBe("Toda terça");
+    const back = setRepeat(swapped, TODAY, plan("w1"), "r3");
+    expect(weeklyLabel(back, "w1", TODAY)).toBe("Toda terça");
+    expect(weeklyLabel(back, "w2", TODAY)).toBeNull();
+  });
+
+  it("repetição encerrada não aparece, e a que começa na semana que vem já aparece", () => {
+    const repeating = setRepeat(EMPTY_SCHEDULE, "2026-11-10", plan("w1"), "r1");
+    expect(weeklyLabel(stopRepeat(repeating, TODAY, "r2"), "w1", TODAY)).toBeNull();
+    expect(weeklyLabel(setRepeat(EMPTY_SCHEDULE, "2026-11-30", plan("w1"), "r1"), "w1", TODAY)).toBe("Toda segunda");
   });
 });
 
@@ -98,5 +118,26 @@ describe("workoutInitial", () => {
     expect(workoutInitial("Treino 2")).toBe("2");
     expect(workoutInitial("Pernas")).toBe("P");
     expect(workoutInitial("push")).toBe("P");
+    expect(workoutInitial("")).toBe("?");
+  });
+
+  it.each([
+    ["Peito e Tríceps", "P"],
+    ["Costas e Bíceps", "C"],
+    ["Perna e glúteo", "P"],
+    ["Dia de perna", "D"],
+    ["PEITO E TRÍCEPS", "P"],
+  ])("palavra de ligação não é a letra do treino: %s", (name, letter) => {
+    expect(workoutInitial(name)).toBe(letter);
+  });
+
+  it.each([
+    ["Treino E", "E"],
+    ["treino a", "A"],
+    ["TREINO E - PERNAS", "E"],
+    ["treino e pernas", "E"],
+    ["Peito e tríceps A", "A"],
+  ])("a letra do treino continua valendo: %s", (name, letter) => {
+    expect(workoutInitial(name)).toBe(letter);
   });
 });

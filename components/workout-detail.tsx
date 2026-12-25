@@ -13,6 +13,7 @@ import { getExercise } from "@/lib/exercises";
 import { paths } from "@/lib/paths";
 import { cn } from "@/lib/cn";
 import { useStore } from "@/hooks/use-store";
+import { useToday } from "@/hooks/use-today";
 import { muscleLabel } from "@/types";
 import { formatSet } from "@/lib/format";
 import { averageMinutes, timesDone, weeklyLabel, workoutInitial } from "@/lib/workout-stats";
@@ -21,6 +22,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 
 export const WorkoutDetail = () => {
   const store = useStore();
+  const today = useToday();
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const workout = store.workouts.find((w) => w.id === id);
@@ -35,7 +37,7 @@ export const WorkoutDetail = () => {
   const minutes = averageMinutes(store.sessions, workout.id);
   const done = timesDone(store.sessions, workout.id);
   const facts = [
-    weeklyLabel(store.schedule, workout.id),
+    weeklyLabel(store.schedule, workout.id, today),
     minutes === null ? null : `~${minutes} min`,
     done === 0 ? null : `Feito ${done} ${done === 1 ? "vez" : "vezes"}`,
   ].filter((f): f is string => !!f);

@@ -10,7 +10,7 @@ export type ResolvedPlan = {
 };
 
 /** The rule that applies to a date: the latest one started on or before it. */
-function ruleFor(schedule: Schedule, key: string): RepeatRule | null {
+export function ruleFor(schedule: Schedule, key: string): RepeatRule | null {
   const weekday = weekdayOf(key);
   let found: RepeatRule | null = null;
   for (const r of schedule.rules) {
