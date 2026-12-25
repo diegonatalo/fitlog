@@ -111,7 +111,7 @@ const saveCardio = async (page: Page) => {
 
 /** As telas com dados: o recorde, o histórico, os gráficos e o cardio só aparecem com eles. */
 const FILLED = [
-  { path: "/app", heading: "Hoje", shows: "Treino A" },
+  { path: "/app", heading: "Hoje", shows: "Ver tudo" },
   { path: "/app/biblioteca", heading: "Biblioteca", shows: "62,5 kg × 10" },
   { path: "/app/exercicio/ex-supino-reto", heading: "Supino reto", shows: "62,5 kg × 10" },
   { path: "/app/progresso", heading: "Progresso", shows: "62,5 kg × 10" },
