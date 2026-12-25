@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   formatClock,
+  formatDate,
   formatDuration,
   formatLoad,
   formatSet,
+  formatNumber,
   loadParts,
   relativeDay,
 } from "@/lib/format";
@@ -30,6 +32,27 @@ describe("relativeDay", () => {
 
   it("depois de uma semana mostra a data", () => {
     expect(relativeDay(daysAgo(7))).not.toMatch(/atrás|Hoje|Ontem/);
+  });
+});
+
+describe("formatDate", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 0, 2, 10));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("diz o ano só quando não é o atual, inclusive na virada", () => {
+    expect(formatDate(new Date(2026, 0, 1, 0, 0).getTime())).not.toMatch(/20/);
+    expect(formatDate(new Date(2025, 11, 31, 23, 59).getTime())).toMatch(/31 de dez.*2025/);
+    expect(relativeDay(new Date(2025, 2, 12).getTime())).toMatch(/12 de mar.*2025/);
+  });
+});
+
+describe("formatNumber", () => {
+  it("usa vírgula decimal e ponto de milhar", () => {
+    expect(formatNumber(80.5)).toBe("80,5");
+    expect(formatNumber(1234)).toBe("1.234");
   });
 });
 

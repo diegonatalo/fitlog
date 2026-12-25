@@ -1,3 +1,4 @@
+import { formatNumber } from "@/lib/format";
 import type { CardioProfile, Sex } from "@/types";
 
 /**
@@ -201,7 +202,7 @@ export function tips(
     if (extra > 0 && input.inclinePct < 20) {
       out.push({
         title: "Mais gasto sem correr",
-        text: `Subir 3% de inclinação mantendo a velocidade adiciona cerca de ${extra} kcal na sessão e leva a FC para ~${steeper.avgHr} bpm.`,
+        text: `Subir 3% de inclinação mantendo a velocidade adiciona cerca de ${formatNumber(extra)} kcal na sessão e leva a FC para ~${steeper.avgHr} bpm.`,
       });
     }
   }

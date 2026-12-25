@@ -4,6 +4,7 @@ import type { CardioProfile } from "@/types";
 import { compare, estimate } from "@/lib/cardio";
 import type { CardioInput, Metric } from "@/lib/cardio";
 import { cn } from "@/lib/cn";
+import { formatNumber } from "@/lib/format";
 
 type CardioChartProps = {
   input: CardioInput;
@@ -108,7 +109,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${meta.label} por velocidade em cada inclinação. Sua sessão: ${myValue} ${meta.unit} a ${input.speedKmh} km/h com ${input.inclinePct}% de inclinação.`}
+        aria-label={`${meta.label} por velocidade em cada inclinação. Sua sessão: ${formatNumber(myValue)} ${meta.unit} a ${formatNumber(input.speedKmh)} km/h com ${formatNumber(input.inclinePct)}% de inclinação.`}
         className="h-auto w-full overflow-visible"
       >
         {ticks.map((t) => (
@@ -129,7 +130,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
               className="fill-muted-foreground font-mono"
               fontSize={9}
             >
-              {Math.round(t)}
+              {formatNumber(Math.round(t))}
             </text>
           </g>
         ))}
@@ -185,7 +186,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
       <p className="mt-1 text-center font-mono text-[11px] text-muted-foreground">
         velocidade (km/h) ·{" "}
         {metric === "kcal"
-          ? `kcal em ${input.minutes} min`
+          ? `kcal em ${formatNumber(input.minutes)} min`
           : "bpm médio estimado"}
       </p>
       <p className="mt-1 text-center text-[11px] text-muted-foreground text-pretty">
@@ -209,7 +210,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
               />
             </svg>
             <span className={cn(c.isMine && "font-bold")}>
-              {c.incline}%{c.isMine && " (você)"}
+              {formatNumber(c.incline)}%{c.isMine && " (você)"}
             </span>
           </li>
         ))}
@@ -223,7 +224,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
           <table className="w-full border-collapse text-right font-mono tabular-nums">
             <caption className="sr-only">
               {meta.label} ({meta.unit}) por velocidade e inclinação
-              {metric === "kcal" ? `, em ${input.minutes} min` : ""}
+              {metric === "kcal" ? `, em ${formatNumber(input.minutes)} min` : ""}
             </caption>
             <thead>
               <tr className="text-muted-foreground">
@@ -232,7 +233,7 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
                 </th>
                 {tableSpeeds.map((speed) => (
                   <th key={speed} scope="col" className="px-1 py-1 font-semibold">
-                    {String(speed).replace(".", ",")} km/h
+                    {formatNumber(speed)} km/h
                   </th>
                 ))}
               </tr>
@@ -241,12 +242,12 @@ export const CardioChart = ({ input, profile }: CardioChartProps) => {
               {styled.map((c) => (
                 <tr key={c.incline} className="border-t border-border">
                   <th scope="row" className={cn("py-1 pr-2 text-left font-sans", c.isMine ? "font-bold" : "font-medium")}>
-                    {c.incline}%{c.isMine && " (você)"}
+                    {formatNumber(c.incline)}%{c.isMine && " (você)"}
                   </th>
                   {tableSpeeds.map((speed) => {
                     return (
                       <td key={speed} className="px-1 py-1">
-                        {Math.round(valueAt(c.incline, speed))}
+                        {formatNumber(Math.round(valueAt(c.incline, speed)))}
                       </td>
                     );
                   })}
