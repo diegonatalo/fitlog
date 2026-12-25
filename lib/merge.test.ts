@@ -49,6 +49,42 @@ describe("mergeSession", () => {
   it("finalizar nos dois fica com o primeiro horário", () => {
     expect(mergeSession(session, { ...session, finishedAt: 90 }, { ...session, finishedAt: 50 })?.finishedAt).toBe(50);
   });
+
+  const finished = { ...session, finishedAt: 50 };
+  const reopened = { ...session, reopenedAt: 60 };
+
+  it("reabrir devolve o treino ao andamento, e repetir o envio dá no mesmo", () => {
+    expect(mergeSession(finished, reopened, finished)).toEqual(reopened);
+    expect(mergeSession(finished, reopened, reopened)).toEqual(reopened);
+  });
+
+  it("um término antigo, da fila de outro aparelho, não desfaz a reabertura", () => {
+    // o outro aparelho terminou sem sinal, antes de este terminar e reabrir
+    expect(mergeSession(session, { ...session, finishedAt: 55 }, reopened)).toBeNull();
+    // o mesmo término reenviado depois da reabertura
+    expect(mergeSession(session, finished, reopened)).toBeNull();
+  });
+
+  it("terminar depois da reabertura vale, mesmo numa tela que não a viu ou com o relógio atrasado", () => {
+    expect(mergeSession(session, { ...session, finishedAt: 90 }, reopened)).toEqual({ ...reopened, finishedAt: 90 });
+    expect(mergeSession(reopened, { ...reopened, finishedAt: 40 }, reopened)).toEqual({ ...reopened, finishedAt: 40 });
+  });
+
+  it("um término antigo também não muda o que foi reaberto e terminado de novo", () => {
+    const again = { ...reopened, finishedAt: 90 };
+    expect(mergeSession(session, { ...session, finishedAt: 55 }, again)).toEqual(again);
+  });
+
+  it("reabrir nos dois aparelhos não é conflito, e uma anotação não fecha o treino reaberto", () => {
+    expect(mergeSession(finished, { ...session, reopenedAt: 70 }, reopened)).toEqual(reopened);
+    expect(mergeSession(finished, { ...finished, note: "bom" }, reopened)).toEqual({ ...reopened, note: "bom" });
+  });
+
+  it("corrigir o término vale, e correções diferentes nos dois são conflito", () => {
+    expect(mergeSession(finished, { ...finished, finishedAt: 40 }, finished)?.finishedAt).toBe(40);
+    expect(mergeSession(finished, { ...finished, finishedAt: 40 }, { ...finished, finishedAt: 45 })).toBeNull();
+    expect(mergeSession(finished, { ...finished, finishedAt: 40 }, reopened)).toBeNull();
+  });
 });
 
 describe("mergeSchedule", () => {

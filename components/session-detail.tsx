@@ -16,6 +16,7 @@ import { getExercise } from "@/lib/exercises";
 import { paths } from "@/lib/paths";
 import { useStore } from "@/hooks/use-store";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { SessionEnd } from "@/components/session-end";
 
 export const SessionDetail = () => {
   const store = useStore();
@@ -60,8 +61,10 @@ export const SessionDetail = () => {
       <p className="mb-4 flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
         <ClockCounterClockwiseIcon size={14} weight="bold" />
         {relativeDay(session.startedAt)} ·{" "}
-        {formatTime(session.startedAt)}
+        {formatTime(session.startedAt)} – {formatTime(session.finishedAt)}
       </p>
+
+      <SessionEnd session={{ ...session, finishedAt: session.finishedAt }} />
 
       {sessionRecords.length > 0 && (
         <ul aria-label="Recordes desta sessão" className="mb-4 flex flex-col gap-2">

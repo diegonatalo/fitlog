@@ -71,6 +71,7 @@ export const sessionToRow = (userId: string, s: WorkoutSession): SessionRow => (
   name: s.name,
   startedAt: date(s.startedAt),
   finishedAt: s.finishedAt === null ? null : date(s.finishedAt),
+  reopenedAt: s.reopenedAt === undefined ? null : date(s.reopenedAt),
   note: s.note ?? null,
 });
 
@@ -81,7 +82,9 @@ export const sessionFromRow = (
   workoutId: r.workoutId,
   name: r.name,
   startedAt: ms(r.startedAt),
-  finishedAt: r.finishedAt ? ms(r.finishedAt) : null,
+  // as sessões antigas podem ter um término antes do início, que estragaria a duração média
+  finishedAt: r.finishedAt ? Math.max(ms(r.finishedAt), ms(r.startedAt)) : null,
+  ...(r.reopenedAt ? { reopenedAt: ms(r.reopenedAt) } : {}),
   ...(r.note ? { note: r.note } : {}),
 });
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schedule } from "@/types";
+import { addDays, monthGrid } from "@/lib/dates";
+import { consistencyGrid } from "@/lib/progress";
 import { shortDayLabel, weekStrip } from "@/lib/week";
 
 // 2026-11-24 é uma terça-feira; a semana vai de 23 (segunda) a 29 (domingo)
@@ -52,6 +54,20 @@ describe("weekStrip", () => {
   it("funciona quando hoje é segunda ou domingo", () => {
     expect(weekStrip("2026-11-23", schedule, new Set())[0].isToday).toBe(true);
     expect(weekStrip("2026-11-29", schedule, new Set())[6].isToday).toBe(true);
+  });
+});
+
+describe("a mesma semana no Início, na Agenda e em Progresso", () => {
+  it.each(["2026-11-23", "2026-10-26", "2026-12-28"])("nos sete dias a partir de %s", (monday) => {
+    for (let i = 0; i < 7; i++) {
+      const today = addDays(monday, i);
+      const home = weekStrip(today, schedule, new Set()).map((d) => d.key);
+      expect(home[0]).toBe(monday);
+      expect(consistencyGrid(new Set(), today, 1)[0].map((d) => d.key)).toEqual(home);
+      const [year, month] = today.split("-").map(Number);
+      const row = monthGrid(year, month - 1).find((week) => week.includes(today))!;
+      expect(row.indexOf(today)).toBe(i);
+    }
   });
 });
 

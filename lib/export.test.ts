@@ -28,6 +28,14 @@ describe("buildExport", () => {
     expect(out.workouts).toHaveLength(1);
   });
 
+  it("a reabertura de um treino também sai em ISO, só quando houve", () => {
+    const [session] = data.sessions;
+    const account = { id: "u1", name: "Ana", email: "a@b.c" };
+    expect(buildExport(account, data).sessions[0]).not.toHaveProperty("reopenedAt");
+    const reopened = { ...data, sessions: [{ ...session, reopenedAt: 0 }] };
+    expect(buildExport(account, reopened).sessions[0]).toMatchObject({ reopenedAt: "1970-01-01T00:00:00.000Z" });
+  });
+
   it("sem consentimento, a data sai como null", () => {
     const out = buildExport({ id: "u1", name: "Ana", email: "a@b.c" }, { ...data, healthConsentAt: null });
     expect(out.healthConsentAt).toBeNull();

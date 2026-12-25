@@ -86,7 +86,9 @@ describe("normalizeSet", () => {
     expect(normalizeSet({ ...base, load: 1e300 })).toBeNull();
     expect(normalizeSet({ ...base, reps: 99_999_999_999 })).toBeNull();
     const plank = { ...base, exerciseId: "ex-prancha", equipment: "time", loadType: "time" };
+    // acima do teto da tela (180 min): as séries antigas continuam valendo ao carregar e sincronizar
     expect(normalizeSet({ ...plank, load: 86_400 })?.load).toBe(86_400);
+    expect(normalizeSet({ ...plank, load: 86_400 }, lenient)?.load).toBe(86_400);
     expect(normalizeSet({ ...plank, load: 86_401 })).toBeNull();
   });
 
@@ -163,6 +165,12 @@ describe("normalizeSession", () => {
       workoutId: null,
       finishedAt: null,
     });
+  });
+
+  it("um término antes do início vira o próprio início", () => {
+    const startedAt = Date.UTC(2026, 0, 1, 10);
+    expect(normalizeSession({ id: "s", startedAt, finishedAt: startedAt - 3_600_000 })?.finishedAt).toBe(startedAt);
+    expect(normalizeSession({ id: "s", startedAt, finishedAt: startedAt + 60_000 })?.finishedAt).toBe(startedAt + 60_000);
   });
 
   it("exige id e início", () => {

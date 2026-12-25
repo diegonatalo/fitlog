@@ -61,6 +61,12 @@ describe("bestOneRepMax", () => {
     expect(bestOneRepMax([set(Number.NaN, 5, 1), set(40, Number.NaN, 2)], "weight")).toBeNull();
   });
 
+  it("séries acima de 12 repetições não entram", () => {
+    expect(bestOneRepMax([set(100, 1, 1), set(20, 200, 2), set(90, 13, 3)], "weight")).toBe(100);
+    expect(bestOneRepMax([set(100, 1, 1), set(90, 12, 2)], "weight")).toBe(126);
+    expect(bestOneRepMax([set(20, 13, 1)], "weight")).toBeNull();
+  });
+
   it("devolve null sem séries que contem", () => {
     expect(bestOneRepMax([], "weight")).toBeNull();
     expect(bestOneRepMax([set(100, 10, 1, "plates")], "weight")).toBeNull();

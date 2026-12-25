@@ -193,6 +193,65 @@ test("só uma sessão em andamento: a do segundo aparelho é recusada", async ({
   await context.close();
 });
 
+test("um término que esperava o sinal no outro aparelho não desfaz a reabertura", async ({ page, browser, baseURL }) => {
+  await createWorkout(page, NAME, ["Supino reto"]);
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("60");
+  await page.getByRole("spinbutton", { name: "Repetições" }).fill("10");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await saved(page);
+  const sessionUrl = page.url();
+  const { context, other } = await secondDevice(page, browser, baseURL!);
+
+  // o segundo aparelho finaliza sem sinal: o término fica na fila dele
+  await goOffline(other);
+  await other.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(other.getByRole("alert").filter({ hasText: "Não foi possível salvar" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+  await page.getByRole("button", { name: "Reabrir treino" }).click();
+  await expect(page).toHaveURL(sessionUrl);
+  await saved(page);
+
+  await other.unrouteAll({ behavior: "ignoreErrors" });
+  await other.getByRole("button", { name: "Tentar de novo" }).click();
+  await expect(warning(other)).toBeVisible();
+
+  await page.reload();
+  await expect(page).toHaveURL(sessionUrl);
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await context.close();
+});
+
+test("reabrir com outro treino aberto num segundo aparelho é recusado, e o treino segue terminado", async ({ page, browser, baseURL }) => {
+  await createWorkout(page, NAME, ["Supino reto"]);
+  const workoutUrl = page.url();
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("60");
+  await page.getByRole("spinbutton", { name: "Repetições" }).fill("10");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+  await saved(page);
+  const detailUrl = page.url();
+
+  const { context, other } = await secondDevice(page, browser, baseURL!, workoutUrl);
+  await other.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(other).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(other);
+
+  await page.getByRole("button", { name: "Reabrir treino" }).click();
+  await expect(warning(page)).toBeVisible();
+  await expect(page).toHaveURL(detailUrl);
+
+  // recarregada, a tela diz por que não dá para reabrir
+  await page.reload();
+  await expect(page.getByText(/finalize ou descarte antes/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reabrir treino" })).toHaveCount(0);
+  await context.close();
+});
+
 test("a primeira visita em várias abas ao mesmo tempo mostra os treinos de exemplo em todas", async ({ page }) => {
   // A conta acabou de ser criada: nenhuma tela leu os dados ainda.
   const tabs = [page, ...(await Promise.all(Array.from({ length: 5 }, () => page.context().newPage())))];

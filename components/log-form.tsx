@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { CheckIcon, FloppyDiskIcon, TrophyIcon } from "@phosphor-icons/react";
 import type { Equipment } from "@/types";
 import { equipmentMeta, loadTypeMeta } from "@/types";
+import { DurationInput } from "./duration-input";
 import { EquipmentToggle } from "./equipment-toggle";
 import { SetLimitNotice } from "./set-limit-notice";
 import { Stepper } from "./stepper";
 import { cn } from "@/lib/cn";
-import { parseSetInput } from "@/lib/set-input";
+import { durationText, parseSetInput } from "@/lib/set-input";
 
 export type SetSuggestion = {
   load: number;
@@ -38,7 +39,8 @@ export const LogForm = ({
   bare = false,
   hideEquipment = false,
 }: LogFormProps) => {
-  const initialLoad = suggestion ? String(suggestion.load) : "";
+  const meta = loadTypeMeta(equipmentMeta(equipment).loadType);
+  const initialLoad = !suggestion ? "" : meta.hasReps ? String(suggestion.load) : durationText(suggestion.load);
   const initialReps = suggestion ? String(suggestion.reps) : "";
   const [load, setLoad] = useState(initialLoad);
   const [reps, setReps] = useState(initialReps);
@@ -65,7 +67,6 @@ export const LogForm = ({
     setFeedback(null);
   };
 
-  const meta = loadTypeMeta(equipmentMeta(equipment).loadType);
   const { load: loadNum, reps: repsNum, valid, tooBig } = parseSetInput(load, reps, meta);
 
   const submit = () => {
@@ -94,25 +95,24 @@ export const LogForm = ({
         />
       )}
 
-      <div
-        className={cn(
-          "mt-4 grid gap-3",
-          meta.hasReps ? "grid-cols-2" : "grid-cols-1",
-        )}
-      >
-        <Stepper
-          label={meta.loadLabel}
-          value={load}
-          onChange={change(setLoad)}
-          step={meta.step}
-        />
-        {meta.hasReps && (
-          <Stepper
-            label="Repetições"
-            value={reps}
-            onChange={change((v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5)))}
-            step={1}
-          />
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {meta.hasReps ? (
+          <>
+            <Stepper
+              label={meta.loadLabel}
+              value={load}
+              onChange={change(setLoad)}
+              step={meta.step}
+            />
+            <Stepper
+              label="Repetições"
+              value={reps}
+              onChange={change((v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5)))}
+              step={1}
+            />
+          </>
+        ) : (
+          <DurationInput meta={meta} value={load} onChange={change(setLoad)} />
         )}
       </div>
       {tooBig && <SetLimitNotice meta={meta} />}

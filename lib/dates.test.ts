@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  WEEK_HEADER,
   addDays,
   dateKey,
   isDateKey,
   monthGrid,
   parseKey,
   shiftMonth,
+  weekStart,
   weekdayOf,
 } from "@/lib/dates";
 
@@ -45,19 +47,29 @@ describe("addDays e weekdayOf", () => {
   });
 });
 
+describe("weekStart", () => {
+  it("volta para a segunda, inclusive na virada de mês e de ano", () => {
+    for (let i = 0; i < 7; i++) expect(weekStart(addDays("2026-11-23", i))).toBe("2026-11-23");
+    expect(weekStart("2026-11-22")).toBe("2026-11-16");
+    expect(weekStart("2026-11-01")).toBe("2026-10-26");
+    expect(weekStart("2027-01-03")).toBe("2026-12-28");
+  });
+});
+
 describe("monthGrid", () => {
-  it("começa no domingo e completa as semanas com vazios", () => {
+  it("começa na segunda e completa as semanas com vazios", () => {
+    expect(WEEK_HEADER).toEqual(["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]);
     const weeks = monthGrid(2026, 10); // novembro de 2026 começa num domingo
-    expect(weeks[0][0]).toBe("2026-11-01");
+    expect(weeks[0]).toEqual([null, null, null, null, null, null, "2026-11-01"]);
     expect(weeks.every((w) => w.length === 7)).toBe(true);
     expect(weeks.flat().filter(Boolean)).toHaveLength(30);
     expect(weeks[weeks.length - 1].at(-1)).toBeNull();
   });
 
-  it("põe vazios antes do dia 1 quando o mês não começa no domingo", () => {
+  it("põe vazios antes do dia 1 quando o mês não começa na segunda", () => {
     const weeks = monthGrid(2026, 11); // dezembro de 2026 começa numa terça
-    expect(weeks[0].slice(0, 2)).toEqual([null, null]);
-    expect(weeks[0][2]).toBe("2026-12-01");
+    expect(weeks[0][0]).toBeNull();
+    expect(weeks[0][1]).toBe("2026-12-01");
   });
 
   it("fevereiro bissexto tem 29 dias", () => {

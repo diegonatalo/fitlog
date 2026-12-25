@@ -48,12 +48,21 @@ export function weekdayOf(key: string): number {
   return parseKey(key).getDay();
 }
 
-/** The weeks of a month, Sunday first; days outside the month are null. */
+/** Days since Monday, the first day of the week on every screen: 0 = Monday … 6 = Sunday. */
+const daysIntoWeek = (key: string) => (weekdayOf(key) + 6) % 7;
+
+/** The Monday of the week of `key`. */
+export const weekStart = (key: string) => addDays(key, -daysIntoWeek(key));
+
+/** The short names in the order of the week, Monday first. */
+export const WEEK_HEADER = [...WEEKDAY_SHORT.slice(1), WEEKDAY_SHORT[0]];
+
+/** The weeks of a month, Monday first; days outside the month are null. */
 export function monthGrid(year: number, month: number): (string | null)[][] {
-  const first = new Date(year, month, 1);
+  const first = dateKey(new Date(year, month, 1));
   const total = new Date(year, month + 1, 0).getDate();
   const cells: (string | null)[] = Array.from(
-    { length: first.getDay() },
+    { length: daysIntoWeek(first) },
     () => null,
   );
   for (let day = 1; day <= total; day++) {

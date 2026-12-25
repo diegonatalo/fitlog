@@ -268,6 +268,7 @@ export async function deleteWorkout(owner: unknown, id: unknown): Promise<SaveRe
 
 /* ---------- Sessions ---------- */
 
+/** Se a conta tem uma sessão em andamento. Uma sessão terminada que vai ser reaberta não conta. */
 async function hasActiveSession(tx: Tx, userId: string) {
   const open = await tx
     .select({ id: workoutSessions.id })
@@ -296,6 +297,9 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
         if (merged.finishedAt === null && (await hasActiveSession(tx, userId))) return "conflict";
         if (await isFull(tx, userId, "sessions")) return "full";
       }
+      // reabrir também respeita uma sessão em andamento por conta (a tela volta a mostrá-la terminada)
+      const reopening = saved && saved.finishedAt !== null && merged.finishedAt === null;
+      if (reopening && (await hasActiveSession(tx, userId))) return "conflict";
       const row = sessionToRow(userId, merged);
       await tx
         .insert(workoutSessions)

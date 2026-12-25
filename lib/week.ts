@@ -1,5 +1,5 @@
 import type { Schedule } from "@/types";
-import { addDays, parseKey, weekdayOf } from "./dates";
+import { addDays, parseKey, weekStart, weekdayOf } from "./dates";
 import { resolvePlan } from "./schedule";
 
 /** Letras dos dias, indexadas como Date#getDay (domingo = 0). */
@@ -32,7 +32,7 @@ export type WeekDay = {
  * Um treino feito conta mais que o plano do dia.
  */
 export function weekStrip(today: string, schedule: Schedule, doneDays: ReadonlySet<string>): WeekDay[] {
-  const monday = addDays(today, -((weekdayOf(today) + 6) % 7));
+  const monday = weekStart(today);
   return Array.from({ length: 7 }, (_, i) => {
     const key = addDays(monday, i);
     const plan = resolvePlan(schedule, key)?.plan;

@@ -125,7 +125,7 @@ describe("terminar o treino sem sinal", () => {
   it("troca o endereço sem pedir a tela ao servidor", async () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const replaceState = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
-    keepData({ ...OLD, sessions: [session] });
+    keepData({ ...OLD, sessions: [session], sets: [set("a", 60, 2)] });
     await open("/app/sessao/s1");
     act(() => screen.getAllByRole("button", { name: "Finalizar treino" })[0].click());
     expect(replaceState).toHaveBeenCalledWith(null, "", "/app/historico/s1");

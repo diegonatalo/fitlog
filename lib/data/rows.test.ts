@@ -54,8 +54,13 @@ describe("sessões", () => {
     expect(roundTrip(sessionToRow, sessionFromRow, session)).toEqual(session);
   });
 
+  it("um término antigo gravado antes do início carrega com duração zero, não negativa", () => {
+    const row = sessionToRow("u1", { id: "x", workoutId: null, name: "Push", startedAt: 100, finishedAt: 40 });
+    expect(sessionFromRow(row as never)).toMatchObject({ startedAt: 100, finishedAt: 100 });
+  });
+
   it("finalizadas e com nota vão e voltam iguais", () => {
-    const session: WorkoutSession = { id: "x", workoutId: "w", name: "Push", startedAt: 10, finishedAt: 20, note: "ok" };
+    const session: WorkoutSession = { id: "x", workoutId: "w", name: "Push", startedAt: 10, finishedAt: 20, reopenedAt: 15, note: "ok" };
     expect(roundTrip(sessionToRow, sessionFromRow, session)).toEqual(session);
   });
 });

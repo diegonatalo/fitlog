@@ -53,7 +53,7 @@ export const ProgressPage = () => {
     return {
       volume,
       total: volume.reduce((n, w) => n + w.volume, 0),
-      delta: weekOverWeek(volume),
+      delta: weekOverWeek(store.sets, today),
       grid: consistencyGrid(trained, today, GRID_WEEKS),
       streak: weekStreak(trained, today),
       records: recentRecords(store.sets, 5).map((r) => ({ ...r, before: previousBest(store.sets, r) })),
@@ -86,10 +86,14 @@ export const ProgressPage = () => {
               )}
             >
               {data.delta >= 0 ? "▲" : "▼"} {Math.abs(data.delta)}%
-              <span className="sr-only"> em relação à semana passada</span>
+              <span className="sr-only"> em relação à semana passada até o mesmo dia</span>
             </p>
           )}
         </div>
+        <p className="mt-2 text-[13px] text-muted-foreground text-pretty">
+          Só séries em kg: placas, peso corporal e tempo não entram.
+          {data.delta !== null && " A variação compara com a semana passada até o mesmo dia."}
+        </p>
         <ol aria-label="Volume por semana" className="mt-5 grid h-36 grid-cols-8 items-end gap-2 lg:h-56 lg:gap-3.5">
           {data.volume.map((w, i) => {
             const current = i === data.volume.length - 1;

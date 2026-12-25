@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSet, parseSetInput } from "@/lib/set-input";
+import { checkSet, durationText, parseDuration, parseSetInput } from "@/lib/set-input";
 import { loadTypeMeta } from "@/types";
 
 const weight = loadTypeMeta("weight");
@@ -41,9 +41,31 @@ describe("tetos da série", () => {
     expect(parseSetInput("60", "99999999999", weight)).toMatchObject({ valid: false, tooBig: true });
   });
 
-  it("no exercício por tempo, o teto é um dia em segundos", () => {
-    expect(parseSetInput("86400", "", time).valid).toBe(true);
-    expect(parseSetInput("86401", "", time)).toMatchObject({ valid: false, tooBig: true });
+  it("no exercício por tempo, o teto é de 180 minutos", () => {
+    expect(parseSetInput("180:", "", time).valid).toBe(true);
+    expect(parseSetInput("180:1", "", time)).toMatchObject({ valid: false, tooBig: true });
+    expect(checkSet(180, 1, time).valid).toBe(true);
+    expect(checkSet(181, 1, time)).toEqual({ valid: false, tooBig: true });
+  });
+});
+
+describe("minutos e segundos", () => {
+  it("45 segundos se escrevem no campo de segundos", () => {
+    expect(parseSetInput(":45", "", time)).toEqual({ load: 0.75, reps: 1, valid: true, tooBig: false });
+    expect(parseSetInput("1:30", "", time).load).toBe(1.5);
+    expect(parseSetInput(":90", "", time).load).toBe(1.5);
+  });
+
+  it("os dois vazios, ou zero, não valem", () => {
+    expect(parseSetInput("", "", time).valid).toBe(false);
+    expect(parseSetInput(":", "", time).valid).toBe(false);
+    expect(parseSetInput("0:0", "", time).valid).toBe(false);
+  });
+
+  it("o tempo salvo volta igual para os campos", () => {
+    expect(durationText(20)).toBe("20:");
+    expect(durationText(0.75)).toBe("0:45");
+    for (const minutes of [20, 0.75, 1.5, 1 + 20 / 60]) expect(parseDuration(durationText(minutes))).toBe(minutes);
   });
 });
 

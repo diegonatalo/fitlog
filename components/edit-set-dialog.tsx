@@ -2,9 +2,9 @@ import { useId, useRef, useState } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { WorkoutSet } from "@/types";
 import { loadTypeMeta } from "@/types";
-import { cn } from "@/lib/cn";
-import { parseSetInput } from "@/lib/set-input";
+import { durationText, parseSetInput } from "@/lib/set-input";
 import { LIMITS } from "@/lib/validation";
+import { DurationInput } from "./duration-input";
 import { SetLimitNotice } from "./set-limit-notice";
 import { Stepper } from "./stepper";
 
@@ -19,14 +19,20 @@ type EditSetDialogProps = {
 export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogProps) => {
   const noteId = useId();
   const meta = loadTypeMeta(set.loadType);
-  const [load, setLoad] = useState(String(set.load));
+  const initialLoad = meta.hasReps ? String(set.load) : durationText(set.load);
+  const [load, setLoad] = useState(initialLoad);
   const [reps, setReps] = useState(String(set.reps));
   const [note, setNote] = useState(set.note ?? "");
 
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, onClose);
 
-  const { load: loadNum, reps: repsNum, valid, tooBig } = parseSetInput(load, reps, meta);
+  const input = parseSetInput(load, reps, meta);
+  // um tempo que não foi mexido fica como está, mesmo acima do teto de hoje (dá para anotar a série)
+  const keptTime = !meta.hasReps && load === initialLoad;
+  const loadNum = keptTime ? set.load : input.load;
+  const valid = keptTime || input.valid;
+  const tooBig = !keptTime && input.tooBig;
 
   return (
     <div
@@ -43,25 +49,24 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
       >
         <h2 className="mb-4 text-2xl font-extrabold font-stretch-semi-expanded">Editar série</h2>
 
-        <div
-          className={cn(
-            "grid gap-3",
-            meta.hasReps ? "grid-cols-2" : "grid-cols-1",
-          )}
-        >
-          <Stepper
-            label={meta.loadLabel}
-            value={load}
-            onChange={setLoad}
-            step={meta.step}
-          />
-          {meta.hasReps && (
-            <Stepper
-              label="Repetições"
-              value={reps}
-              onChange={(v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5))}
-              step={1}
-            />
+        <div className="grid grid-cols-2 gap-3">
+          {meta.hasReps ? (
+            <>
+              <Stepper
+                label={meta.loadLabel}
+                value={load}
+                onChange={setLoad}
+                step={meta.step}
+              />
+              <Stepper
+                label="Repetições"
+                value={reps}
+                onChange={(v) => setReps(v.replace(/[^\d]/g, "").slice(0, 5))}
+                step={1}
+              />
+            </>
+          ) : (
+            <DurationInput meta={meta} value={load} onChange={setLoad} />
           )}
         </div>
         {tooBig && <SetLimitNotice meta={meta} />}
@@ -89,7 +94,7 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
             Cancelar
           </button>
           <button
-            onClick={() => onSave({ load: loadNum, reps: repsNum, note })}
+            onClick={() => onSave({ load: loadNum, reps: input.reps, note })}
             disabled={!valid}
             className="h-13 flex-1 rounded-2xl bg-primary font-extrabold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >

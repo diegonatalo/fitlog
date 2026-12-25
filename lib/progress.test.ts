@@ -6,12 +6,11 @@ import {
   previousBest,
   recentRecords,
   weekOverWeek,
-  weekStart,
   weekStreak,
   weeklyVolume,
 } from "@/lib/progress";
 
-// 2026-11-24 é uma terça; a semana começa no domingo, 22
+// 2026-11-24 é uma terça; a semana começa na segunda, 23
 const TODAY = "2026-11-24";
 const at = (key: string, hour = 10) => {
   const [y, m, d] = key.split("-").map(Number);
@@ -29,40 +28,43 @@ const set = (day: string, load: number, reps: number, patch: Partial<WorkoutSet>
   ...patch,
 });
 
-describe("weekStart", () => {
-  it("volta para o domingo da semana", () => {
-    expect(weekStart(TODAY)).toBe("2026-11-22");
-    expect(weekStart("2026-11-22")).toBe("2026-11-22");
-    expect(weekStart("2026-11-28")).toBe("2026-11-22");
-  });
-});
-
 describe("weeklyVolume", () => {
   it("soma kg × repetições por semana, da mais antiga à atual", () => {
     const sets = [
       set("2026-11-23", 60, 10), // semana atual
       set("2026-11-24", 50, 10),
-      set("2026-11-21", 40, 10), // sábado da semana anterior
+      set("2026-11-22", 40, 10), // domingo da semana anterior
       set("2026-11-01", 100, 1), // fora da janela de 3 semanas
       set("2026-11-24", 5, 30, { loadType: "plates" }), // sem peso em kg
     ];
     expect(weeklyVolume(sets, TODAY, 3)).toEqual([
-      { start: "2026-11-08", volume: 0 },
-      { start: "2026-11-15", volume: 400 },
-      { start: "2026-11-22", volume: 1100 },
+      { start: "2026-11-09", volume: 0 },
+      { start: "2026-11-16", volume: 400 },
+      { start: "2026-11-23", volume: 1100 },
     ]);
   });
 });
 
 describe("weekOverWeek", () => {
-  it("compara a semana atual com a anterior", () => {
-    expect(weekOverWeek([{ start: "a", volume: 1000 }, { start: "b", volume: 1100 }])).toBe(10);
-    expect(weekOverWeek([{ start: "a", volume: 1000 }, { start: "b", volume: 500 }])).toBe(-50);
+  // de segunda (16/11) a domingo (22/11), 100 kg por dia; na semana seguinte, 110 kg por dia
+  const days = Array.from({ length: 7 }, (_, i) => i);
+  const last = days.map((i) => set(`2026-11-${16 + i}`, 10, 10));
+  const current = days.map((i) => set(`2026-11-${23 + i}`, 11, 10));
+
+  it("em cada dia da semana, compara com o mesmo trecho da anterior", () => {
+    for (const i of days) {
+      const today = `2026-11-${23 + i}`;
+      expect(weekOverWeek([...last, ...current.slice(0, i + 1)], today), today).toBe(10);
+    }
   });
 
-  it("sem semana anterior com volume, não há comparação", () => {
-    expect(weekOverWeek([{ start: "a", volume: 0 }, { start: "b", volume: 500 }])).toBeNull();
-    expect(weekOverWeek([{ start: "b", volume: 500 }])).toBeNull();
+  it("na segunda, só a segunda anterior conta", () => {
+    expect(weekOverWeek([set("2026-11-16", 50, 10), set("2026-11-18", 500, 10), set("2026-11-23", 25, 10)], "2026-11-23")).toBe(-50);
+  });
+
+  it("sem volume no mesmo trecho da semana anterior, não há comparação", () => {
+    expect(weekOverWeek([set("2026-11-19", 50, 10), set("2026-11-23", 50, 10)], TODAY)).toBeNull();
+    expect(weekOverWeek([set("2026-11-17", 5, 10, { loadType: "plates" }), set("2026-11-23", 50, 10)], TODAY)).toBeNull();
   });
 });
 
@@ -70,12 +72,12 @@ describe("consistencyGrid", () => {
   it("monta uma coluna por semana e marca treinos e dias futuros", () => {
     const grid = consistencyGrid(new Set(["2026-11-17", "2026-11-23"]), TODAY, 2);
     expect(grid).toHaveLength(2);
-    expect(grid[0][0].key).toBe("2026-11-15");
-    expect(grid[1][6].key).toBe("2026-11-28");
-    expect(grid[0][2].trained).toBe(true);
-    expect(grid[1][1].trained).toBe(true);
-    expect(grid[1][2]).toMatchObject({ key: TODAY, future: false });
-    expect(grid[1][3].future).toBe(true);
+    expect(grid[0][0].key).toBe("2026-11-16");
+    expect(grid[1][6].key).toBe("2026-11-29");
+    expect(grid[0][1].trained).toBe(true);
+    expect(grid[1][0].trained).toBe(true);
+    expect(grid[1][1]).toMatchObject({ key: TODAY, future: false });
+    expect(grid[1][2].future).toBe(true);
   });
 });
 

@@ -8,7 +8,7 @@ import {
   MoonIcon,
 } from "@phosphor-icons/react";
 import {
-  WEEKDAY_SHORT,
+  WEEK_HEADER,
   dateKey,
   longDayLabel,
   monthGrid,
@@ -105,7 +105,7 @@ export const SchedulePage = () => {
             </div>
 
             <div className="grid grid-cols-7 gap-1.5 text-center lg:gap-2">
-              {WEEKDAY_SHORT.map((d) => (
+              {WEEK_HEADER.map((d) => (
                 <span
                   key={d}
                   className="py-1 text-[11px] font-bold uppercase text-muted-foreground"

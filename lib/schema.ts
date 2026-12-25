@@ -16,7 +16,7 @@ import { EQUIPMENT, LOAD_TYPES, equipmentMeta, loadTypeMeta } from "@/types";
 import { CARDIO_LIMITS, inRange, sessionKcal, type Range } from "@/lib/cardio";
 import type { ClearRequest, EraseRequest } from "@/lib/clear-request";
 import { getExercise } from "@/lib/exercises";
-import { SET_LIMITS, checkSet, maxLoadFor } from "@/lib/set-input";
+import { SAVED_MINUTES_LIMIT, SET_LIMITS, checkSet, maxLoadFor } from "@/lib/set-input";
 import { LIMITS } from "@/lib/validation";
 import { isDateKey } from "./dates";
 
@@ -119,8 +119,12 @@ const setSchemaFor = (strict: boolean) =>
     if (strict) {
       const exercise = getExercise(v.exerciseId);
       if (!exercise || (gear && !exercise.equipments.includes(gear))) return refuse();
-      if (rawReps === null || !checkSet(v.load, rawReps, meta).valid) return refuse();
-    } else if (v.load < 0 || v.load > maxLoadFor(meta) || (rawReps !== null && rawReps > SET_LIMITS.reps)) {
+      if (rawReps === null || !checkSet(v.load, rawReps, meta, SAVED_MINUTES_LIMIT).valid) return refuse();
+    } else if (
+      v.load < 0 ||
+      v.load > maxLoadFor(meta, SAVED_MINUTES_LIMIT) ||
+      (rawReps !== null && rawReps > SET_LIMITS.reps)
+    ) {
       return refuse();
     }
     return {
@@ -160,9 +164,15 @@ export const sessionSchema = z
     name: nameSchema.catch("Treino livre"),
     startedAt: instantSchema,
     finishedAt: instantSchema.nullable().catch(null),
+    reopenedAt: instantSchema.optional().catch(undefined),
     note: optionalText(LIMITS.sessionNote),
   })
-  .transform((v): WorkoutSession => v);
+  // o relógio do aparelho pode ter voltado durante o treino: o término nunca fica antes do
+  // início (ajustado, e não recusado, para a fila de um aparelho não perder o treino)
+  .transform((v): WorkoutSession => ({
+    ...v,
+    finishedAt: v.finishedAt === null ? null : Math.max(v.finishedAt, v.startedAt),
+  }));
 
 /**
  * Uma sessão na esteira, nas mesmas faixas da tela. As calorias são recalculadas aqui
