@@ -23,7 +23,8 @@ export const CARDIO_LIMITS = {
   inclinePct: { min: 0, max: 20 },
   minutes: { min: 1, max: 300 },
   weightKg: { min: 30, max: 300 },
-  age: { min: 10, max: 100 },
+  // só adultos: a mesma idade dos termos e da política (components/legal-pages.tsx)
+  age: { min: 18, max: 100 },
   avgHr: { min: 30, max: 250 },
 } as const;
 

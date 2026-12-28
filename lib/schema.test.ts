@@ -227,7 +227,8 @@ describe("cardio", () => {
     expect(normalizeCardioProfile({ weightKg: 1e6, age: 30, sex: "male" })).toBeNull();
     expect(normalizeCardioProfile({ weightKg: 70, age: -30, sex: "male" })).toBeNull();
     expect(normalizeCardioProfile({ weightKg: 70, age: 101, sex: "male" })).toBeNull();
-    expect(normalizeCardioProfile({ weightKg: 30, age: 10, sex: "male" })).not.toBeNull();
+    expect(normalizeCardioProfile({ weightKg: 70, age: 17, sex: "male" })).toBeNull();
+    expect(normalizeCardioProfile({ weightKg: 30, age: 18, sex: "male" })).not.toBeNull();
     expect(normalizeCardioProfile({ weightKg: 70, age: 30, sex: "x" })).toBeNull();
     expect(normalizeCardioProfile(null)).toBeNull();
   });
