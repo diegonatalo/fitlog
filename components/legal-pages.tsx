@@ -3,11 +3,12 @@ import { BrandLink } from "@/components/landing/brand-link";
 import { LandingThemeToggle } from "@/components/landing/landing-theme-toggle";
 import { LegalPage } from "@/components/legal-page";
 import { SiteFooter } from "@/components/site-footer";
+import { CARDIO_LIMITS } from "@/lib/cardio";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const PRIVACY_UPDATED_AT = "2026-12-25";
-const TERMS_UPDATED_AT = "2026-12-24";
+const PRIVACY_UPDATED_AT = "2026-12-28";
+const TERMS_UPDATED_AT = "2026-12-28";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
 
@@ -147,6 +148,7 @@ export const PrivacyPage = () => (
                 />
               </ul>
               <p>
+                O FitLog é só para maiores de {CARDIO_LIMITS.age.min} anos, e o perfil não aceita uma idade menor.
                 Preencher é opcional: os treinos funcionam sem esses dados. Sem a caixa marcada, o perfil e o cardio não
                 são gravados. Para <strong>retirar o consentimento</strong>, desmarque a caixa em Ajustes: o perfil e
                 todos os cardios salvos são apagados na hora, e também a cópia das telas guardada neste navegador (veja
@@ -339,6 +341,13 @@ export const TermsPage = () => (
               </a>
               .
             </p>
+          ),
+        },
+        {
+          id: "quem-pode-usar",
+          title: "Quem pode usar",
+          content: (
+            <p>O FitLog é só para maiores de {CARDIO_LIMITS.age.min} anos.</p>
           ),
         },
         {

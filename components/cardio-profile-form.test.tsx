@@ -54,6 +54,16 @@ describe("CardioProfileForm: consentimento dos dados de saúde", () => {
     expect(store.saveCardioProfile).toHaveBeenLastCalledWith({ weightKg: 70, age: 30, sex: "female" });
   });
 
+  it("não salva a idade de um menor de 18 anos e explica a faixa", async () => {
+    const { store } = setup(1);
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Peso (kg)" }), "60");
+    await userEvent.click(screen.getByRole("button", { name: "Feminino" }));
+    await userEvent.type(screen.getByRole("spinbutton", { name: "Idade (anos)" }), "17");
+    await userEvent.tab();
+    expect(screen.getByText("Use uma idade entre 18 e 100 anos.")).toBeInTheDocument();
+    expect(store.saveCardioProfile).not.toHaveBeenCalled();
+  });
+
   it("desmarcar pede confirmação e só então retira a autorização e apaga", async () => {
     const { store } = setup(1, { weightKg: 70, age: 30, sex: "male" });
     await userEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
