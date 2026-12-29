@@ -2,6 +2,7 @@
 
 import { useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
+import { useTypedBeforeLoad } from "@/hooks/use-typed-before-load";
 import {
   PASSWORD_MIN,
   hasErrors,
@@ -161,6 +162,7 @@ type FieldProps = {
 };
 
 export const Field = ({ id, label, hint, error, input, trailing }: FieldProps) => {
+  const inputRef = useTypedBeforeLoad(input.value, input.onChange);
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">
@@ -174,6 +176,7 @@ export const Field = ({ id, label, hint, error, input, trailing }: FieldProps) =
         )}
       >
         <input
+          ref={inputRef}
           id={id}
           name={id.split("-").pop()}
           type={input.type}
