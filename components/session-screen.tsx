@@ -269,6 +269,7 @@ export const SessionScreen = () => {
           cancelLabel="Continuar treino"
           onConfirm={discard}
           onCancel={() => setConfirmEmpty(false)}
+          focusCancel
         >
           <button
             type="button"

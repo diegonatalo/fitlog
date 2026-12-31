@@ -12,7 +12,7 @@ export const hasOpenDialog = () => openDialogs > 0;
 
 /**
  * Keeps keyboard focus inside a dialog while it is open: focuses its first
- * control, wraps Tab and Shift+Tab, closes on Escape and gives focus back to
+ * control (or the one marked with `data-initial-focus`), wraps Tab and Shift+Tab, closes on Escape and gives focus back to
  * the element that opened it.
  */
 export const useFocusTrap = (
@@ -27,7 +27,10 @@ export const useFocusTrap = (
   useEffect(() => {
     openDialogs += 1;
     const opener = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const start =
+      ref.current?.querySelector<HTMLElement>("[data-initial-focus]") ??
+      ref.current?.querySelector<HTMLElement>(FOCUSABLE);
+    start?.focus();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return close.current();
