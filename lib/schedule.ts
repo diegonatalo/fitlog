@@ -67,13 +67,21 @@ export function clearDay(schedule: Schedule, key: string): Schedule {
   return { ...schedule, days };
 }
 
-/** Repeats a plan on this date's weekday, starting on this date. */
+const samePlan = (a: Plan, b: Plan) =>
+  a.type === "workout" && b.type === "workout" ? a.workoutId === b.workoutId : a.type === b.type;
+
+/**
+ * Repeats a plan on this date's weekday, starting on this date. When the date already
+ * repeats it, nothing new starts here: what was planned after it stays.
+ */
 export function setRepeat(
   schedule: Schedule,
   key: string,
   plan: Exclude<Plan, { type: "none" }>,
   id: string,
 ): Schedule {
+  const rule = ruleFor(schedule, key);
+  if (rule && samePlan(rule.plan, plan)) return { ...schedule, days: withoutDay(schedule, key) };
   return addRule(schedule, key, plan, id);
 }
 
@@ -86,6 +94,7 @@ export function stopRepeat(
   return addRule(schedule, key, { type: "none" }, id);
 }
 
+/** A new rule holds from its date on: it replaces the later ones of the same weekday. */
 function addRule(
   schedule: Schedule,
   key: string,
@@ -97,7 +106,7 @@ function addRule(
     // the date itself now follows the rule
     days: withoutDay(schedule, key),
     rules: [
-      ...schedule.rules.filter((r) => !(r.weekday === weekday && r.from === key)),
+      ...schedule.rules.filter((r) => !(r.weekday === weekday && r.from >= key)),
       { id, weekday, from: key, plan },
     ],
   };
