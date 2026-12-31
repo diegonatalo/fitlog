@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useStore } from "@/hooks/use-store";
+import { Link, useLocation } from "@/lib/router";
+import { signInPath } from "@/lib/paths";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { STALE_CREATE_DAYS } from "@/lib/validation";
 
@@ -18,6 +20,7 @@ const secondary =
  */
 export const SyncNotice = () => {
   const store = useStore();
+  const { pathname } = useLocation();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const refusal = store.syncFull
@@ -57,8 +60,14 @@ export const SyncNotice = () => {
       >
         <span className="font-medium text-destructive">{message}</span>
         <span className="flex flex-wrap gap-2">
+          {/* a fila fica guardada: entrar de novo com a mesma conta a envia */}
+          {signedOut && (
+            <Link to={signInPath(pathname)} className={primary}>
+              Entrar
+            </Link>
+          )}
           {!refused && (
-            <button type="button" onClick={store.retrySync} className={primary}>
+            <button type="button" onClick={store.retrySync} className={signedOut ? secondary : primary}>
               Tentar de novo
             </button>
           )}

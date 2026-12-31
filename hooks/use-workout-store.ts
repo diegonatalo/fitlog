@@ -89,6 +89,9 @@ export type PendingStorage = {
 /** How long the session note waits for the next key before it is saved. */
 export const NOTE_DELAY_MS = 1_000;
 
+/** How long leaving the account waits for the changes not saved yet. */
+export const SAVE_PENDING_MS = 8_000;
+
 /** Calls the Server Action of one queued change. */
 const run = (persist: Persistence, op: PendingOp): Saving =>
   (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
@@ -225,6 +228,16 @@ export function useWorkoutStore(
     const waiting = takeNote();
     if (waiting) sync({ method: "saveSession", args: [waiting.next, waiting.before] });
   }, [takeNote, sync]);
+
+  /** Sends everything now, for a while at most, and tells how many changes are still not saved. */
+  const savePending = useCallback(async () => {
+    flushNote();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise((resolve) => (timer = setTimeout(resolve, SAVE_PENDING_MS)));
+    await Promise.race([queue.flush(), limit]);
+    clearTimeout(timer);
+    return queue.items().length;
+  }, [flushNote, queue]);
 
   useEffect(() => {
     const onHide = () => {
@@ -603,6 +616,9 @@ export function useWorkoutStore(
     restored,
     /** true while a change is still on its way to the server (or waiting to retry) */
     saving: syncState.pending > 0 || noteWaiting,
+    savePending,
+    /** forgets the changes not saved: the person left the account */
+    dropPending: queue.clear,
     /** retries the queue now ("Tentar de novo") */
     retrySync: queue.retryNow,
     /** drops the change that keeps failing and goes on with the rest */

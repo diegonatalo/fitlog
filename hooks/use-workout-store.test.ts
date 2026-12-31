@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NOTE_DELAY_MS, useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
+import { NOTE_DELAY_MS, SAVE_PENDING_MS, useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
 import type { SaveResult } from "@/lib/merge";
 import type { PendingOp } from "@/lib/pending-saves";
 import type { AppData } from "@/lib/schema";
@@ -368,6 +368,38 @@ describe("useWorkoutStore: apagar uma sessão que mudou em outro aparelho", () =
     await flush();
     expect(store.current.sessionKept).toBe(true);
     expect(store.current.sessionRefused).toBe(false);
+  });
+});
+
+describe("useWorkoutStore: antes de sair da conta", () => {
+  it("savePending envia o que falta e diz quantas mudanças sobraram", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.saveRestSeconds).mockResolvedValue("signed-out");
+    act(() => store.current.setRestSeconds(120));
+    act(() => store.current.setRestSeconds(150));
+    let left = -1;
+    await act(async () => void (left = await store.current.savePending()));
+    expect(left).toBe(2);
+    vi.mocked(persist.saveRestSeconds).mockResolvedValue("saved");
+    await act(async () => void (left = await store.current.savePending()));
+    expect(left).toBe(0);
+    expect(store.current.saving).toBe(false);
+  });
+
+  it("uma chamada que não responde não prende a saída", async () => {
+    vi.useFakeTimers();
+    try {
+      const { store, persist } = setup();
+      vi.mocked(persist.saveRestSeconds).mockReturnValue(new Promise(() => {}));
+      act(() => store.current.setRestSeconds(120));
+      const left = store.current.savePending();
+      await act(() => vi.advanceTimersByTimeAsync(SAVE_PENDING_MS));
+      expect(await left).toBe(1);
+      act(() => store.current.dropPending());
+      expect(store.current.saving).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

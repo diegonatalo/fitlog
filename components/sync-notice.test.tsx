@@ -3,6 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Store } from "@/hooks/use-workout-store";
 import { StoreContext } from "@/hooks/use-store";
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  usePathname: () => "/app/ajustes",
+}));
+
 import { SyncNotice } from "./sync-notice";
 
 const IDLE = {
@@ -51,6 +56,7 @@ describe("SyncNotice", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("entrar de novo com a sua conta");
     expect(button("Tentar de novo")).not.toBeNull();
     expect(button("Recarregar")).toBeNull();
+    expect(screen.getByRole("link", { name: "Entrar" })).toHaveAttribute("href", "/entrar?de=%2Fapp%2Fajustes");
   });
 
   it("salvamentos demais: avisa que vão sozinhos em instantes", () => {
