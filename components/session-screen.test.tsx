@@ -163,6 +163,22 @@ describe("SessionScreen: treino montado", () => {
   });
 });
 
+describe("SessionScreen: treino montado", () => {
+  it("o exercício tirado do treino depois de feito continua na tela, com as séries dele", async () => {
+    const user = await open(
+      data({
+        workouts: [{ id: "w1", name: "Push", exerciseIds: ["ex-supino-reto"], createdAt: 1 }],
+        sessions: [{ id: "s1", workoutId: "w1", name: "Push", startedAt: 1, finishedAt: null }],
+        sets: [set("a", "ex-crucifixo", 2)],
+      }),
+    );
+    expect(heading("Supino reto")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("region", { name: "Feitos" })).getByRole("button", { name: /Crucifixo/ }));
+    expect(heading("Crucifixo")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar série 1" })).toBeInTheDocument();
+  });
+});
+
 describe("SessionScreen: dados relidos do servidor", () => {
   it("uma série feita em outro aparelho não troca o exercício aberto", async () => {
     const workout = { id: "w1", name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"], createdAt: 1 };
