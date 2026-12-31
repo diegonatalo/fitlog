@@ -1,10 +1,10 @@
 ```text
 ├── app/          rotas do Next (App Router): landing (/), o app em app/app/ (uma pasta por tela), /entrar, /cadastro,
-│                 /recuperar-senha, /redefinir-senha, /confirmar-email, /privacidade, /termos, a API do Better Auth (api/auth), robots e sitemap
+│                 /recuperar-senha, /redefinir-senha, /confirmar-email, /privacidade, /termos, a API do Better Auth (api/auth), os dados da conta (api/data), robots e sitemap
 ├── components/   interface (log-form, rest-timer, progress-chart, auth-form…), SignedInApp (confere a sessão e carrega
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
-│                 mudanças não salvas, uma por aba), use-equipment-choice (equipamento escolhido no exercício),
+│                 mudanças não salvas, uma por aba), use-data-refresh (relê os dados ao voltar para o app), use-equipment-choice (equipamento escolhido no exercício),
 │                 use-focus-trap (foco preso nos diálogos), use-media-query, use-store, use-theme, use-theme-choice,
 │                 use-today, use-now, use-wake-lock (tela ligada no descanso)
 ├── lib/
@@ -20,6 +20,7 @@
 │   ├── validation.ts limites de tamanho, de registros e de gravações por conta e prazos da sincronização
 │   ├── account-rate-limit.ts  limite de gravações por conta, contado no banco (`rate_limit`)
 │   ├── save-queue.ts fila de salvamentos: ordem, novas tentativas e recusas do servidor
+│   ├── account-data.ts  leitura dos dados da conta pelo navegador (/api/data)
 │   ├── merge.ts      junta as mudanças feitas em dois aparelhos
 │   ├── defaults.ts   treinos de exemplo de cada conta nova
 │   ├── stats.ts      recordes, 1RM e série histórica

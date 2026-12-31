@@ -7,7 +7,7 @@ import { CARDIO_LIMITS } from "@/lib/cardio";
 import { PRIVACY_EMAIL, SOURCE_URL } from "@/lib/site";
 
 /** Data da última mudança nos textos (`AAAA-MM-DD`). */
-const PRIVACY_UPDATED_AT = "2026-12-28";
+const PRIVACY_UPDATED_AT = "2026-12-31";
 const TERMS_UPDATED_AT = "2026-12-28";
 
 const linkClass = "font-semibold text-accent-text underline underline-offset-2";
@@ -186,7 +186,8 @@ export const PrivacyPage = () => (
                 separadas por aba, com um identificador aleatório de cada aba guardado só nela. Elas são enviadas de
                 novo quando a conexão volta, quando outra aba do FitLog continua aberta depois de você fechar a que
                 tinha as mudanças, ou na próxima vez que você abrir o app, e saem do navegador assim que são salvas,
-                quando você sai da conta ou quando outra conta entra neste navegador. Só na aba aberta, e até ela ser
+                quando você sai da conta (o app tenta enviá-las antes e, se não conseguir, pergunta se você quer sair
+                assim mesmo) ou quando outra conta entra neste navegador. Só na aba aberta, e até ela ser
                 fechada, ficam também o treino que você está montando e ainda não salvou (apagado ao salvar, ao sair da
                 tela ou ao sair da conta) e a hora em que você pulou o descanso, para não se perderem se a página
                 recarregar. Para abrir sem internet, o
@@ -196,7 +197,7 @@ export const PrivacyPage = () => (
               <ul className={listClass}>
                 <Item
                   data="Cópia da tela inicial e das telas em que o app foi aberto ou recarregado, e uma cópia dos dados da conta, atualizada a cada mudança salva neste navegador: nome, e-mail, treinos, séries, histórico, observações e, se você preencheu, os dados de saúde (o perfil e os cardios salvos)"
-                  purpose="o app abrir sem internet, já com o que você salvou por último neste navegador (o treino em andamento, por exemplo). Com internet, as telas vêm sempre do servidor. A cópia fica só neste navegador, sem criptografia própria: quem usa o mesmo aparelho pode conseguir ler."
+                  purpose="o app abrir sem internet, já com o que você salvou por último neste navegador (o treino em andamento, por exemplo). Com internet, as telas vêm do servidor; se ele demorar mais de alguns segundos, a cópia abre no lugar e os dados são lidos de novo assim que der. A cópia fica só neste navegador, sem criptografia própria: quem usa o mesmo aparelho pode conseguir ler."
                   basis="execução de contrato e, para os dados de saúde, o seu consentimento específico (LGPD, art. 11, I)"
                   keep="até você, neste navegador, sair ou excluir a conta, apagar todos os dados ou retirar o consentimento dos dados de saúde, ou até outra conta entrar nele. Se a sessão acabar de outro jeito (venceu, ou você saiu por outro aparelho), a cópia sai na próxima vez que o app for aberto aqui com internet; até lá, só limpando os dados do site no navegador"
                 />
@@ -204,8 +205,9 @@ export const PrivacyPage = () => (
               <p>
                 Depois de apagada, a cópia volta a ser guardada, já com os dados atuais, quando você abre o app com
                 internet. Apagar só um registro (um treino ou um cardio, por exemplo) o tira da cópia dos dados, mas não
-                das cópias das telas; apagar dados por outro aparelho não muda nenhuma cópia daqui. A dos dados é
-                trocada quando o app é aberto ou recarregado com internet, e a de cada tela, quando isso acontece nela. Para apagar todas as cópias, saia da conta.
+                das cópias das telas; apagar dados por outro aparelho não muda na hora nenhuma cópia daqui. A dos dados é
+                trocada quando o app é aberto ou recarregado com internet, ou quando você volta a ele e os dados são
+                lidos de novo, e a de cada tela, quando ela é aberta ou recarregada. Para apagar todas as cópias, saia da conta.
               </p>
             </>
           ),
@@ -263,7 +265,8 @@ export const PrivacyPage = () => (
               </p>
               <ul className={listClass}>
                 <li>
-                  <strong>Baixar meus dados</strong>: um arquivo JSON com a conta e tudo o que está nela.
+                  <strong>Baixar meus dados</strong>: um arquivo JSON com a conta e tudo o que está nela, lido do servidor na hora
+                  (precisa de internet).
                 </li>
                 <li>
                   <strong>Mudar nome</strong> corrige o nome; treinos, séries e o perfil do cardio você corrige nas
