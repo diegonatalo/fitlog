@@ -16,7 +16,7 @@ const persistenceFor = (owner: string): Persistence => ({
   saveWorkout: (workout, before) => actions.saveWorkout(owner, workout, before),
   deleteWorkout: (id) => actions.deleteWorkout(owner, id),
   saveSession: (session, before) => actions.saveSession(owner, session, before),
-  deleteSession: (id) => actions.deleteSession(owner, id),
+  deleteSession: (id, seen) => actions.deleteSession(owner, id, seen),
   saveCardioSession: (session) => actions.saveCardioSession(owner, session),
   deleteCardioSession: (id) => actions.deleteCardioSession(owner, id),
   saveSchedule: (schedule, before) => actions.saveSchedule(owner, schedule, before),

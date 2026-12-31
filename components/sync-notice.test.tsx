@@ -13,6 +13,7 @@ const IDLE = {
   syncFull: false,
   syncInvalid: false,
   sessionRefused: false,
+  sessionKept: false,
 };
 
 const setup = (state: Partial<typeof IDLE> | Record<string, unknown> = {}) => {
@@ -73,6 +74,7 @@ describe("SyncNotice", () => {
   it.each([
     [{ syncFull: true }, "limite de registros"],
     [{ sessionRefused: true, syncConflict: true }, "treino em andamento em outro aparelho"],
+    [{ sessionKept: true, syncConflict: true }, "não foi apagado"],
     [{ syncExpired: true }, "mais de 30 dias para chegar ao servidor"],
     [{ syncConflict: true }, "mudou em outro aparelho"],
     [{ syncInvalid: true }, "o servidor a recusou"],

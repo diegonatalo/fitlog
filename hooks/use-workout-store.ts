@@ -11,7 +11,7 @@ import type {
   WorkoutSet,
 } from "@/types";
 import { clearAppCache } from "@/hooks/use-app-cache";
-import type { SaveResult } from "@/lib/merge";
+import type { SaveResult, SeenSession } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { uid } from "@/lib/storage";
 import { clampRest } from "@/lib/rest";
@@ -39,7 +39,8 @@ export type Persistence = {
   saveWorkout: (workout: Workout, before?: Workout) => Saving;
   deleteWorkout: (id: string) => Saving;
   saveSession: (session: WorkoutSession, before?: WorkoutSession) => Saving;
-  deleteSession: (id: string) => Saving;
+  /** With the session as the screen showed it: one that changed on another device is kept. */
+  deleteSession: (id: string, seen?: SeenSession) => Saving;
   saveCardioSession: (session: CardioSession) => Saving;
   deleteCardioSession: (id: string) => Saving;
   saveSchedule: (schedule: Schedule, before: Schedule) => Saving;
@@ -65,7 +66,8 @@ export type Persistence = {
  * `syncInvalid` when the server refused a change. `sessionRefused` turns on when
  * a session started here was refused because another device already has one open:
  * it leaves the screen, and its sets stay without a session, as on the server. A refused
- * reopening shows the session finished again, with `syncConflict`.
+ * reopening shows the session finished again, with `syncConflict`. `sessionKept` turns on when
+ * a session was not deleted because it had changed on another device.
  */
 /**
  * Where the changes not saved yet are kept between visits (the browser, in the app):
@@ -121,6 +123,7 @@ export function useWorkoutStore(
     invalid: false,
   });
   const [sessionRefused, setSessionRefused] = useState(false);
+  const [sessionKept, setSessionKept] = useState(false);
   const [restored, setRestored] = useState(!storage);
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, {
@@ -132,6 +135,7 @@ export function useWorkoutStore(
       onResult: (op, result) => {
         // also after a wait: a screen opened meanwhile was kept with the old data
         if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
+        if (result === "conflict" && op.method === "deleteSession") setSessionKept(true);
         if (result !== "conflict" || op.method !== "saveSession") return;
         const [{ id, finishedAt }, before] = op.args;
         if (before) {
@@ -429,11 +433,15 @@ export function useWorkoutStore(
     (id: string) => {
       // the note of a session being deleted has nowhere to go
       if (waitingNote.current?.next.id === id) takeNote();
+      const seen: SeenSession = {
+        finished: sessions.some((s) => s.id === id && s.finishedAt !== null),
+        setIds: sets.filter((s) => s.sessionId === id).map((s) => s.id),
+      };
       setSessions((prev) => prev.filter((s) => s.id !== id));
       setSets((prev) => prev.filter((s) => s.sessionId !== id));
-      sync({ method: "deleteSession", args: [id] });
+      sync({ method: "deleteSession", args: [id, seen] });
     },
-    [sync, takeNote],
+    [sessions, sets, sync, takeNote],
   );
 
   /* ---------- Cardio ---------- */
@@ -575,6 +583,8 @@ export function useWorkoutStore(
     syncInvalid: syncState.invalid,
     /** true when a session started here was refused (another device has one open) */
     sessionRefused,
+    /** true when a session was not deleted, because it had changed on another device */
+    sessionKept,
     /** true when another device changed what this screen tried to save */
     syncConflict: syncState.conflict,
     /** true when a new record reached the server too late (STALE_CREATE_MS) and was refused */

@@ -302,7 +302,29 @@ describe("useWorkoutStore: sessões", () => {
     expect(store.current.sessions).toEqual([]);
     expect(store.current.sets).toHaveLength(1);
     await flush();
-    expect(persist.deleteSession).toHaveBeenCalledWith(id);
+    expect(persist.deleteSession).toHaveBeenCalledWith(id, { finished: false, setIds: [expect.any(String)] });
+  });
+});
+
+describe("useWorkoutStore: apagar uma sessão que mudou em outro aparelho", () => {
+  const set = { id: "a", exerciseId: "supino-reto", sessionId: "x", loadType: "weight" as const, load: 40, reps: 10, createdAt: 1 };
+  const session = { id: "x", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: 2 };
+
+  it("manda a sessão como a tela a via, também pelo histórico", async () => {
+    const { store, persist } = setup({ sessions: [session], sets: [set, { ...set, id: "avulsa", sessionId: undefined }] });
+    act(() => store.current.removeSession("x"));
+    await flush();
+    expect(persist.deleteSession).toHaveBeenCalledExactlyOnceWith("x", { finished: true, setIds: ["a"] });
+    expect(store.current.sessionKept).toBe(false);
+  });
+
+  it("recusado, avisa que o treino continua salvo", async () => {
+    const { store, persist } = setup({ sessions: [{ ...session, finishedAt: null }] });
+    vi.mocked(persist.deleteSession).mockResolvedValueOnce("conflict");
+    act(() => store.current.removeSession("x"));
+    await flush();
+    expect(store.current.sessionKept).toBe(true);
+    expect(store.current.sessionRefused).toBe(false);
   });
 });
 

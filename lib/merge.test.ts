@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeProfile, mergeSchedule, mergeSession, mergeSet, mergeWorkout } from "@/lib/merge";
+import { canDeleteSession, mergeProfile, mergeSchedule, mergeSession, mergeSet, mergeWorkout } from "@/lib/merge";
 import { LIMITS } from "@/lib/validation";
 import type { Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
 
@@ -84,6 +84,27 @@ describe("mergeSession", () => {
     expect(mergeSession(finished, { ...finished, finishedAt: 40 }, finished)?.finishedAt).toBe(40);
     expect(mergeSession(finished, { ...finished, finishedAt: 40 }, { ...finished, finishedAt: 45 })).toBeNull();
     expect(mergeSession(finished, { ...finished, finishedAt: 40 }, reopened)).toBeNull();
+  });
+});
+
+describe("canDeleteSession", () => {
+  const open = { finished: false, setIds: ["a"] };
+
+  it("vale o que a tela mostrava, mesmo com uma série que já saiu em outro aparelho", () => {
+    expect(canDeleteSession(open, open)).toBe(true);
+    expect(canDeleteSession(open, { finished: false, setIds: [] })).toBe(true);
+  });
+
+  it("não vale se ela terminou, foi reaberta ou ganhou séries", () => {
+    expect(canDeleteSession(open, { ...open, finished: true })).toBe(false);
+    expect(canDeleteSession({ ...open, finished: true }, open)).toBe(false);
+    expect(canDeleteSession(open, { finished: false, setIds: ["a", "b"] })).toBe(false);
+  });
+
+  it("sem saber o que a tela mostrava, só um treino vazio em andamento", () => {
+    expect(canDeleteSession(undefined, { finished: false, setIds: [] })).toBe(true);
+    expect(canDeleteSession(undefined, open)).toBe(false);
+    expect(canDeleteSession(undefined, { finished: true, setIds: [] })).toBe(false);
   });
 });
 

@@ -24,13 +24,15 @@ export const SyncNotice = () => {
     ? "Sua conta chegou ao limite de registros, e o último não foi salvo. Apague registros antigos que não usa mais para liberar espaço e recarregue."
     : store.sessionRefused
       ? "Já havia um treino em andamento em outro aparelho, e o que você começou aqui não foi aberto. As séries registradas nele ficam no histórico de cada exercício. Recarregue para continuar o treino do outro aparelho."
-      : store.syncExpired
-        ? `Uma mudança feita neste aparelho levou mais de ${STALE_CREATE_DAYS} dias para chegar ao servidor (sem internet ou com o relógio do aparelho errado) e não foi salva. Recarregue para ver o que está salvo.`
-        : store.syncConflict
-          ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
-          : store.syncInvalid
-            ? "Uma mudança não foi salva porque o servidor a recusou. Recarregue para ver o que está salvo."
-            : null;
+      : store.sessionKept
+        ? "O treino que você quis apagar mudou em outro aparelho (terminou, foi reaberto ou ganhou séries) e por isso não foi apagado. Recarregue para ver como ele está antes de apagar de novo."
+        : store.syncExpired
+          ? `Uma mudança feita neste aparelho levou mais de ${STALE_CREATE_DAYS} dias para chegar ao servidor (sem internet ou com o relógio do aparelho errado) e não foi salva. Recarregue para ver o que está salvo.`
+          : store.syncConflict
+            ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
+            : store.syncInvalid
+              ? "Uma mudança não foi salva porque o servidor a recusou. Recarregue para ver o que está salvo."
+              : null;
 
   const failure =
     store.syncFailure === "signed-out"

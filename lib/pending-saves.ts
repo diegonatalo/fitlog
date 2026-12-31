@@ -1,4 +1,5 @@
 import { clearOlder, revokeOlder } from "@/lib/clear-request";
+import type { SeenSession } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import type { CardioProfile, CardioSession, Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
@@ -14,7 +15,8 @@ export type PendingOp =
   | { method: "saveWorkout"; args: [Workout] | [Workout, Workout] }
   | { method: "deleteWorkout"; args: [string] }
   | { method: "saveSession"; args: [WorkoutSession] | [WorkoutSession, WorkoutSession] }
-  | { method: "deleteSession"; args: [string] }
+  /** Com a sessão como a tela a via (sem ela nas filas das versões antigas). */
+  | { method: "deleteSession"; args: [string] | [string, SeenSession] }
   | { method: "saveCardioSession"; args: [CardioSession] }
   | { method: "deleteCardioSession"; args: [string] }
   | { method: "saveSchedule"; args: [Schedule, Schedule] }

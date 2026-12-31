@@ -57,6 +57,20 @@ export const mergeSession = (
   return mergeRecord(base, next, current);
 };
 
+/** What a screen knew of a session when it asked to delete it. */
+export type SeenSession = { finished: boolean; setIds: string[] };
+
+/**
+ * Whether deleting takes only what the screen showed. Not when the session was finished or
+ * reopened elsewhere, nor when it has sets the screen had not seen. Without `seen` (a tab or
+ * a queue from an older version), only an open session with no sets, which loses nothing.
+ */
+export const canDeleteSession = (seen: SeenSession | undefined, current: SeenSession): boolean => {
+  const { finished, setIds } = seen ?? { finished: false, setIds: [] };
+  const known = new Set(setIds);
+  return finished === current.finished && current.setIds.every((id) => known.has(id));
+};
+
 /** An entry is its place in the calendar, and its value is the plan (setting it again makes a new id). */
 const mergePlanned = <T extends { plan: Plan }>(base: T | undefined, next: T, current: T | undefined): T | null => {
   if (!current) return base ? null : next;

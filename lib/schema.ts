@@ -15,9 +15,10 @@ import type {
 import { EQUIPMENT, LOAD_TYPES, equipmentMeta, loadTypeMeta } from "@/types";
 import { CARDIO_LIMITS, inRange, sessionKcal, type Range } from "@/lib/cardio";
 import type { ClearRequest, EraseRequest } from "@/lib/clear-request";
+import type { SeenSession } from "@/lib/merge";
 import { getExercise } from "@/lib/exercises";
 import { SAVED_MINUTES_LIMIT, SET_LIMITS, checkSet, maxLoadFor } from "@/lib/set-input";
-import { LIMITS } from "@/lib/validation";
+import { LIMITS, RECORD_LIMITS } from "@/lib/validation";
 import { isDateKey } from "./dates";
 
 /**
@@ -174,6 +175,14 @@ export const sessionSchema = z
     finishedAt: v.finishedAt === null ? null : Math.max(v.finishedAt, v.startedAt),
   }));
 
+/** Os ids das séries de uma sessão, como a tela as via. */
+const setIdsSchema = z.array(keySchema).max(RECORD_LIMITS.sets);
+
+/** Uma sessão como a tela a via ao pedir para apagá-la. */
+export const seenSessionSchema = z
+  .object({ finished: z.boolean(), setIds: setIdsSchema })
+  .transform((v): SeenSession => v);
+
 /**
  * Uma sessão na esteira, nas mesmas faixas da tela. As calorias são recalculadas aqui
  * (só dependem da sessão e do peso); a FC média depende da idade e do sexo do perfil
@@ -260,6 +269,8 @@ export function normalizeSet(v: unknown, { strict = true }: { strict?: boolean }
 export const normalizeWorkout = (v: unknown) => parsed(workoutSchema, v);
 
 export const normalizeSession = (v: unknown) => parsed(sessionSchema, v);
+
+export const normalizeSeenSession = (v: unknown) => parsed(seenSessionSchema, v);
 
 export const normalizeCardioSession = (v: unknown) => parsed(cardioSessionSchema, v);
 
