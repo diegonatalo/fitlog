@@ -25,6 +25,39 @@ const setup = () => {
   return { queue, last };
 };
 
+describe("createSaveQueue: sair da conta", () => {
+  it("flush envia já o que esperava uma nova tentativa, e avisa quando a fila esvazia", async () => {
+    const { queue, last } = setup();
+    const save = vi.fn(async () => {}).mockRejectedValueOnce(new Error("offline"));
+    queue.enqueue(save);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(last()?.failure).toBe("network");
+    expect(await queue.flush()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(queue.items()).toEqual([]);
+    expect(await queue.flush()).toBe(true);
+  });
+
+  it("flush responde na primeira falha, também a de uma mudança que já estava indo", async () => {
+    const { queue } = setup();
+    queue.enqueue(async () => "signed-out");
+    expect(await queue.flush()).toBe(false);
+    expect(queue.items()).toHaveLength(1);
+  });
+
+  it("clear esvazia a fila, e nada mais é enviado", async () => {
+    const { queue, last } = setup();
+    const save = vi.fn().mockRejectedValue(new Error("offline"));
+    queue.enqueue(save);
+    queue.enqueue(save);
+    await vi.advanceTimersByTimeAsync(0);
+    queue.clear();
+    expect(last()).toEqual(IDLE);
+    await vi.runAllTimersAsync();
+    expect(save).toHaveBeenCalledOnce();
+  });
+});
+
 describe("createSaveQueue", () => {
   it("salva em ordem, uma de cada vez", async () => {
     const { queue, last } = setup();

@@ -62,6 +62,14 @@ describe("applyPending", () => {
     ]);
   });
 
+  it("o término devolve à sessão as séries dela que o servidor deixou sem sessão", () => {
+    const open = { id: "sess", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: null };
+    const result = applyPending(data({ sets: [set("s1", 40), set("s2", 50, "outra"), set("s3", 60)] }), [
+      { method: "saveSession", args: [{ ...open, finishedAt: 2 }, open, ["s1", "s2"]] },
+    ]);
+    expect(result.sets.map((s) => s.sessionId)).toEqual(["sess", "outra", undefined]);
+  });
+
   it("remover a sessão leva as séries dela, e remover o treino tira ele da agenda", () => {
     const workout = { id: "w1", name: "Push", exerciseIds: [], createdAt: 1 };
     const start = data({

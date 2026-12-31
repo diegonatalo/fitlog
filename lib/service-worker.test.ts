@@ -2,7 +2,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { Suspense, createElement, use } from "react";
+import { renderToReadableStream } from "react-dom/server.edge";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { offlinePatterns } from "@/lib/paths";
 import { APP_CACHE_NAME, KEPT_PAGE_ATTRIBUTE } from "@/lib/storage";
 
 // Roda o public/sw.js de verdade com um cache e uma rede de mentira. No navegador, o
@@ -29,6 +32,12 @@ const opaqueRedirect = () => {
 const streamedRedirect = (to: string) =>
   page(`<p>Carregando</p><meta id="__next-page-redirect" http-equiv="refresh" content="1;url=${to}"/>`);
 
+/** Um componente que espera por `load` ao ser desenhado no servidor. */
+const lazyPart = (load: () => Promise<unknown>) => {
+  let loading: Promise<unknown> | undefined;
+  return () => void use((loading ??= new Promise((resolve) => setTimeout(resolve, 5)).then(load)));
+};
+
 const setup = () => {
   const stores = new Map<string, Map<string, Response>>();
   const open = (name: string) => {
@@ -49,7 +58,7 @@ const setup = () => {
   type Listener = (event: Record<string, unknown>) => void;
   const listeners = new Map<string, Listener>();
   /** A resposta da rede para cada endereço; null é ficar sem sinal. */
-  let network: ((path: string) => Response) | null = null;
+  let network: ((path: string) => Response | Promise<Response>) | null = null;
   runInNewContext(source, {
     self: { addEventListener: (type: string, run: Listener) => listeners.set(type, run), location: { origin: ORIGIN }, skipWaiting: () => undefined },
     caches,
@@ -60,10 +69,11 @@ const setup = () => {
     },
     URL,
     Response,
+    setTimeout: (run: () => void, ms: number) => setTimeout(run, ms),
   });
 
-  /** Dispara um evento e espera a resposta e o que ficou no `waitUntil`. */
-  const dispatch = async (type: string, event: Record<string, unknown> = {}) => {
+  /** Dispara um evento: a resposta e, em `done`, o que ficou no `waitUntil`. */
+  const start = (type: string, event: Record<string, unknown> = {}) => {
     const work: Promise<unknown>[] = [];
     let answer: Promise<Response> | undefined;
     listeners.get(type)!({
@@ -73,20 +83,29 @@ const setup = () => {
         answer = promise;
       },
     });
+    return { answer, done: Promise.all(work) };
+  };
+
+  const dispatch = async (type: string, event?: Record<string, unknown>) => {
+    const { answer, done } = start(type, event);
     const response = await answer;
-    await Promise.all(work);
+    await done;
     return response;
   };
 
+  const navigation = (path: string) => ({ request: { method: "GET", mode: "navigate", url: ORIGIN + path } });
+
   return {
-    online: (answer: (path: string) => Response) => {
+    online: (answer: (path: string) => Response | Promise<Response>) => {
       network = answer;
     },
     offline: () => {
       network = null;
     },
     install: () => dispatch("install"),
-    visit: (path: string) => dispatch("fetch", { request: { method: "GET", mode: "navigate", url: ORIGIN + path } }),
+    visit: (path: string) => dispatch("fetch", navigation(path)),
+    /** Como `visit`, sem esperar: a tela pode abrir antes de a rede responder. */
+    startVisit: (path: string) => start("fetch", navigation(path)),
     /** Se o service worker responde a um arquivo do site; senão, o navegador vai à rede. */
     answers: async (path: string) =>
       (await dispatch("fetch", { request: { method: "GET", mode: "cors", url: ORIGIN + path } })) !== undefined,
@@ -133,6 +152,90 @@ describe("telas do app sem sinal", () => {
     await sw.visit("/app");
     sw.offline();
     expect(await (await sw.visit("/app"))?.text()).toBe("conta A em /app");
+  });
+});
+
+describe("uma parte da tela que falhou no servidor, com a página já começada", () => {
+  /** O HTML do React para um app com `<Suspense>`, em que `part` é a parte lida do banco. */
+  const streamed = async (part: () => unknown, digest: string) => {
+    const Part = part as () => Promise<string>;
+    const stream = await renderToReadableStream(
+      createElement("html", null, createElement("body", null, createElement(Suspense, { fallback: "Carregando" }, createElement(Part)))),
+      { onError: () => digest },
+    );
+    return new Response(stream).text();
+  };
+  const later = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+  const fail = () => {
+    throw new Error("banco fora do ar");
+  };
+
+  it.each([
+    ["logo ao desenhar", fail],
+    ["depois da casca", lazyPart(async () => fail())],
+  ])("%s: não troca a cópia boa", async (_, part) => {
+    const html = await streamed(part, "123456");
+    expect(html).toContain("123456");
+    sw.online(() => page(html));
+    await sw.visit("/app");
+    sw.offline();
+    expect(await (await sw.visit("/app"))?.text()).toBe("conta A em /app");
+  });
+
+  it("uma parte deixada para o navegador desenhar não é falha", async () => {
+    const html = await streamed(lazyPart(later), "x");
+    const bailout = '<template data-dgst="BAILOUT_TO_CLIENT_SIDE_RENDERING"></template>';
+    sw.online(() => page(html + bailout));
+    await sw.visit("/app");
+    sw.offline();
+    expect(await (await sw.visit("/app"))?.text()).toContain("BAILOUT_TO_CLIENT_SIDE_RENDERING");
+  });
+});
+
+describe("com sinal fraco", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** A rede só responde quando o teste manda. */
+  const slowNetwork = () => {
+    let arrive: (response: Response) => void = () => {};
+    sw.online(() => new Promise<Response>((resolve) => (arrive = resolve)));
+    return (response: Response) => arrive(response);
+  };
+
+  it("passado o prazo, a cópia abre, e a resposta que chega depois fica guardada", async () => {
+    const arrive = slowNetwork();
+    const { answer, done } = sw.startVisit("/app/progresso");
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await (await answer)?.text()).toBe("conta A em /app/progresso");
+    arrive(page("mais nova"));
+    await done;
+    sw.offline();
+    expect(await (await sw.visit("/app/progresso"))?.text()).toBe("mais nova");
+  });
+
+  it("dentro do prazo, vale a rede", async () => {
+    const arrive = slowNetwork();
+    const { answer } = sw.startVisit("/app");
+    await vi.advanceTimersByTimeAsync(3000);
+    arrive(page("da rede"));
+    expect(await (await answer)?.text()).toBe("da rede");
+  });
+
+  it("sem cópia da tela, continua esperando a rede em vez de abrir outra", async () => {
+    const arrive = slowNetwork();
+    const { answer } = sw.startVisit("/app/cardio");
+    await vi.advanceTimersByTimeAsync(20_000);
+    arrive(page("cardio"));
+    expect(await (await answer)?.text()).toBe("cardio");
+  });
+
+  it.each(offlinePatterns)("%s, que o app desenha pelo endereço, abre pelo início", async (pattern) => {
+    slowNetwork();
+    const { answer } = sw.startVisit(pattern.replace(":id", "abc"));
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await (await answer)?.text()).toBe("conta A em /app");
   });
 });
 

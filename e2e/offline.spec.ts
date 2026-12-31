@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { createWorkout, expect, saved, test } from "./fixtures";
+import { PASSWORD, createWorkout, expect, saved, signUpByApi, test } from "./fixtures";
 
 // Sem sinal na academia: as mudanças ficam no navegador e chegam ao banco na próxima visita.
 
@@ -70,7 +70,56 @@ test("sair da conta apaga do navegador o que não foi salvo", async ({ page, con
   const next = await context.newPage();
   await next.goto("/app/ajustes");
   await expect.poll(() => stored(next)).toContain("42");
-  await next.getByRole("button", { name: "Sair", exact: true }).click();
+  const leave = next.getByRole("button", { name: "Sair", exact: true });
+  await leave.click();
+  const dialog = next.getByRole("alertdialog", { name: "Sair sem salvar?" });
+  await expect(dialog).toContainText("1 mudança ainda não foi salva");
+  await dialog.getByRole("button", { name: "Continuar na conta" }).click();
+  expect(await stored(next)).toContain("42");
+
+  await leave.click();
+  await dialog.getByRole("button", { name: "Sair e perder" }).click();
   await expect(next).toHaveURL("/");
   expect(await stored(next)).toBeNull();
+});
+
+test("com sinal, sair envia antes o que ainda não foi salvo", async ({ page, context }) => {
+  await createWorkout(page, "Treino para sair", ["Supino reto"]);
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(page);
+  await goOffline(context);
+  await logSet(page, "42", "7");
+  await expect(page.getByRole("alert").filter({ hasText: "Não foi possível salvar" })).toBeVisible();
+  await page.getByRole("link", { name: "Ajustes" }).first().click();
+
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(await stored(page)).toBeNull();
+});
+
+test("com a sessão expirada, entrar de novo pelo aviso envia o que ficou guardado", async ({ page, context, baseURL }) => {
+  const email = await signUpByApi(page.request, baseURL!);
+  await createWorkout(page, "Treino expirado", ["Supino reto"]);
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(page);
+  const sessionPath = new URL(page.url()).pathname;
+
+  await context.clearCookies();
+  await logSet(page, "42", "7");
+  const notice = page.getByRole("alert").filter({ hasText: "não está mais na sua conta" });
+  await notice.getByRole("link", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/entrar\?de=/);
+  expect(await stored(page)).toContain("42");
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  await expect(page).toHaveURL(sessionPath);
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await saved(page);
+  await expect.poll(() => stored(page)).toBeNull();
 });

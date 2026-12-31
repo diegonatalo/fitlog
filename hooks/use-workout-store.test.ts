@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NOTE_DELAY_MS, useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
+import { NOTE_DELAY_MS, SAVE_PENDING_MS, useWorkoutStore, type PendingStorage, type Persistence } from "@/hooks/use-workout-store";
+import type { SaveResult } from "@/lib/merge";
 import type { PendingOp } from "@/lib/pending-saves";
 import type { AppData } from "@/lib/schema";
 import { APP_CACHE_NAME } from "@/lib/storage";
@@ -147,6 +148,15 @@ describe("useWorkoutStore: treinos", () => {
     );
   });
 
+  it("o que o formulário mostrava é a base da mudança, mesmo com o treino já atualizado aqui", async () => {
+    const workout = { id: "w", name: "Peito", exerciseIds: ["a", "b"], createdAt: 1 };
+    const { store, persist } = setup({ workouts: [workout] });
+    const shown = { name: "Peito", exerciseIds: ["a"] };
+    act(() => store.current.updateWorkout("w", { name: "Push", exerciseIds: ["a"] }, shown));
+    await flush();
+    expect(persist.saveWorkout).toHaveBeenCalledWith({ ...workout, name: "Push", exerciseIds: ["a"] }, { ...workout, ...shown });
+  });
+
   it("remover o treino tira ele da agenda sem mandar a agenda da tela por cima da salva", async () => {
     const { store, persist } = setup();
     act(() => {
@@ -211,6 +221,7 @@ describe("useWorkoutStore: sessões", () => {
     expect(persist.saveSession).toHaveBeenLastCalledWith(
       expect.objectContaining({ id, finishedAt: expect.any(Number) }),
       expect.objectContaining({ id, finishedAt: null }),
+      [],
     );
   });
 
@@ -225,6 +236,7 @@ describe("useWorkoutStore: sessões", () => {
     expect(persist.saveSession).toHaveBeenLastCalledWith(
       expect.objectContaining({ finishedAt: startedAt }),
       expect.objectContaining({ finishedAt: null }),
+      [],
     );
   });
 
@@ -302,7 +314,126 @@ describe("useWorkoutStore: sessões", () => {
     expect(store.current.sessions).toEqual([]);
     expect(store.current.sets).toHaveLength(1);
     await flush();
-    expect(persist.deleteSession).toHaveBeenCalledWith(id);
+    expect(persist.deleteSession).toHaveBeenCalledWith(id, { finished: false, setIds: [expect.any(String)] });
+  });
+});
+
+describe("useWorkoutStore: treino inteiro sem sinal, com outro em andamento em outro aparelho", () => {
+  /** Começa, registra uma série e termina antes de o servidor recusar o começo. */
+  const wholeWorkout = async (answers: SaveResult[]) => {
+    const { store, persist } = setup();
+    let arrive = () => {};
+    vi.mocked(persist.saveSession).mockImplementation(async () => answers.shift());
+    vi.mocked(persist.saveSession).mockImplementationOnce(
+      () => new Promise((resolve) => (arrive = () => resolve(answers.shift()))),
+    );
+    let id = "";
+    act(() => void (id = store.current.startSession(null).id));
+    act(() => void store.current.addSet("supino-reto", "barbell", "weight", 40, 10, id));
+    act(() => store.current.updateSession(id, { note: "oi" }));
+    act(() => store.current.finishSession(id));
+    arrive();
+    await flush();
+    return { store, persist, id };
+  };
+
+  it("a recusa do começo espera o término, que leva as séries e cria o treino terminado", async () => {
+    const { store, persist, id } = await wholeWorkout(["conflict", "conflict", "saved"]);
+    const [set] = store.current.sets;
+    expect(vi.mocked(persist.saveSession).mock.calls.at(-1)).toEqual([
+      expect.objectContaining({ id, note: "oi", finishedAt: expect.any(Number) }),
+      expect.objectContaining({ id, finishedAt: null }),
+      [set.id],
+    ]);
+    expect(store.current.finishedSessions.map((s) => s.id)).toEqual([id]);
+    expect(set.sessionId).toBe(id);
+    expect(store.current).toMatchObject({ sessionRefused: false, syncConflict: false, saving: false });
+  });
+
+  it("se o término também é recusado, o treino sai da tela, as séries ficam e o aviso aparece", async () => {
+    const { store } = await wholeWorkout(["conflict", "conflict", "conflict"]);
+    expect(store.current.sessions).toEqual([]);
+    expect(store.current.sets).toEqual([expect.objectContaining({ sessionId: undefined })]);
+    expect(store.current.sessionRefused).toBe(true);
+  });
+});
+
+describe("useWorkoutStore: apagar uma sessão que mudou em outro aparelho", () => {
+  const set = { id: "a", exerciseId: "supino-reto", sessionId: "x", loadType: "weight" as const, load: 40, reps: 10, createdAt: 1 };
+  const session = { id: "x", workoutId: null, name: "Treino livre", startedAt: 1, finishedAt: 2 };
+
+  it("manda a sessão como a tela a via, também pelo histórico", async () => {
+    const { store, persist } = setup({ sessions: [session], sets: [set, { ...set, id: "avulsa", sessionId: undefined }] });
+    act(() => store.current.removeSession("x"));
+    await flush();
+    expect(persist.deleteSession).toHaveBeenCalledExactlyOnceWith("x", { finished: true, setIds: ["a"] });
+    expect(store.current.sessionKept).toBe(false);
+  });
+
+  it("recusado, avisa que o treino continua salvo", async () => {
+    const { store, persist } = setup({ sessions: [{ ...session, finishedAt: null }] });
+    vi.mocked(persist.deleteSession).mockResolvedValueOnce("conflict");
+    act(() => store.current.removeSession("x"));
+    await flush();
+    expect(store.current.sessionKept).toBe(true);
+    expect(store.current.sessionRefused).toBe(false);
+  });
+});
+
+describe("useWorkoutStore: apagar tudo", () => {
+  it("só está apagado quando o servidor responde", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.clearAllData).mockResolvedValueOnce("signed-out");
+    act(() => store.current.clearAll());
+    await flush();
+    expect(store.current.clearStatus).toBe("waiting");
+    act(() => store.current.retrySync());
+    await flush();
+    expect(store.current.clearStatus).toBe("done");
+    // o que vem depois não muda o que já foi apagado
+    act(() => store.current.setRestSeconds(120));
+    await flush();
+    expect(store.current.clearStatus).toBe("done");
+  });
+
+  it("recusado, não diz que apagou", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.clearAllData).mockResolvedValueOnce("invalid");
+    act(() => store.current.clearAll());
+    await flush();
+    expect(store.current.clearStatus).toBeNull();
+  });
+});
+
+describe("useWorkoutStore: antes de sair da conta", () => {
+  it("savePending envia o que falta e diz quantas mudanças sobraram", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.saveRestSeconds).mockResolvedValue("signed-out");
+    act(() => store.current.setRestSeconds(120));
+    act(() => store.current.setRestSeconds(150));
+    let left = -1;
+    await act(async () => void (left = await store.current.savePending()));
+    expect(left).toBe(2);
+    vi.mocked(persist.saveRestSeconds).mockResolvedValue("saved");
+    await act(async () => void (left = await store.current.savePending()));
+    expect(left).toBe(0);
+    expect(store.current.saving).toBe(false);
+  });
+
+  it("uma chamada que não responde não prende a saída", async () => {
+    vi.useFakeTimers();
+    try {
+      const { store, persist } = setup();
+      vi.mocked(persist.saveRestSeconds).mockReturnValue(new Promise(() => {}));
+      act(() => store.current.setRestSeconds(120));
+      const left = store.current.savePending();
+      await act(() => vi.advanceTimersByTimeAsync(SAVE_PENDING_MS));
+      expect(await left).toBe(1);
+      act(() => store.current.dropPending());
+      expect(store.current.saving).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -365,7 +496,7 @@ describe("useWorkoutStore: observação da sessão", () => {
     const noted = { ...session, note: "oi" };
     expect(vi.mocked(persist.saveSession).mock.calls).toEqual([
       [noted, session],
-      [{ ...noted, finishedAt: expect.any(Number) }, noted],
+      [{ ...noted, finishedAt: expect.any(Number) }, noted, []],
     ]);
   });
 

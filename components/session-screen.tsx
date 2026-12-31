@@ -62,20 +62,22 @@ export const SessionScreen = () => {
     .filter((e): e is Exercise => Boolean(e));
 
   const sessionSets = store.setsBySession.get(session.id) ?? [];
-  // sem lista pronta (o "Treino livre", ou um treino já apagado), os exercícios são os que
-  // têm série, na ordem em que foram feitos, e o que a pessoa acabou de escolher
+  // os exercícios com série que não estão na lista do treino, na ordem em que foram feitos: todos,
+  // sem lista pronta (o "Treino livre", ou um treino já apagado), ou os tirados dela no meio do treino
   const free = planned.length === 0;
-  const exercises = free
-    ? [...new Set([...sessionSets.map((s) => s.exerciseId), ...(chosenId ? [chosenId] : [])])]
-        .map((exId) => getExercise(exId))
-        .filter((e): e is Exercise => Boolean(e))
-    : planned;
+  const outside = [...new Set([...sessionSets.map((s) => s.exerciseId), ...(free && chosenId ? [chosenId] : [])])]
+    .filter((exId) => !planned.some((ex) => ex.id === exId))
+    .map((exId) => getExercise(exId))
+    .filter((e): e is Exercise => Boolean(e));
+  const exercises = [...planned, ...outside];
   const setsOf = (exerciseId: string) => sessionSets.filter((s) => s.exerciseId === exerciseId);
   const active =
     exercises.find((ex) => ex.id === chosenId) ??
     exercises.find((ex) => setsOf(ex.id).length === 0) ??
     // no treino livre todos já têm série: continua no último
     (free ? exercises[exercises.length - 1] : exercises[0]);
+  // uma série que chega de outro aparelho não troca o exercício aberto, com a carga já digitada
+  if (active && chosenId === null) setChosenId(active.id);
   const totalSets = sessionSets.length;
   const startedExercises = exercises.filter((ex) =>
     sessionSets.some((s) => s.exerciseId === ex.id),
@@ -267,6 +269,7 @@ export const SessionScreen = () => {
           cancelLabel="Continuar treino"
           onConfirm={discard}
           onCancel={() => setConfirmEmpty(false)}
+          focusCancel
         >
           <button
             type="button"

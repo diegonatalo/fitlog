@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useStore } from "@/hooks/use-store";
+import { Link, useLocation } from "@/lib/router";
+import { signInPath } from "@/lib/paths";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { STALE_CREATE_DAYS } from "@/lib/validation";
 
@@ -18,19 +20,22 @@ const secondary =
  */
 export const SyncNotice = () => {
   const store = useStore();
+  const { pathname } = useLocation();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const refusal = store.syncFull
     ? "Sua conta chegou ao limite de registros, e o último não foi salvo. Apague registros antigos que não usa mais para liberar espaço e recarregue."
     : store.sessionRefused
       ? "Já havia um treino em andamento em outro aparelho, e o que você começou aqui não foi aberto. As séries registradas nele ficam no histórico de cada exercício. Recarregue para continuar o treino do outro aparelho."
-      : store.syncExpired
-        ? `Uma mudança feita neste aparelho levou mais de ${STALE_CREATE_DAYS} dias para chegar ao servidor (sem internet ou com o relógio do aparelho errado) e não foi salva. Recarregue para ver o que está salvo.`
-        : store.syncConflict
-          ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
-          : store.syncInvalid
-            ? "Uma mudança não foi salva porque o servidor a recusou. Recarregue para ver o que está salvo."
-            : null;
+      : store.sessionKept
+        ? "O treino que você quis apagar mudou em outro aparelho (terminou, foi reaberto ou ganhou séries) e continua salvo, com tudo o que foi registrado nele. Confira como ele está antes de apagar de novo."
+        : store.syncExpired
+          ? `Uma mudança feita neste aparelho levou mais de ${STALE_CREATE_DAYS} dias para chegar ao servidor (sem internet ou com o relógio do aparelho errado) e não foi salva. Recarregue para ver o que está salvo.`
+          : store.syncConflict
+            ? "Este dado mudou em outro aparelho, e a sua última mudança não foi salva. Copie o que você escreveu e recarregue."
+            : store.syncInvalid
+              ? "Uma mudança não foi salva porque o servidor a recusou. Recarregue para ver o que está salvo."
+              : null;
 
   const failure =
     store.syncFailure === "signed-out"
@@ -55,8 +60,14 @@ export const SyncNotice = () => {
       >
         <span className="font-medium text-destructive">{message}</span>
         <span className="flex flex-wrap gap-2">
+          {/* a fila fica guardada: entrar de novo com a mesma conta a envia */}
+          {signedOut && (
+            <Link to={signInPath(pathname)} className={primary}>
+              Entrar
+            </Link>
+          )}
           {!refused && (
-            <button type="button" onClick={store.retrySync} className={primary}>
+            <button type="button" onClick={store.retrySync} className={signedOut ? secondary : primary}>
               Tentar de novo
             </button>
           )}

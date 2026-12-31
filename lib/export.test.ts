@@ -15,11 +15,9 @@ const data: AppData = {
 
 describe("buildExport", () => {
   it("leva a conta e todos os dados, com as datas em ISO", () => {
-    const out = buildExport({ id: "u1", name: "Ana", email: "ana@exemplo.com" }, data, Date.UTC(2026, 11, 10));
+    const out = buildExport({ name: "Ana", email: "ana@exemplo.com" }, data, Date.UTC(2026, 11, 10));
     expect(out.exportedAt).toBe("2026-12-10T00:00:00.000Z");
     expect(out.account).toEqual({ name: "Ana", email: "ana@exemplo.com" });
-    // o id interno da conta não vai para o arquivo
-    expect(JSON.stringify(out)).not.toContain("u1");
     expect(out.healthConsentAt).toBe("1970-01-01T00:00:00.000Z");
     expect(out.cardioProfile).toEqual(data.cardioProfile);
     expect(out.sets[0]).toMatchObject({ load: 40, reps: 10, note: "boa", createdAt: "1970-01-01T00:00:00.000Z" });
@@ -30,14 +28,14 @@ describe("buildExport", () => {
 
   it("a reabertura de um treino também sai em ISO, só quando houve", () => {
     const [session] = data.sessions;
-    const account = { id: "u1", name: "Ana", email: "a@b.c" };
+    const account = { name: "Ana", email: "a@b.c" };
     expect(buildExport(account, data).sessions[0]).not.toHaveProperty("reopenedAt");
     const reopened = { ...data, sessions: [{ ...session, reopenedAt: 0 }] };
     expect(buildExport(account, reopened).sessions[0]).toMatchObject({ reopenedAt: "1970-01-01T00:00:00.000Z" });
   });
 
   it("sem consentimento, a data sai como null", () => {
-    const out = buildExport({ id: "u1", name: "Ana", email: "a@b.c" }, { ...data, healthConsentAt: null });
+    const out = buildExport({ name: "Ana", email: "a@b.c" }, { ...data, healthConsentAt: null });
     expect(out.healthConsentAt).toBeNull();
   });
 });

@@ -5,9 +5,14 @@ const FOCUSABLE = ['button:not([disabled])', 'input:not([disabled])', 'select:no
   .map((selector) => `${selector}:not([tabindex="-1"])`)
   .join(", ");
 
+let openDialogs = 0;
+
+/** Whether a dialog is open on the screen (one hidden with its page does not count). */
+export const hasOpenDialog = () => openDialogs > 0;
+
 /**
  * Keeps keyboard focus inside a dialog while it is open: focuses its first
- * control, wraps Tab and Shift+Tab, closes on Escape and gives focus back to
+ * control (or the one marked with `data-initial-focus`), wraps Tab and Shift+Tab, closes on Escape and gives focus back to
  * the element that opened it.
  */
 export const useFocusTrap = (
@@ -20,8 +25,12 @@ export const useFocusTrap = (
   }, [onClose]);
 
   useEffect(() => {
+    openDialogs += 1;
     const opener = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    const start =
+      ref.current?.querySelector<HTMLElement>("[data-initial-focus]") ??
+      ref.current?.querySelector<HTMLElement>(FOCUSABLE);
+    start?.focus();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return close.current();
@@ -41,6 +50,7 @@ export const useFocusTrap = (
 
     window.addEventListener("keydown", onKey);
     return () => {
+      openDialogs -= 1;
       window.removeEventListener("keydown", onKey);
       // o botão que abriu pode ter sumido (ex.: a série removida): aí quem fechou decide o foco
       if (opener?.isConnected) opener.focus();

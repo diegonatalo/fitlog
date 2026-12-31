@@ -12,6 +12,7 @@ import {
   workouts,
 } from "@/lib/db/schema";
 import {
+  canDeleteSession,
   mergeProfile,
   mergeSchedule,
   mergeSession,
@@ -29,8 +30,10 @@ import {
   normalizeClearRequest,
   normalizeEraseRequest,
   normalizeSchedule,
+  normalizeSeenSession,
   normalizeSession,
   normalizeSet,
+  normalizeSetIds,
   normalizeWorkout,
 } from "@/lib/schema";
 import { hasHealthConsent } from "@/lib/health-consent";
@@ -278,10 +281,17 @@ async function hasActiveSession(tx: Tx, userId: string) {
   return open.length > 0;
 }
 
-export async function saveSession(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
+/** `sets` são os ids das séries da sessão, mandados no término. */
+export async function saveSession(
+  owner: unknown,
+  input: unknown,
+  before?: unknown,
+  sets?: unknown,
+): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
     const next = valid(normalizeSession(input));
     const base = previous(before, normalizeSession);
+    const setIds = previous(sets, normalizeSetIds) ?? [];
     return withAccountLock(userId, async (tx) => {
       const [saved] = await tx
         .select()
@@ -305,22 +315,47 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
         .insert(workoutSessions)
         .values(row)
         .onConflictDoUpdate({ target: [workoutSessions.userId, workoutSessions.id], set: row });
+      // recusada ao começar, a sessão só entra agora, terminada: as séries dela, salvas sem
+      // sessão, voltam para ela
+      if (!saved && setIds.length > 0) {
+        await tx
+          .update(workoutSets)
+          .set({ sessionId: next.id })
+          .where(and(eq(workoutSets.userId, userId), inArray(workoutSets.id, setIds), isNull(workoutSets.sessionId)));
+      }
       return "saved";
     });
   });
 }
 
-/** Apaga a sessão e as séries feitas nela. */
-export async function deleteSession(owner: unknown, id: unknown): Promise<SaveResult> {
+/**
+ * Apaga a sessão e as séries feitas nela. `input` é como a tela a via: se ela mudou em outro
+ * aparelho (terminou ou ganhou séries), nada é apagado e a resposta é "conflict".
+ */
+export async function deleteSession(owner: unknown, id: unknown, input?: unknown): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
     const sessionId = validId(id);
-    await withAccountLock(userId, async (tx) => {
+    const seen = previous(input, normalizeSeenSession);
+    return withAccountLock(userId, async (tx) => {
+      const [saved] = await tx
+        .select({ finishedAt: workoutSessions.finishedAt })
+        .from(workoutSessions)
+        .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.id, sessionId)));
+      if (saved) {
+        const current = await tx
+          .select({ id: workoutSets.id })
+          .from(workoutSets)
+          .where(and(eq(workoutSets.userId, userId), eq(workoutSets.sessionId, sessionId)));
+        const now = { finished: saved.finishedAt !== null, setIds: current.map((set) => set.id) };
+        if (!canDeleteSession(seen, now)) return "conflict";
+      }
       const sets = await tx
         .delete(workoutSets)
         .where(and(eq(workoutSets.userId, userId), eq(workoutSets.sessionId, sessionId)))
         .returning({ id: workoutSets.id });
       await bury(tx, userId, sets.map((set) => set.id));
       await deleteRows(tx, userId, workoutSessions, [sessionId]);
+      return "saved";
     });
   });
 }

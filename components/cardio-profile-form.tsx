@@ -45,6 +45,15 @@ export const CardioProfileForm = () => {
   );
   const [age, setAge] = useState(cardioProfile ? String(cardioProfile.age) : "");
   const [sex, setSex] = useState<Sex | null>(cardioProfile?.sex ?? null);
+  // o perfil mudou por baixo (em outro aparelho): o campo que a pessoa não mexeu acompanha
+  const [shown, setShown] = useState(cardioProfile);
+  if (shown !== cardioProfile) {
+    setShown(cardioProfile);
+    const untouched = (text: string, was?: number) => (was === undefined ? text === "" : Number.parseFloat(text) === was);
+    if (untouched(weight, shown?.weightKg)) setWeight(cardioProfile ? String(cardioProfile.weightKg) : "");
+    if (untouched(age, shown?.age)) setAge(cardioProfile ? String(cardioProfile.age) : "");
+    if (sex === (shown?.sex ?? null)) setSex(cardioProfile?.sex ?? null);
+  }
   // o erro aparece ao sair do campo (ou ao usar os botões), e não a cada tecla
   const [touched, setTouched] = useState({ weight: false, age: false });
   const [saved, setSaved] = useState(false);

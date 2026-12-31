@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
+import { REFRESH_EVERY_MS } from "@/lib/account-data";
 import { createWorkout, expect, saved, test, title } from "./fixtures";
 
 // A mesma conta em dois aparelhos: o segundo abriu a tela antes de o primeiro salvar.
@@ -221,6 +222,68 @@ test("um término que esperava o sinal no outro aparelho não desfaz a reabertur
   await page.reload();
   await expect(page).toHaveURL(sessionUrl);
   await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await context.close();
+});
+
+test("descartar numa tela desatualizada não apaga o treino terminado em outro aparelho", async ({ page, browser, baseURL }) => {
+  await createWorkout(page, NAME, ["Supino reto"]);
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(page);
+  const { context, other } = await secondDevice(page, browser, baseURL!);
+  await expect(other.getByText("0 séries registradas")).toBeVisible();
+
+  await page.getByRole("spinbutton", { name: "Peso (kg)" }).fill("60");
+  await page.getByRole("spinbutton", { name: "Repetições" }).fill("10");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(/\/historico\/[^/]+$/);
+  await saved(page);
+  const detailUrl = page.url();
+
+  // o segundo aparelho ainda mostra o treino vazio, e oferece descartar
+  await other.getByRole("button", { name: "Finalizar treino" }).click();
+  await other.getByRole("alertdialog").getByRole("button", { name: "Descartar" }).click();
+  await expect(other.getByRole("alert").filter({ hasText: "continua salvo" })).toBeVisible();
+  await saved(other);
+
+  // o treino e a série continuam, e pelo histórico dá para excluir
+  await page.reload();
+  await expect(page.getByText("Série 1")).toBeVisible();
+  await other.goto(detailUrl);
+  await expect(other.getByText("Série 1")).toBeVisible();
+  await other.getByRole("button", { name: "Excluir sessão" }).click();
+  await other.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
+  await saved(other);
+  await expect(other.getByRole("alert").filter({ hasText: "continua salvo" })).toHaveCount(0);
+  await page.goto("/app/historico");
+  await expect(title(page, "Histórico")).toBeVisible();
+  await expect(page.getByRole("main").getByText(NAME)).toHaveCount(0);
+  await context.close();
+});
+
+test("ao voltar para a tela, aparece o que o outro aparelho mudou", async ({ page, browser, baseURL }) => {
+  await createWorkout(page, NAME, ["Supino reto"]);
+  const context = await browser.newContext({
+    baseURL,
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    storageState: await page.context().storageState(),
+  });
+  const other = await context.newPage();
+  await other.clock.install();
+  await other.goto("/app/treinos");
+  await expect(other.getByRole("main").getByText(NAME)).toBeVisible();
+
+  await editWorkout(page);
+  await page.getByRole("textbox", { name: "Nome do treino" }).fill("Nome novo");
+  await saveWorkout(page);
+  await saved(page);
+
+  await other.clock.fastForward(REFRESH_EVERY_MS);
+  await other.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(other.getByRole("main").getByText("Nome novo")).toBeVisible();
+  await expect(other.getByRole("main").getByText(NAME)).toHaveCount(0);
   await context.close();
 });
 

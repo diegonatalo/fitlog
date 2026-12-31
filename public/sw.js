@@ -4,7 +4,7 @@
  *
  * Pages under /app carry the person's data (the HTML holds the initial data), so
  * they live in their own cache, APP_CACHE: network first, the cached copy only
- * when the network fails, never a redirect or an error. It is erased when the session
+ * when the network fails or takes too long, never a redirect or an error. It is erased when the session
  * ends and when an account signs in: here, on the way to /entrar and /confirmar-email,
  * and by the page (`clearAppCache` in hooks/use-app-cache.ts) on signing in, signing
  * out, deleting the account, erasing all data and withdrawing the health consent. API calls, Server Actions (POST), the ?_rsc payloads
@@ -20,6 +20,8 @@ const KEPT_PAGE = "data-kept-page";
 const APP_HOME = "/app";
 const SIGN_IN = "/entrar";
 const CONFIRM_EMAIL = "/confirmar-email";
+/** How long an /app screen waits for the network before its kept copy opens. */
+const NETWORK_WAIT_MS = 4000;
 const SHELL = ["/", "/favicon.svg", "/icon-192.png"];
 
 const assetsIn = (html) => new Set(html.match(/\/_next\/static\/[^"'\\\s)]+/g) ?? []);
@@ -44,6 +46,13 @@ const eraseAppPages = () => caches.delete(APP_CACHE).catch(() => undefined);
 const SIGNED_OUT_TAG = new RegExp(`<meta id="__next-page-redirect"[^>]*url=${SIGN_IN}["?]`);
 
 /**
+ * What React leaves in a page whose server part failed when it had already started to stream
+ * (the database went away, for example): also a 200, but it opens on the error screen. The
+ * digest excluded is not a failure: Next leaves that part to be drawn in the browser.
+ */
+const FAILED_PART = /(?:data-dgst=|\$RX\("[^"]*",)"(?!BAILOUT_TO_CLIENT_SIDE_RENDERING)/;
+
+/**
  * Keeps an /app page for offline use, with the files it needs. Only a real page of the
  * signed-in app: an error or a redirect is not kept. A redirected navigation arrives as
  * an `opaqueredirect`, which hides the destination (it can also be a Wi-Fi login page),
@@ -57,6 +66,7 @@ async function keepAppPage(key, response) {
     await eraseAppPages();
     return;
   }
+  if (FAILED_PART.test(html)) return;
   const cache = await caches.open(APP_CACHE);
   const marked = html.replace("<html", `<html ${KEPT_PAGE}`);
   await cache.put(key, new Response(marked, { headers: response.headers }));
@@ -115,6 +125,32 @@ const isPrivate = (url) =>
 
 const isApp = (url) => url.pathname === APP_HOME || url.pathname.startsWith(`${APP_HOME}/`);
 
+// The screens the app draws on top of any other from the address (offlinePatterns in lib/paths.ts).
+const isDrawnByApp = (path) => /^\/app\/(?:sessao|historico)\/[^/]+$/.test(path);
+
+/** The kept copy of a screen, or of the app home when `orHome`. */
+const keptPage = async (path, orHome) => {
+  const cache = await caches.open(APP_CACHE);
+  return (await cache.match(path)) ?? (orHome ? cache.match(APP_HOME) : undefined);
+};
+
+/**
+ * An /app screen: the network's, unless it fails or takes longer than NETWORK_WAIT_MS and there
+ * is a copy. With a weak signal the copy opens, and the app reads the data again by itself
+ * (hooks/use-data-refresh.ts); without a copy, it goes on waiting for the network.
+ */
+async function openAppPage(path, network) {
+  const late = new Promise((resolve) => setTimeout(resolve, NETWORK_WAIT_MS));
+  const answer = network.catch(() => null);
+  const first = await Promise.race([answer, late]);
+  if (first) return first;
+  if (first === undefined) {
+    const copy = await keptPage(path, isDrawnByApp(path));
+    if (copy) return copy;
+  }
+  return (await answer) ?? (await keptPage(path, true)) ?? Response.error();
+}
+
 // The session ended (/entrar) or an account has just signed in through the e-mail link
 // (/confirmar-email, without the ?error= of an expired link): the kept pages may be
 // somebody else's.
@@ -141,26 +177,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || isPrivate(url)) return;
 
-  // The app: network first, so the data is always the server's when there is signal.
-  // Without signal, the kept copy of the same screen, or else the app home.
-  // Pages with a query string are neither kept nor served.
+  // The app: network first, so the data is the server's when there is signal. Without
+  // signal, the kept copy of the same screen, or else the app home. Pages with a query
+  // string are neither kept nor served.
   if (isApp(url)) {
     if (request.mode !== "navigate" || url.search !== "") return;
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          event.waitUntil(keepAppPage(url.pathname, response.clone()).catch(() => undefined));
-          return response;
-        })
-        .catch(() =>
-          caches
-            .open(APP_CACHE)
-            .then((cache) =>
-              cache.match(url.pathname).then((hit) => hit || cache.match(APP_HOME)),
-            )
-            .then((cached) => cached || Response.error()),
-        ),
-    );
+    const network = fetch(request);
+    // registered now: the answer may come after the copy has opened, and is still kept
+    const copy = network.then((response) => response.clone());
+    event.waitUntil(copy.then((response) => keepAppPage(url.pathname, response)).catch(() => undefined));
+    event.respondWith(openAppPage(url.pathname, copy.then(() => network)));
     return;
   }
 

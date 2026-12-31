@@ -4,8 +4,8 @@ import { useId, useState } from "react";
 import { PencilSimpleIcon, SignOutIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { clearAppCache } from "@/hooks/use-app-cache";
-import { useAccount } from "@/hooks/use-store";
-import { clearPendingSaves } from "@/hooks/use-pending-storage";
+import { useAccount, useStore } from "@/hooks/use-store";
+import { clearPendingSaves, countPendingSaves } from "@/hooks/use-pending-storage";
 import { authClient } from "@/lib/auth-client";
 import { clearWorkoutDraft } from "@/lib/workout-draft";
 import { ACCOUNT_HEADER, NAME_MAX, deleteErrorMessage } from "@/lib/auth-form";
@@ -27,7 +27,11 @@ export const AccountSection = () => {
   const passwordId = useId();
   const nameId = useId();
   const account = useAccount();
+  const store = useStore();
   const [pending, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  /** Sair com mudanças que não chegaram ao servidor: quantas, e de onde. */
+  const [unsaved, setUnsaved] = useState<{ count: number; everywhere: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [password, setPassword] = useState("");
@@ -54,7 +58,22 @@ export const AccountSection = () => {
       setError("Não foi possível sair. Verifique sua conexão e tente de novo.");
       return;
     }
+    store.dropPending();
     await leave();
+  };
+
+  /** Sair apaga deste aparelho o que não foi salvo: tenta enviar antes e, se sobrar, pergunta. */
+  const askSignOut = async (everywhere = false) => {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    setSaving(true);
+    const left = await store.savePending();
+    setSaving(false);
+    const count = Math.max(left, countPendingSaves(account.id));
+    if (count === 0) return signOut(everywhere);
+    setPending(false);
+    setUnsaved({ count, everywhere });
   };
 
   /** Corrige o nome (LGPD, art. 18, III). Recarrega para a tela mostrar o nome novo. */
@@ -87,6 +106,7 @@ export const AccountSection = () => {
       setError(deleteErrorMessage(error.code));
       return;
     }
+    store.dropPending();
     await leave();
   };
 
@@ -115,9 +135,9 @@ export const AccountSection = () => {
       <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="button"
-          onClick={() => signOut()}
-          disabled={pending}
-          className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted disabled:opacity-60"
+          onClick={() => askSignOut()}
+          aria-disabled={pending || undefined}
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted aria-disabled:opacity-60"
         >
           <SignOutIcon size={20} weight="bold" /> Sair
         </button>
@@ -132,16 +152,36 @@ export const AccountSection = () => {
       </div>
       <button
         type="button"
-        onClick={() => signOut(true)}
-        disabled={pending}
-        className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted disabled:opacity-60"
+        onClick={() => askSignOut(true)}
+        aria-disabled={pending || undefined}
+        className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted aria-disabled:opacity-60"
       >
         <SignOutIcon size={20} weight="bold" /> Sair de todos os aparelhos
       </button>
+      <p role="status" className="text-sm text-muted-foreground empty:-mt-3">
+        {saving && store.saving ? "Salvando suas últimas mudanças antes de sair…" : null}
+      </p>
       {error && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
         </p>
+      )}
+      {unsaved && (
+        <ConfirmDialog
+          title="Sair sem salvar?"
+          description={`${
+            unsaved.count === 1 ? "1 mudança ainda não foi salva" : `${unsaved.count} mudanças ainda não foram salvas`
+          } na sua conta. Se você sair agora, ${
+            unsaved.count === 1 ? "ela é apagada" : "elas são apagadas"
+          } deste aparelho. Para não perder nada, continue na conta até tudo ser salvo.`}
+          confirmLabel="Sair e perder"
+          cancelLabel="Continuar na conta"
+          onConfirm={() => {
+            setUnsaved(null);
+            void signOut(unsaved.everywhere);
+          }}
+          onCancel={() => setUnsaved(null)}
+        />
       )}
       {editName && (
         <ConfirmDialog

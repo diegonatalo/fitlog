@@ -84,6 +84,26 @@ describe("repetição semanal", () => {
     expect(resolvePlan(s, MON)?.plan).toEqual(pull);
   });
 
+  it("repetir a partir de uma data anterior troca também a regra que começava depois", () => {
+    const later = setRepeat(setRepeat(EMPTY_SCHEDULE, NEXT_MON, push, "r1"), TUE, rest, "r2");
+    const s = setRepeat(later, MON, pull, "r3");
+    for (const day of [MON, NEXT_MON, "2026-11-16"]) expect(resolvePlan(s, day)?.plan).toEqual(pull);
+    // a de outro dia da semana continua
+    expect(resolvePlan(s, TUE)?.plan).toEqual(rest);
+  });
+
+  it("parar numa data anterior encerra também a regra que começava depois", () => {
+    const s = stopRepeat(setRepeat(repeated, "2026-11-16", pull, "r2"), NEXT_MON, "r3");
+    expect(resolvePlan(s, MON)?.plan).toEqual(push);
+    expect(resolvePlan(s, NEXT_MON)).toBeNull();
+    expect(resolvePlan(s, "2026-11-16")).toBeNull();
+  });
+
+  it("salvar sem mudar um dia que já repete não desfaz o que foi parado depois", () => {
+    const stopped = stopRepeat(repeated, "2026-11-16", "r2");
+    expect(setRepeat(stopped, NEXT_MON, push, "r3")).toEqual(stopped);
+  });
+
   it("repetir remove o plano avulso da própria data", () => {
     const s = setRepeat(setDayPlan(EMPTY_SCHEDULE, MON, rest), MON, push, "r1");
     expect(s.days).toHaveLength(0);

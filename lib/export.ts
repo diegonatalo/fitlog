@@ -1,13 +1,14 @@
-import type { Account } from "@/hooks/use-store";
+import type { AccountData } from "@/lib/account-data";
 import type { AppData } from "@/lib/schema";
 
 const iso = (ts: number | null | undefined) => (ts == null ? null : new Date(ts).toISOString());
 
 /**
  * "Baixar meus dados" (LGPD, art. 18, II e V): tudo o que a conta guarda, num JSON
- * legível, com as datas em ISO. Sai do que já está na tela, sem ir ao servidor.
+ * legível, com as datas em ISO. `data` é o que o servidor tem agora
+ * (/api/data), e não o que a tela carregou ao abrir.
  */
-export function buildExport(account: Account, data: AppData, now = Date.now()) {
+export function buildExport(account: AccountData["account"], data: AppData, now = Date.now()) {
   return {
     app: "FitLog",
     exportedAt: iso(now),

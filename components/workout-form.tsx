@@ -14,7 +14,8 @@ import { EXERCISES, getExercise, matchesSearch } from "@/lib/exercises";
 import { cn } from "@/lib/cn";
 import { paths } from "@/lib/paths";
 import { LIMITS } from "@/lib/validation";
-import { clearWorkoutDraft, readWorkoutDraft, writeWorkoutDraft, type DraftOf } from "@/lib/workout-draft";
+import { clearWorkoutDraft, readWorkoutDraft, writeWorkoutDraft, type DraftOf, type WorkoutDraft } from "@/lib/workout-draft";
+import type { Workout } from "@/types";
 import { useAccount, useStore } from "@/hooks/use-store";
 
 export const WorkoutForm = () => {
@@ -27,6 +28,14 @@ export const WorkoutForm = () => {
   return <WorkoutFormBody key={editing?.id ?? "new"} workoutId={editing?.id} />;
 };
 
+const fieldsOf = (workout?: Workout): WorkoutDraft => ({
+  name: workout?.name ?? "",
+  exerciseIds: workout?.exerciseIds ?? [],
+});
+
+const sameFields = (a: WorkoutDraft, b: WorkoutDraft) =>
+  a.name === b.name && a.exerciseIds.join() === b.exerciseIds.join();
+
 const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
   // id por instância: o Next guarda telas anteriores escondidas na página
   const nameId = useId();
@@ -36,18 +45,29 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
     ? store.workouts.find((w) => w.id === workoutId)
     : undefined;
   const account = useAccount();
+  // o treino como o formulário o mostrou, a base de comparação do que a pessoa mudou
+  const [base, setBase] = useState(() => fieldsOf(editing));
   // o que a pessoa mudou em relação ao que está salvo volta se a página recarregar
   const draftOf = useMemo<DraftOf>(
     () => ({
       owner: account.id,
       workoutId,
-      base: { name: editing?.name ?? "", exerciseIds: editing?.exerciseIds ?? [] },
+      base,
     }),
-    [account.id, workoutId, editing],
+    [account.id, workoutId, base],
   );
   const [initial] = useState(() => readWorkoutDraft(draftOf) ?? draftOf.base);
   const [name, setName] = useState(initial.name);
   const [selected, setSelected] = useState(initial.exerciseIds);
+  // o treino mudou por baixo (salvo aqui, ou em outro aparelho): o formulário acompanha, a não
+  // ser que a pessoa esteja no meio de uma mudança, que continua comparada com o que ela viu
+  const current = fieldsOf(editing);
+  const form = { name: name.trim(), exerciseIds: selected };
+  if (editing && !sameFields(current, base) && (sameFields(form, base) || sameFields(form, current))) {
+    setBase(current);
+    setName(current.name);
+    setSelected(current.exerciseIds);
+  }
   const saved = useRef(false);
   const [query, setQuery] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -132,7 +152,7 @@ const WorkoutFormBody = ({ workoutId }: { workoutId?: string }) => {
     // drop ids of exercises that no longer exist
     const exerciseIds = selected.filter((exId) => getExercise(exId));
     if (editing) {
-      store.updateWorkout(editing.id, { name, exerciseIds });
+      store.updateWorkout(editing.id, { name, exerciseIds }, base);
       navigate(-1);
     } else {
       const wk = store.addWorkout(name, exerciseIds);

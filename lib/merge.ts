@@ -37,14 +37,19 @@ export const mergeWorkout = (base: Workout | undefined, next: Workout, current: 
  * Finishing what the other device already finished keeps the first time, and reopening what it
  * already reopened keeps its reopening. An end recorded before a reopening this screen had not
  * seen (it waited in a queue without signal) does not finish the workout again: it is a conflict.
+ *
+ * Finishing a session that was never saved creates it already finished: it was refused while in
+ * progress because another device had one open, and a finished one breaks no rule. The caller
+ * refuses the ids of deleted sessions, as for any new record.
  */
 export const mergeSession = (
   base: WorkoutSession | undefined,
   next: WorkoutSession,
   current: WorkoutSession | undefined,
 ): WorkoutSession | null => {
+  const finishing = base?.finishedAt === null && next.finishedAt !== null;
+  if (finishing && !current) return next;
   if (!base || !current) return mergeRecord(base, next, current);
-  const finishing = base.finishedAt === null && next.finishedAt !== null;
   const reopening = base.finishedAt !== null && next.finishedAt === null;
   if (finishing && current.finishedAt !== null) {
     return mergeRecord(base, { ...next, finishedAt: current.finishedAt }, current);
@@ -55,6 +60,20 @@ export const mergeSession = (
   const reopenedSince = current.reopenedAt !== undefined && current.reopenedAt !== base.reopenedAt;
   if (finishing && reopenedSince && (next.finishedAt as number) <= (current.reopenedAt as number)) return null;
   return mergeRecord(base, next, current);
+};
+
+/** What a screen knew of a session when it asked to delete it. */
+export type SeenSession = { finished: boolean; setIds: string[] };
+
+/**
+ * Whether deleting takes only what the screen showed. Not when the session was finished or
+ * reopened elsewhere, nor when it has sets the screen had not seen. Without `seen` (a tab or
+ * a queue from an older version), only an open session with no sets, which loses nothing.
+ */
+export const canDeleteSession = (seen: SeenSession | undefined, current: SeenSession): boolean => {
+  const { finished, setIds } = seen ?? { finished: false, setIds: [] };
+  const known = new Set(setIds);
+  return finished === current.finished && current.setIds.every((id) => known.has(id));
 };
 
 /** An entry is its place in the calendar, and its value is the plan (setting it again makes a new id). */

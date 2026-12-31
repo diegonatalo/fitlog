@@ -84,6 +84,14 @@ export const createSaveQueue = <T = undefined>(
   let failure: SaveFailure | null = null;
   const refused: Record<Refusal, boolean> = { conflict: false, expired: false, full: false, invalid: false };
   let timer: Timer | undefined;
+  /** Quem espera a fila esvaziar (`flush`). */
+  let waiters: ((empty: boolean) => void)[] = [];
+
+  const settle = (empty: boolean) => {
+    const settled = waiters;
+    waiters = [];
+    for (const resolve of settled) resolve(empty);
+  };
 
   const emit = () =>
     onChange({
@@ -114,6 +122,7 @@ export const createSaveQueue = <T = undefined>(
       void drain();
     });
     onWaiting?.(items());
+    settle(false);
   };
 
   const drain = async () => {
@@ -126,9 +135,12 @@ export const createSaveQueue = <T = undefined>(
         result = await head.save();
       } catch (error) {
         onError(error);
+        if (queue[0] !== head) continue;
         retryLater("network");
         return;
       }
+      // a fila foi esvaziada enquanto esta ia (`clear`): a resposta não interessa mais
+      if (queue[0] !== head) continue;
       if (WAITS.includes(result)) {
         retryLater(result as SaveFailure);
         return;
@@ -139,6 +151,7 @@ export const createSaveQueue = <T = undefined>(
       emit();
     }
     running = false;
+    settle(true);
   };
 
   /** Tenta de novo já (botão "Tentar de novo" ou a conexão voltou). */
@@ -160,6 +173,25 @@ export const createSaveQueue = <T = undefined>(
       else void drain();
     },
     retryNow,
+    /** O que ainda falta salvar, com a que está indo na frente. */
+    items,
+    /** Tenta enviar tudo já: `true` quando a fila esvazia, `false` na primeira que não vai. */
+    flush() {
+      if (queue.length === 0) return Promise.resolve(true);
+      const done = new Promise<boolean>((resolve) => waiters.push(resolve));
+      retryNow();
+      return done;
+    },
+    /** Esvazia a fila sem enviar (a pessoa saiu da conta). */
+    clear() {
+      if (timer) cancel(timer);
+      timer = undefined;
+      queue.length = 0;
+      failures = 0;
+      failure = null;
+      changed();
+      emit();
+    },
     /**
      * Descarta a primeira da fila, que não sai do lugar (só quando `stuck`), e segue com as
      * outras. Conta como recusa (`invalid`): a tela só volta ao que está salvo ao recarregar.

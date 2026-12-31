@@ -15,9 +15,10 @@ import type {
 import { EQUIPMENT, LOAD_TYPES, equipmentMeta, loadTypeMeta } from "@/types";
 import { CARDIO_LIMITS, inRange, sessionKcal, type Range } from "@/lib/cardio";
 import type { ClearRequest, EraseRequest } from "@/lib/clear-request";
+import type { SeenSession } from "@/lib/merge";
 import { getExercise } from "@/lib/exercises";
 import { SAVED_MINUTES_LIMIT, SET_LIMITS, checkSet, maxLoadFor } from "@/lib/set-input";
-import { LIMITS } from "@/lib/validation";
+import { LIMITS, RECORD_LIMITS } from "@/lib/validation";
 import { isDateKey } from "./dates";
 
 /**
@@ -174,6 +175,14 @@ export const sessionSchema = z
     finishedAt: v.finishedAt === null ? null : Math.max(v.finishedAt, v.startedAt),
   }));
 
+/** Os ids das séries de uma sessão, como a tela as via. */
+const setIdsSchema = z.array(keySchema).max(RECORD_LIMITS.sets);
+
+/** Uma sessão como a tela a via ao pedir para apagá-la. */
+export const seenSessionSchema = z
+  .object({ finished: z.boolean(), setIds: setIdsSchema })
+  .transform((v): SeenSession => v);
+
 /**
  * Uma sessão na esteira, nas mesmas faixas da tela. As calorias são recalculadas aqui
  * (só dependem da sessão e do peso); a FC média depende da idade e do sexo do perfil
@@ -261,6 +270,10 @@ export const normalizeWorkout = (v: unknown) => parsed(workoutSchema, v);
 
 export const normalizeSession = (v: unknown) => parsed(sessionSchema, v);
 
+export const normalizeSetIds = (v: unknown) => parsed(setIdsSchema, v);
+
+export const normalizeSeenSession = (v: unknown) => parsed(seenSessionSchema, v);
+
 export const normalizeCardioSession = (v: unknown) => parsed(cardioSessionSchema, v);
 
 export const normalizeCardioProfile = (v: unknown) => parsed(cardioProfileSchema, v);
@@ -271,8 +284,19 @@ export const normalizeRepeatRule = (v: unknown) => parsed(repeatRuleSchema, v);
 
 export const normalizeSchedule = (v: unknown): Schedule => parsed(scheduleSchema, v) ?? { days: [], rules: [] };
 
-const eraseRequestSchema = z.object({ requestedAt: instantSchema, sentAt: instantSchema });
-const clearRequestSchema = eraseRequestSchema.extend({ schedule: scheduleSchema }).transform((v): ClearRequest => v);
+/**
+ * As duas horas do pedido, trazidas para a faixa de `instantSchema` sem mudar a espera entre
+ * elas: um relógio dias adiantado, limitado nas duas, daria um pedido sem espera, que apaga tudo.
+ */
+const withSameWait = <T extends EraseRequest>(request: T): T => {
+  const requestedAt = instantSchema.parse(request.requestedAt);
+  return { ...request, requestedAt, sentAt: requestedAt + (request.sentAt - request.requestedAt) };
+};
+const eraseTimes = z.object({ requestedAt: z.number(), sentAt: z.number() });
+const eraseRequestSchema = eraseTimes.transform((v): EraseRequest => withSameWait(v));
+const clearRequestSchema = eraseTimes
+  .extend({ schedule: scheduleSchema })
+  .transform((v): ClearRequest => withSameWait(v));
 
 export const normalizeEraseRequest = (v: unknown): EraseRequest | null => parsed(eraseRequestSchema, v);
 export const normalizeClearRequest = (v: unknown) => parsed(clearRequestSchema, v);

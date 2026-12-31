@@ -11,5 +11,47 @@
     "shot-07.svg",
     "shot-08.svg",
     "shot-09.svg"
-  ]
+  ],
+  "images": {
+    "banner.svg": {
+      "source": "f5abdc243d6059d1162a8b1122b25bb90c3946842e04e0f59a992dabfed3bb71",
+      "file": "d6a953046f7a7350b3945a59cf403259ae116e7ead7bfe887336e0f4d94abc08"
+    },
+    "shot-01.svg": {
+      "source": "c6d8f902fc9f4b5b53df9806cef66703cad9b3e3c7c34e96cd184b7d02f34123",
+      "file": "90c23e75039f133faaecc7c5a53627922e9d7be0e5b9cbf39274e909e0679338"
+    },
+    "shot-02.svg": {
+      "source": "5ea438035baf08a5ead5df44c9f57367339dad8101725df8597189a39624fbfd",
+      "file": "84d4c32e501c4780c5131dc0512e4e12ca0af85ff5f0d8d927001e9c50827cf0"
+    },
+    "shot-03.svg": {
+      "source": "29e82431ca0705e4b28ef38ab010290eac3c246584c3fe813d096715b56e9f6f",
+      "file": "003f1802e61f9323dc4e0c575ee0ffd5fbaa6b01979676b171ebbcd1cdd8a063"
+    },
+    "shot-04.svg": {
+      "source": "fef2f30ef20033d522d7787e4a29f883c96d2a456de0537c3be59a7bbf558015",
+      "file": "5ccd0a0d06ff93288ad068c95ed856e42b7ba577dc7fba237661d5ce946d6549"
+    },
+    "shot-05.svg": {
+      "source": "c28e8fd218344073fdeae11d7020f9aa1753e42c1b037815d40d5b7d107dbe4d",
+      "file": "5a8b5341b63d3c7d9302df45abb7f80123f2c36b4d9bc387bf16394b8d5d825e"
+    },
+    "shot-06.svg": {
+      "source": "9fedc8742f1d32b87e2f09f58a7b9f97b7e7cd824742776d689ee55d3d809605",
+      "file": "3ef47a79c4083f7e18e49b26b4cc78cfaa597b6cd6237bfbb3f022feb556516e"
+    },
+    "shot-07.svg": {
+      "source": "19eff9453ec9902c108c5e39e12b4ea0b76709593ca1e38be8ebe09d8981685d",
+      "file": "dc931f643f635d7224070bb929c1c3e868e7ed96666589f1a6f4a1ecbd4f51af"
+    },
+    "shot-08.svg": {
+      "source": "d790ee9d17ad796c26649958e7a38700f10420391b7ea33044db6a07940fef70",
+      "file": "4c08e5c7b2665c67eb6e4861f7eeb130a9d17952d5a62774280f9833000f84f1"
+    },
+    "shot-09.svg": {
+      "source": "33ae7cb4439315493400b28c00d80b1ba1dfc195bc75f4e1f7257574eb88042a",
+      "file": "e5aa8030c88edd897741c2317381a7fe3c95b5cdff4579366c2c66ca6d83de2e"
+    }
+  }
 }

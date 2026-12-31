@@ -155,6 +155,15 @@ describe("consistencySummary", () => {
     expect(summary).toEqual({ sessions: 2, perWeek: 0.2, averageMinutes: 55 });
   });
 
+  it("conta nova: a média é das semanas desde o primeiro treino terminado", () => {
+    const thisWeek = [session("2026-11-23", 50), session("2026-11-24", 50)];
+    expect(consistencySummary(thisWeek, TODAY, 12).perWeek).toBe(2);
+    // começou no domingo da semana passada: são duas semanas
+    expect(consistencySummary([...thisWeek, session("2026-11-22", 50)], TODAY, 12).perWeek).toBe(1.5);
+    // o que ficou em andamento não conta como começo
+    expect(consistencySummary([...thisWeek, session("2026-10-05", null)], TODAY, 12).perWeek).toBe(2);
+  });
+
   it("sem treinos, a duração média é null", () => {
     expect(consistencySummary([], TODAY, 12)).toEqual({ sessions: 0, perWeek: 0, averageMinutes: null });
   });

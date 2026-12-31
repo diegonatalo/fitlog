@@ -101,7 +101,10 @@ export function previousBest(sets: WorkoutSet[], record: WorkoutSet): WorkoutSet
 
 export type ConsistencySummary = { sessions: number; perWeek: number; averageMinutes: number | null };
 
-/** Treinos terminados nas últimas `weeks` semanas (até hoje), a média por semana e a duração média. */
+/**
+ * Treinos terminados nas últimas `weeks` semanas (até hoje), a média por semana e a duração
+ * média. Quem começou há menos tempo tem a média das semanas desde o primeiro treino.
+ */
 export function consistencySummary(sessions: WorkoutSession[], today: string, weeks: number): ConsistencySummary {
   const first = addDays(weekStart(today), -7 * (weeks - 1));
   const done = sessions.filter((s) => {
@@ -109,10 +112,14 @@ export function consistencySummary(sessions: WorkoutSession[], today: string, we
     const day = dayOf(s.startedAt);
     return day >= first && day <= today;
   });
+  const finished = sessions.filter((s) => s.finishedAt !== null).map((s) => dayOf(s.startedAt));
+  const start = finished.reduce((a, b) => (b < a ? b : a), today);
+  let counted = 1;
+  while (counted < weeks && addDays(weekStart(today), -7 * (counted - 1)) > start) counted += 1;
   const minutes = done.map((s) => ((s.finishedAt as number) - s.startedAt) / 60_000);
   return {
     sessions: done.length,
-    perWeek: Math.round((done.length / weeks) * 10) / 10,
+    perWeek: Math.round((done.length / counted) * 10) / 10,
     averageMinutes: minutes.length ? Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length) : null,
   };
 }

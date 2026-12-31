@@ -65,6 +65,18 @@ export const clearPendingSaves = () => {
   }
 };
 
+/** Quantas mudanças desta conta estão guardadas neste navegador, nas filas de todas as abas. */
+export const countPendingSaves = (owner: string) => {
+  try {
+    return pendingTabs(localStorage).reduce(
+      (total, tab) => total + readPending(JSON.parse(localStorage.getItem(pendingSavesKey(tab)) ?? "null"), owner).length,
+      0,
+    );
+  } catch {
+    return 0;
+  }
+};
+
 const browserEnv = (): PendingEnv | null => {
   if (typeof window === "undefined") return null;
   try {

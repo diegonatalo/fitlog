@@ -20,6 +20,8 @@ vi.mock("@/lib/router", () => ({
 import { WorkoutForm } from "./workout-form";
 
 const push: Workout = { id: "w1", name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"], createdAt: 1 };
+/** O que o formulário mostrou ao abrir o Push. */
+const shown = { name: push.name, exerciseIds: push.exerciseIds };
 
 const setup = (workouts: Workout[] = [], account = "ana") => {
   const store = {
@@ -38,7 +40,12 @@ const setup = (workouts: Workout[] = [], account = "ana") => {
     </AccountContext>
   );
   const { rerender } = render(screenIn("visible"));
-  return { ...store, show: (mode: "visible" | "hidden") => rerender(screenIn(mode)) };
+  /** Os dados relidos do servidor, com a tela aberta. */
+  const refresh = (next: Workout[]) => {
+    store.workouts = next;
+    rerender(screenIn("visible"));
+  };
+  return { ...store, refresh, show: (mode: "visible" | "hidden") => rerender(screenIn(mode)) };
 };
 
 /** Recarregar a página: a tela some sem se despedir, e o sessionStorage da aba continua. */
@@ -130,7 +137,7 @@ describe("WorkoutForm (foco e anúncios)", () => {
     expect(subir).toHaveFocus();
     expect(screen.getByRole("status")).toHaveTextContent("Supino reto já é o primeiro");
     await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
-    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"] });
+    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"] }, shown);
   });
 
   it("remover leva o foco ao exercício vizinho e, com a lista vazia, à busca", async () => {
@@ -221,8 +228,40 @@ describe("WorkoutForm (editando)", () => {
     expect(screen.getByRole("button", { name: "Subir Supino reto" })).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("button", { name: "Descer Supino reto" }));
     await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
-    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push", exerciseIds: ["ex-crucifixo", "ex-supino-reto"] });
+    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push", exerciseIds: ["ex-crucifixo", "ex-supino-reto"] }, shown);
     expect(router.navigate).toHaveBeenCalledWith(-1);
+  });
+
+  it("com o formulário intocado, mostra o que outro aparelho mudou", async () => {
+    router.params = { id: "w1" };
+    const store = setup([push]);
+    const theirs = { name: "Peito", exerciseIds: ["ex-supino-reto"] };
+    store.refresh([{ ...push, ...theirs }]);
+    expect(screen.getByLabelText("Nome do treino")).toHaveValue("Peito");
+    expect(screen.queryByRole("button", { name: "Subir Crucifixo" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
+    expect(store.updateWorkout).toHaveBeenCalledWith("w1", theirs, theirs);
+  });
+
+  it("no meio de uma mudança, mantém o que foi digitado e compara com o que a pessoa viu", async () => {
+    router.params = { id: "w1" };
+    const store = setup([push]);
+    await userEvent.type(screen.getByLabelText("Nome do treino"), " A");
+    store.refresh([{ ...push, exerciseIds: ["ex-supino-reto"] }]);
+    expect(screen.getByLabelText("Nome do treino")).toHaveValue("Push A");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
+    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { name: "Push A", exerciseIds: push.exerciseIds }, shown);
+  });
+
+  it("depois de salvar, a próxima mudança é comparada com o que foi salvo", async () => {
+    router.params = { id: "w1" };
+    const store = setup([push]);
+    const name = screen.getByLabelText("Nome do treino");
+    await userEvent.type(name, " A");
+    store.refresh([{ ...push, name: "Push A" }]);
+    await userEvent.type(name, "B");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar treino" }));
+    expect(store.updateWorkout).toHaveBeenCalledWith("w1", { ...shown, name: "Push AB" }, { ...shown, name: "Push A" });
   });
 
   it("treino que não existe redireciona para a lista", () => {

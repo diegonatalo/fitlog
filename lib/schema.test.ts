@@ -22,6 +22,7 @@ import {
   idSchema,
 } from "@/lib/schema";
 import { sessionKcal } from "@/lib/cardio";
+import { clearCutoff } from "@/lib/clear-request";
 import { EXERCISES } from "@/lib/exercises";
 import { parseSetInput } from "@/lib/set-input";
 import { equipmentMeta, loadTypeMeta } from "@/types";
@@ -36,6 +37,22 @@ describe("normalizeClearRequest", () => {
     const { requestedAt, sentAt } = request;
     expect(normalizeEraseRequest({ requestedAt, sentAt })).toEqual({ requestedAt, sentAt });
     expect(normalizeEraseRequest({ requestedAt })).toBeNull();
+  });
+
+  it("com o relógio do aparelho dias adiantado, a espera do pedido continua a mesma", () => {
+    const now = Date.now();
+    const hours = 3_600_000;
+    const sentAt = now + 72 * hours;
+    const request = { requestedAt: sentAt - 12 * hours, sentAt };
+    for (const normalized of [
+      normalizeEraseRequest(request)!,
+      normalizeClearRequest({ ...request, schedule: { days: [], rules: [] } })!,
+    ]) {
+      expect(normalized.sentAt - normalized.requestedAt).toBe(12 * hours);
+      expect(normalized.requestedAt).toBeLessThanOrEqual(Date.now() + 24 * hours);
+      // com a espera, só sai o que existia no pedido, e não tudo
+      expect(clearCutoff(normalized, now)).not.toBeNull();
+    }
   });
 });
 

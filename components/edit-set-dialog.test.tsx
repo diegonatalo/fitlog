@@ -43,3 +43,17 @@ describe("EditSetDialog: exercício por tempo", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Use no máximo 180 min.");
   });
 });
+
+describe("EditSetDialog: a série mudou em outro aparelho com o diálogo aberto", () => {
+  it("salvar leva só o campo mexido, e o resto fica como o outro deixou", async () => {
+    const onSave = vi.fn();
+    const bench: WorkoutSet = { id: "b", exerciseId: "ex-supino-reto", loadType: "weight", load: 60, reps: 10, createdAt: 1 };
+    const { rerender } = render(<EditSetDialog set={bench} onClose={() => {}} onSave={onSave} />);
+    rerender(<EditSetDialog set={{ ...bench, load: 65, note: "leve" }} onClose={() => {}} onSave={onSave} />);
+    const reps = screen.getByLabelText("Repetições");
+    await userEvent.clear(reps);
+    await userEvent.type(reps, "8");
+    await userEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(onSave).toHaveBeenCalledWith({ load: 65, reps: 8, note: "leve" });
+  });
+});

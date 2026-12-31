@@ -6,6 +6,7 @@ import { AccountContext, StoreContext, type Account } from "@/hooks/use-store";
 import type { AppData } from "@/lib/schema";
 import * as actions from "@/lib/data/actions";
 import { useAppData } from "@/hooks/use-app-data";
+import { useDataRefresh } from "@/hooks/use-data-refresh";
 import { usePendingStorage } from "@/hooks/use-pending-storage";
 import type { PendingOp } from "@/lib/pending-saves";
 
@@ -15,8 +16,8 @@ const persistenceFor = (owner: string): Persistence => ({
   deleteSet: (id) => actions.deleteSet(owner, id),
   saveWorkout: (workout, before) => actions.saveWorkout(owner, workout, before),
   deleteWorkout: (id) => actions.deleteWorkout(owner, id),
-  saveSession: (session, before) => actions.saveSession(owner, session, before),
-  deleteSession: (id) => actions.deleteSession(owner, id),
+  saveSession: (session, before, setIds) => actions.saveSession(owner, session, before, setIds),
+  deleteSession: (id, seen) => actions.deleteSession(owner, id, seen),
   saveCardioSession: (session) => actions.saveCardioSession(owner, session),
   deleteCardioSession: (id) => actions.deleteCardioSession(owner, id),
   saveSchedule: (schedule, before) => actions.saveSchedule(owner, schedule, before),
@@ -46,10 +47,10 @@ type Props = {
 export const StoreProvider = ({ initialData, account: initialAccount, children }: Props) => {
   // congelada junto com o store, que também só lê os dados iniciais uma vez
   const [account] = useState(initialAccount);
-  const { data, onSaved } = useAppData(account.id, initialData);
-  if (!data) return null;
+  const { opening, onSaved } = useAppData(account.id, initialData);
+  if (!opening) return null;
   return (
-    <LoadedStore data={data} account={account} onSaved={onSaved}>
+    <LoadedStore {...opening} account={account} onSaved={onSaved}>
       {children}
     </LoadedStore>
   );
@@ -57,15 +58,17 @@ export const StoreProvider = ({ initialData, account: initialAccount, children }
 
 type LoadedStoreProps = {
   data: AppData;
+  fromCopy: boolean;
   account: Account;
   onSaved: (op: PendingOp) => Promise<void>;
   children: ReactNode;
 };
 
-const LoadedStore = ({ data, account, onSaved, children }: LoadedStoreProps) => {
+const LoadedStore = ({ data, fromCopy, account, onSaved, children }: LoadedStoreProps) => {
   const [persistence] = useState(() => persistenceFor(account.id));
   const pendingStorage = usePendingStorage(account.id);
   const store = useWorkoutStore(data, persistence, pendingStorage, onSaved);
+  useDataRefresh(account.id, store, fromCopy);
   // um treino que só existe na fila ainda não está nos dados: a tela dele voltaria ao início
   if (!store.restored) return null;
   return (

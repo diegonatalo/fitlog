@@ -1,4 +1,5 @@
 import { clearOlder, revokeOlder } from "@/lib/clear-request";
+import type { SeenSession } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { removeWorkoutFromSchedule } from "@/lib/schedule";
 import type { CardioProfile, CardioSession, Schedule, Workout, WorkoutSession, WorkoutSet } from "@/types";
@@ -13,8 +14,13 @@ export type PendingOp =
   | { method: "deleteSet"; args: [string] }
   | { method: "saveWorkout"; args: [Workout] | [Workout, Workout] }
   | { method: "deleteWorkout"; args: [string] }
-  | { method: "saveSession"; args: [WorkoutSession] | [WorkoutSession, WorkoutSession] }
-  | { method: "deleteSession"; args: [string] }
+  /** O término leva também os ids das séries da sessão (sem eles nas filas das versões antigas). */
+  | {
+      method: "saveSession";
+      args: [WorkoutSession] | [WorkoutSession, WorkoutSession] | [WorkoutSession, WorkoutSession, string[]];
+    }
+  /** Com a sessão como a tela a via (sem ela nas filas das versões antigas). */
+  | { method: "deleteSession"; args: [string] | [string, SeenSession] }
   | { method: "saveCardioSession"; args: [CardioSession] }
   | { method: "deleteCardioSession"; args: [string] }
   | { method: "saveSchedule"; args: [Schedule, Schedule] }
@@ -41,7 +47,7 @@ const VALID: Record<PendingOp["method"], (args: unknown[]) => boolean> = {
   deleteSet: (a) => isId(a[0]),
   saveWorkout: (a) => hasId(a[0]),
   deleteWorkout: (a) => isId(a[0]),
-  saveSession: (a) => hasId(a[0]),
+  saveSession: (a) => hasId(a[0]) && (a[2] == null || Array.isArray(a[2])),
   deleteSession: (a) => isId(a[0]),
   saveCardioSession: (a) => hasId(a[0]),
   deleteCardioSession: (a) => isId(a[0]),
@@ -72,6 +78,12 @@ export const readPending = (stored: unknown, owner: string): PendingOp[] => {
 const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list];
 
+/** Devolve à sessão as séries dela que ficaram sem sessão, como faz o servidor (`saveSession`). */
+const linkSets = (sets: WorkoutSet[], sessionId: string, ids: string[]): WorkoutSet[] => {
+  const own = new Set(ids);
+  return sets.map((s) => (!s.sessionId && own.has(s.id) ? { ...s, sessionId } : s));
+};
+
 /** Os dados do servidor com as mudanças ainda não salvas por cima, na ordem em que aconteceram. */
 export const applyPending = (data: AppData, ops: PendingOp[]): AppData =>
   ops.reduce<AppData>((d, op) => {
@@ -89,7 +101,11 @@ export const applyPending = (data: AppData, ops: PendingOp[]): AppData =>
           schedule: removeWorkoutFromSchedule(d.schedule, op.args[0]),
         };
       case "saveSession":
-        return { ...d, sessions: upsert(d.sessions, op.args[0]) };
+        return {
+          ...d,
+          sessions: upsert(d.sessions, op.args[0]),
+          sets: linkSets(d.sets, op.args[0].id, op.args[2] ?? []),
+        };
       case "deleteSession":
         return {
           ...d,
@@ -114,3 +130,37 @@ export const applyPending = (data: AppData, ops: PendingOp[]): AppData =>
         return clearOlder(d, op.args[0] ?? Infinity, op.args[1] ?? d.schedule);
     }
   }, data);
+
+const isFinish = (op: PendingOp, id: string) =>
+  op.method === "saveSession" &&
+  op.args[0].id === id &&
+  op.args[0].finishedAt !== null &&
+  op.args[1]?.finishedAt === null;
+
+/**
+ * As sessões recusadas ao começar (já havia outra em andamento) que terminaram antes de a
+ * recusa chegar: um treino feito inteiro sem sinal. Quem decide é o término, ainda na fila,
+ * que cria a sessão já terminada (lib/merge.ts); até lá, a recusa não vale.
+ */
+export const createRefusedSessions = () => {
+  const waiting = new Set<string>();
+  return {
+    /** Se a recusa desta mudança espera o término da sessão. `queued` é a fila, com ela na frente. */
+    waitsForEnd(op: PendingOp, queued: PendingOp[]): boolean {
+      if (op.method !== "saveSession") return false;
+      const [{ id }, before] = op.args;
+      if (before && !waiting.has(id)) return false;
+      if (!queued.slice(1).some((later) => isFinish(later, id))) return false;
+      waiting.add(id);
+      return true;
+    },
+    /** Se a sessão desta mudança, já respondida, nunca chegou a ser salva. */
+    neverSaved(op: PendingOp): boolean {
+      if (op.method !== "saveSession") return false;
+      const [{ id }, before] = op.args;
+      const refused = waiting.has(id);
+      if (isFinish(op, id)) waiting.delete(id);
+      return !before || refused;
+    },
+  };
+};

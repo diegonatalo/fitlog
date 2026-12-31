@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountContext } from "@/hooks/use-store";
-import { APP_CACHE_NAME, WORKOUT_DRAFT_KEY } from "@/lib/storage";
+import { AccountContext, StoreContext } from "@/hooks/use-store";
+import type { Store } from "@/hooks/use-workout-store";
+import { APP_CACHE_NAME, PENDING_SAVES_KEY, WORKOUT_DRAFT_KEY } from "@/lib/storage";
 
 const authClient = vi.hoisted(() => ({
   signOut: vi.fn(),
@@ -18,12 +19,18 @@ import { AccountSection } from "./account-section";
 const assign = vi.fn();
 const reload = vi.fn();
 
-const setup = () =>
+/** `left`: quantas mudanças continuam sem salvar depois de tentar enviar. */
+const setup = (left = 0) => {
+  const store = { saving: left > 0, savePending: vi.fn(async () => left), dropPending: vi.fn() };
   render(
     <AccountContext value={{ id: "ana", name: "Ana", email: "ana@exemplo.com" }}>
-      <AccountSection />
+      <StoreContext value={store as unknown as Store}>
+        <AccountSection />
+      </StoreContext>
     </AccountContext>,
   );
+  return store;
+};
 
 beforeEach(() => {
   vi.stubGlobal("location", { origin: "http://localhost:3000", assign, reload });
@@ -73,6 +80,55 @@ describe("AccountSection", () => {
     expect(authClient.signOut).toHaveBeenCalled();
     expect(sessionStorage.getItem(WORKOUT_DRAFT_KEY)).toBeNull();
     expect(assign).toHaveBeenCalledWith(new URL("http://localhost:3000/"));
+  });
+
+  it("com mudanças que não deu para salvar, sair pede confirmação e diz quantas se perdem", async () => {
+    authClient.signOut.mockResolvedValue({ error: null });
+    const store = setup(3);
+    const leave = screen.getByRole("button", { name: "Sair" });
+    await userEvent.click(leave);
+    const dialog = await screen.findByRole("alertdialog", { name: "Sair sem salvar?" });
+    expect(dialog).toHaveTextContent("3 mudanças ainda não foram salvas");
+    expect(authClient.signOut).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Continuar na conta" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(leave).toHaveFocus();
+    expect(store.dropPending).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+
+    await userEvent.click(leave);
+    await userEvent.click(await screen.findByRole("button", { name: "Sair e perder" }));
+    expect(authClient.signOut).toHaveBeenCalledOnce();
+    expect(store.dropPending).toHaveBeenCalledOnce();
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+  });
+
+  it("sair de todos os aparelhos também espera, e conta o que outra aba da conta guardou", async () => {
+    const stored = { owner: "ana", ops: [{ method: "deleteSet", args: ["s1"] }] };
+    localStorage.setItem(`${PENDING_SAVES_KEY}:outra-aba`, JSON.stringify(stored));
+    authClient.revokeOtherSessions.mockResolvedValue({ error: null });
+    authClient.signOut.mockResolvedValue({ error: null });
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "Sair de todos os aparelhos" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("1 mudança ainda não foi salva");
+    expect(authClient.revokeOtherSessions).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Sair e perder" }));
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(authClient.revokeOtherSessions).toHaveBeenCalledOnce();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("enquanto envia o que falta, avisa que está salvando", async () => {
+    authClient.signOut.mockResolvedValue({ error: null });
+    const store = setup(1);
+    let sent: (left: number) => void = () => {};
+    store.savePending.mockReturnValueOnce(new Promise((resolve) => (sent = resolve)));
+    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Salvando suas últimas mudanças");
+    sent(0);
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("se sair falhar, avisa e fica na tela", async () => {

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/cn";
 
@@ -14,6 +14,8 @@ type ConfirmDialogProps = {
   confirmDisabled?: boolean;
   /** `false` quando confirmar não apaga nada: o botão fica na cor principal, não na de perigo. */
   destructive?: boolean;
+  /** Começa no botão de cancelar mesmo com botões em `children`, que viriam antes. */
+  focusCancel?: boolean;
 };
 
 export const ConfirmDialog = ({
@@ -26,7 +28,9 @@ export const ConfirmDialog = ({
   children,
   confirmDisabled = false,
   destructive = true,
+  focusCancel = false,
 }: ConfirmDialogProps) => {
+  const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, onCancel);
 
@@ -40,6 +44,7 @@ export const ConfirmDialog = ({
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
+        aria-describedby={descriptionId}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm rounded-[30px] border border-border bg-card p-6 shadow-2xl"
       >
@@ -50,7 +55,7 @@ export const ConfirmDialog = ({
           }}
         >
           <h2 className="text-2xl leading-tight font-extrabold text-balance font-stretch-semi-expanded">{title}</h2>
-          <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground text-pretty">
+          <p id={descriptionId} className="mt-2 text-[15px] leading-relaxed text-muted-foreground text-pretty">
             {description}
           </p>
           {children && <div className="mt-4">{children}</div>}
@@ -58,6 +63,7 @@ export const ConfirmDialog = ({
             <button
               type="button"
               onClick={onCancel}
+              data-initial-focus={focusCancel || undefined}
               className="h-13 flex-1 rounded-2xl border border-input font-bold text-foreground hover:bg-muted"
             >
               {cancelLabel}

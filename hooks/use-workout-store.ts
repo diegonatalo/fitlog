@@ -11,11 +11,11 @@ import type {
   WorkoutSet,
 } from "@/types";
 import { clearAppCache } from "@/hooks/use-app-cache";
-import type { SaveResult } from "@/lib/merge";
+import type { SaveResult, SeenSession } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { uid } from "@/lib/storage";
 import { clampRest } from "@/lib/rest";
-import { applyPending, type PendingOp } from "@/lib/pending-saves";
+import { applyPending, createRefusedSessions, type PendingOp } from "@/lib/pending-saves";
 import { createSaveQueue, type SaveQueueState } from "@/lib/save-queue";
 import {
   clearDay,
@@ -38,8 +38,10 @@ export type Persistence = {
   deleteSet: (id: string) => Saving;
   saveWorkout: (workout: Workout, before?: Workout) => Saving;
   deleteWorkout: (id: string) => Saving;
-  saveSession: (session: WorkoutSession, before?: WorkoutSession) => Saving;
-  deleteSession: (id: string) => Saving;
+  /** Ending a session also sends the ids of its sets: one refused at the start only gets in now. */
+  saveSession: (session: WorkoutSession, before?: WorkoutSession, setIds?: string[]) => Saving;
+  /** With the session as the screen showed it: one that changed on another device is kept. */
+  deleteSession: (id: string, seen?: SeenSession) => Saving;
   saveCardioSession: (session: CardioSession) => Saving;
   deleteCardioSession: (id: string) => Saving;
   saveSchedule: (schedule: Schedule, before: Schedule) => Saving;
@@ -65,7 +67,8 @@ export type Persistence = {
  * `syncInvalid` when the server refused a change. `sessionRefused` turns on when
  * a session started here was refused because another device already has one open:
  * it leaves the screen, and its sets stay without a session, as on the server. A refused
- * reopening shows the session finished again, with `syncConflict`.
+ * reopening shows the session finished again, with `syncConflict`. `sessionKept` turns on when
+ * a session was not deleted because it had changed on another device.
  */
 /**
  * Where the changes not saved yet are kept between visits (the browser, in the app):
@@ -86,9 +89,20 @@ export type PendingStorage = {
 /** How long the session note waits for the next key before it is saved. */
 export const NOTE_DELAY_MS = 1_000;
 
+/** How long leaving the account waits for the changes not saved yet. */
+export const SAVE_PENDING_MS = 8_000;
+
 /** Calls the Server Action of one queued change. */
 const run = (persist: Persistence, op: PendingOp): Saving =>
   (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
+
+type WorkoutFields = Pick<Workout, "name" | "exerciseIds">;
+
+/** Counts the changes made here, to tell whether data read from the server is already old. */
+const createCounter = () => {
+  let count = 0;
+  return { add: () => void (count += 1), read: () => count };
+};
 
 /** Changes that erase data the kept /app screens (public/sw.js) may still show. */
 const erasesData = (op: PendingOp) => op.method === "clearAllData" || op.method === "revokeHealthConsent";
@@ -121,10 +135,20 @@ export function useWorkoutStore(
     invalid: false,
   });
   const [sessionRefused, setSessionRefused] = useState(false);
+  const [sessionKept, setSessionKept] = useState(false);
+  const [clearStatus, setClearStatus] = useState<"waiting" | "done" | null>(null);
+  const [outdated, setOutdated] = useState(0);
+  const [changes] = useState(createCounter);
   const [restored, setRestored] = useState(!storage);
+  const [refusedSessions] = useState(createRefusedSessions);
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, {
-      onQueueChange: (ops) => storage?.save(ops),
+      onQueueChange: (ops) => {
+        changes.add();
+        const clearing = ops.some((op) => op.method === "clearAllData");
+        setClearStatus((prev) => (clearing ? "waiting" : prev === "waiting" ? null : prev));
+        storage?.save(ops);
+      },
       // without a connection the erasing waits, but the kept screens go now
       onWaiting: (ops) => {
         if (ops.some(erasesData)) void clearAppCache();
@@ -132,9 +156,12 @@ export function useWorkoutStore(
       onResult: (op, result) => {
         // also after a wait: a screen opened meanwhile was kept with the old data
         if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
-        if (result !== "conflict" || op.method !== "saveSession") return;
+        if (op.method === "clearAllData" && (!result || result === "saved")) setClearStatus("done");
+        if (op.method !== "saveSession") return;
+        const neverSaved = refusedSessions.neverSaved(op);
+        if (result !== "conflict") return;
         const [{ id, finishedAt }, before] = op.args;
-        if (before) {
+        if (before && !neverSaved) {
           // a refused reopening (another session is open elsewhere): it is still finished, as on the server
           if (finishedAt !== null || before.finishedAt === null) return;
           const { finishedAt: end, reopenedAt } = before;
@@ -153,10 +180,18 @@ export function useWorkoutStore(
   const send = useCallback(
     async (op: PendingOp) => {
       const result = await run(persist, op);
+      // not a refusal yet: nothing to warn about, and nothing leaves the screen
+      if (result === "conflict" && refusedSessions.waitsForEnd(op, queue.items())) return;
+      if (op.method === "deleteSession") {
+        const kept = result === "conflict";
+        setSessionKept(kept);
+        // nothing typed here was lost: the screen only has to show the session as it is
+        if (kept) return void setOutdated((n) => n + 1);
+      }
       if (onSaved && !erasesData(op) && (!result || result === "saved")) await onSaved(op);
       return result;
     },
-    [persist, onSaved],
+    [persist, onSaved, queue, refusedSessions],
   );
 
   // Changes left by a tab that is gone go on top of what is on screen, and are sent again.
@@ -215,6 +250,16 @@ export function useWorkoutStore(
     const waiting = takeNote();
     if (waiting) sync({ method: "saveSession", args: [waiting.next, waiting.before] });
   }, [takeNote, sync]);
+
+  /** Sends everything now, for a while at most, and tells how many changes are still not saved. */
+  const savePending = useCallback(async () => {
+    flushNote();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise((resolve) => (timer = setTimeout(resolve, SAVE_PENDING_MS)));
+    await Promise.race([queue.flush(), limit]);
+    clearTimeout(timer);
+    return queue.items().length;
+  }, [flushNote, queue]);
 
   useEffect(() => {
     const onHide = () => {
@@ -317,8 +362,9 @@ export function useWorkoutStore(
     [sync],
   );
 
+  /** `shown` is the workout as the form showed it, which may be older than the one here now. */
   const updateWorkout = useCallback(
-    (id: string, patch: Partial<Pick<Workout, "name" | "exerciseIds">>) => {
+    (id: string, patch: Partial<WorkoutFields>, shown?: WorkoutFields) => {
       const current = workouts.find((w) => w.id === id);
       if (!current) return;
       const next: Workout = {
@@ -327,7 +373,7 @@ export function useWorkoutStore(
         name: (patch.name ?? current.name).trim() || current.name,
       };
       setWorkouts((prev) => prev.map((w) => (w.id === id ? next : w)));
-      sync({ method: "saveWorkout", args: [next, current] });
+      sync({ method: "saveWorkout", args: [next, { ...current, ...shown }] });
     },
     [workouts, sync],
   );
@@ -387,9 +433,11 @@ export function useWorkoutStore(
       flushNote();
       const next: WorkoutSession = { ...current, ...change(current) };
       setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
-      sync({ method: "saveSession", args: [next, current] });
+      if (current.finishedAt !== null) return sync({ method: "saveSession", args: [next, current] });
+      const setIds = sets.filter((s) => s.sessionId === id).map((s) => s.id);
+      sync({ method: "saveSession", args: [next, current, setIds] });
     },
-    [sessions, flushNote, sync],
+    [sessions, sets, flushNote, sync],
   );
 
   /** Ends the session now, or at `at` (correcting the time). With a clock that went back, the end is the start. */
@@ -429,11 +477,15 @@ export function useWorkoutStore(
     (id: string) => {
       // the note of a session being deleted has nowhere to go
       if (waitingNote.current?.next.id === id) takeNote();
+      const seen: SeenSession = {
+        finished: sessions.some((s) => s.id === id && s.finishedAt !== null),
+        setIds: sets.filter((s) => s.sessionId === id).map((s) => s.id),
+      };
       setSessions((prev) => prev.filter((s) => s.id !== id));
       setSets((prev) => prev.filter((s) => s.sessionId !== id));
-      sync({ method: "deleteSession", args: [id] });
+      sync({ method: "deleteSession", args: [id, seen] });
     },
-    [sync, takeNote],
+    [sessions, sets, sync, takeNote],
   );
 
   /* ---------- Cardio ---------- */
@@ -498,6 +550,28 @@ export function useWorkoutStore(
     setSchedule({ days: [], rules: [] });
     sync({ method: "clearAllData", args: [Date.now(), schedule] });
   }, [schedule, sync, takeNote]);
+
+  /* ---------- Refresh ---------- */
+  const refused = syncState.conflict || syncState.expired || syncState.full || syncState.invalid;
+  /** With everything saved, the server has all that was done here; after a refusal, the screen still has what was not saved. */
+  const canReplaceData = restored && syncState.pending === 0 && !noteWaiting && !refused;
+
+  /** Shows the data just read from the server; `false` if something changed here since `since`. */
+  const replaceData = useCallback(
+    (data: AppData, since: number) => {
+      if (changes.read() !== since || waitingNote.current) return false;
+      setSets(data.sets);
+      setWorkouts(data.workouts);
+      setSessions(data.sessions);
+      setCardioSessions(data.cardioSessions);
+      setCardioProfile(data.cardioProfile);
+      setHealthConsentAt(data.healthConsentAt);
+      setSchedule(data.schedule);
+      setRestSecondsState(data.restSeconds);
+      return true;
+    },
+    [changes],
+  );
 
   /* ---------- Derived ---------- */
   const setsByExercise = useMemo(() => {
@@ -565,6 +639,8 @@ export function useWorkoutStore(
     updateSession,
     removeSession,
     clearAll,
+    /** "waiting" until the server erases everything, "done" after it; null if not asked or refused */
+    clearStatus,
     /** true while the change at the head of the queue was not saved and waits for a retry */
     syncError: syncState.failure !== null,
     /** why it waits: no connection, too many saves, or this browser left the account */
@@ -575,16 +651,26 @@ export function useWorkoutStore(
     syncInvalid: syncState.invalid,
     /** true when a session started here was refused (another device has one open) */
     sessionRefused,
+    /** true when a session was not deleted, because it had changed on another device */
+    sessionKept,
     /** true when another device changed what this screen tried to save */
     syncConflict: syncState.conflict,
     /** true when a new record reached the server too late (STALE_CREATE_MS) and was refused */
     syncExpired: syncState.expired,
     /** true when the account reached its record limit and a new record was not saved */
     syncFull: syncState.full,
+    /** grows when the server shows that this screen is behind (use-data-refresh.ts) */
+    outdated,
+    canReplaceData,
+    replaceData,
+    changeCount: changes.read,
     /** false until the changes left by a previous visit are on top of the data */
     restored,
     /** true while a change is still on its way to the server (or waiting to retry) */
     saving: syncState.pending > 0 || noteWaiting,
+    savePending,
+    /** forgets the changes not saved: the person left the account */
+    dropPending: queue.clear,
     /** retries the queue now ("Tentar de novo") */
     retrySync: queue.retryNow,
     /** drops the change that keeps failing and goes on with the rest */
