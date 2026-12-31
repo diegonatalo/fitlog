@@ -284,8 +284,19 @@ export const normalizeRepeatRule = (v: unknown) => parsed(repeatRuleSchema, v);
 
 export const normalizeSchedule = (v: unknown): Schedule => parsed(scheduleSchema, v) ?? { days: [], rules: [] };
 
-const eraseRequestSchema = z.object({ requestedAt: instantSchema, sentAt: instantSchema });
-const clearRequestSchema = eraseRequestSchema.extend({ schedule: scheduleSchema }).transform((v): ClearRequest => v);
+/**
+ * As duas horas do pedido, trazidas para a faixa de `instantSchema` sem mudar a espera entre
+ * elas: um relógio dias adiantado, limitado nas duas, daria um pedido sem espera, que apaga tudo.
+ */
+const withSameWait = <T extends EraseRequest>(request: T): T => {
+  const requestedAt = instantSchema.parse(request.requestedAt);
+  return { ...request, requestedAt, sentAt: requestedAt + (request.sentAt - request.requestedAt) };
+};
+const eraseTimes = z.object({ requestedAt: z.number(), sentAt: z.number() });
+const eraseRequestSchema = eraseTimes.transform((v): EraseRequest => withSameWait(v));
+const clearRequestSchema = eraseTimes
+  .extend({ schedule: scheduleSchema })
+  .transform((v): ClearRequest => withSameWait(v));
 
 export const normalizeEraseRequest = (v: unknown): EraseRequest | null => parsed(eraseRequestSchema, v);
 export const normalizeClearRequest = (v: unknown) => parsed(clearRequestSchema, v);
