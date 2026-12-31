@@ -119,6 +119,43 @@ test("um treino começado já sem sinal também continua depois de recarregar", 
   });
 });
 
+test("um treino inteiro sem sinal entra no histórico mesmo com outro em andamento em outro aparelho", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const email = await signUpByApi(page.request, baseURL!);
+  await keepHome(page);
+  await createWorkout(page, "Treino sem sinal", ["Supino reto"]);
+  await page.reload();
+  await expect(title(page, "Treino sem sinal")).toBeVisible();
+
+  await context.setOffline(true);
+  // enquanto isso, outro aparelho começou um treino
+  await withDatabase((db) =>
+    db.query(
+      `insert into workout_sessions (user_id, id, name, started_at)
+       select id, 'outro-aparelho', 'Treino do outro', now() from "user" where email = $1`,
+      [email],
+    ),
+  );
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  const id = page.url().split("/").pop();
+  await logSet(page, "40", "12");
+  await expect(setButtons(page)).toHaveCount(1);
+  await page.getByRole("main").getByRole("button", { name: "Finalizar treino" }).click();
+  await expect(page).toHaveURL(new RegExp(`/historico/${id}$`));
+
+  await context.setOffline(false);
+  await saved(page);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  const { sessions, sets } = await onServer(email);
+  expect(sessions).toHaveLength(2);
+  expect(sessions).toContainEqual({ id, name: "Treino sem sinal", finished: true });
+  expect(sets).toEqual([{ load: 40, reps: 12, session_id: id }]);
+});
+
 test("depois de apagar todos os dados, o que é salvo no app não traz a cópia de volta", async ({ page }) => {
   await keepHome(page);
   await createWorkout(page, "Treino apagado", ["Supino reto"]);

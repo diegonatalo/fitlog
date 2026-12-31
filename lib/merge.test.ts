@@ -80,6 +80,13 @@ describe("mergeSession", () => {
     expect(mergeSession(finished, { ...finished, note: "bom" }, reopened)).toEqual({ ...reopened, note: "bom" });
   });
 
+  it("terminar uma sessão que nunca foi salva a cria terminada, e o resto não a cria", () => {
+    expect(mergeSession(session, finished, undefined)).toEqual(finished);
+    expect(mergeSession(session, { ...session, note: "bom" }, undefined)).toBeNull();
+    expect(mergeSession(finished, { ...finished, note: "bom" }, undefined)).toBeNull();
+    expect(mergeSession(finished, reopened, undefined)).toBeNull();
+  });
+
   it("corrigir o término vale, e correções diferentes nos dois são conflito", () => {
     expect(mergeSession(finished, { ...finished, finishedAt: 40 }, finished)?.finishedAt).toBe(40);
     expect(mergeSession(finished, { ...finished, finishedAt: 40 }, { ...finished, finishedAt: 45 })).toBeNull();

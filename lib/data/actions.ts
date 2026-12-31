@@ -33,6 +33,7 @@ import {
   normalizeSeenSession,
   normalizeSession,
   normalizeSet,
+  normalizeSetIds,
   normalizeWorkout,
 } from "@/lib/schema";
 import { hasHealthConsent } from "@/lib/health-consent";
@@ -280,10 +281,17 @@ async function hasActiveSession(tx: Tx, userId: string) {
   return open.length > 0;
 }
 
-export async function saveSession(owner: unknown, input: unknown, before?: unknown): Promise<SaveResult> {
+/** `sets` são os ids das séries da sessão, mandados no término. */
+export async function saveSession(
+  owner: unknown,
+  input: unknown,
+  before?: unknown,
+  sets?: unknown,
+): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
     const next = valid(normalizeSession(input));
     const base = previous(before, normalizeSession);
+    const setIds = previous(sets, normalizeSetIds) ?? [];
     return withAccountLock(userId, async (tx) => {
       const [saved] = await tx
         .select()
@@ -307,6 +315,14 @@ export async function saveSession(owner: unknown, input: unknown, before?: unkno
         .insert(workoutSessions)
         .values(row)
         .onConflictDoUpdate({ target: [workoutSessions.userId, workoutSessions.id], set: row });
+      // recusada ao começar, a sessão só entra agora, terminada: as séries dela, salvas sem
+      // sessão, voltam para ela
+      if (!saved && setIds.length > 0) {
+        await tx
+          .update(workoutSets)
+          .set({ sessionId: next.id })
+          .where(and(eq(workoutSets.userId, userId), inArray(workoutSets.id, setIds), isNull(workoutSets.sessionId)));
+      }
       return "saved";
     });
   });

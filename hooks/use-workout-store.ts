@@ -15,7 +15,7 @@ import type { SaveResult, SeenSession } from "@/lib/merge";
 import type { AppData } from "@/lib/schema";
 import { uid } from "@/lib/storage";
 import { clampRest } from "@/lib/rest";
-import { applyPending, type PendingOp } from "@/lib/pending-saves";
+import { applyPending, createRefusedSessions, type PendingOp } from "@/lib/pending-saves";
 import { createSaveQueue, type SaveQueueState } from "@/lib/save-queue";
 import {
   clearDay,
@@ -38,7 +38,8 @@ export type Persistence = {
   deleteSet: (id: string) => Saving;
   saveWorkout: (workout: Workout, before?: Workout) => Saving;
   deleteWorkout: (id: string) => Saving;
-  saveSession: (session: WorkoutSession, before?: WorkoutSession) => Saving;
+  /** Ending a session also sends the ids of its sets: one refused at the start only gets in now. */
+  saveSession: (session: WorkoutSession, before?: WorkoutSession, setIds?: string[]) => Saving;
   /** With the session as the screen showed it: one that changed on another device is kept. */
   deleteSession: (id: string, seen?: SeenSession) => Saving;
   saveCardioSession: (session: CardioSession) => Saving;
@@ -125,6 +126,7 @@ export function useWorkoutStore(
   const [sessionRefused, setSessionRefused] = useState(false);
   const [sessionKept, setSessionKept] = useState(false);
   const [restored, setRestored] = useState(!storage);
+  const [refusedSessions] = useState(createRefusedSessions);
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, {
       onQueueChange: (ops) => storage?.save(ops),
@@ -136,9 +138,11 @@ export function useWorkoutStore(
         // also after a wait: a screen opened meanwhile was kept with the old data
         if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
         if (result === "conflict" && op.method === "deleteSession") setSessionKept(true);
-        if (result !== "conflict" || op.method !== "saveSession") return;
+        if (op.method !== "saveSession") return;
+        const neverSaved = refusedSessions.neverSaved(op);
+        if (result !== "conflict") return;
         const [{ id, finishedAt }, before] = op.args;
-        if (before) {
+        if (before && !neverSaved) {
           // a refused reopening (another session is open elsewhere): it is still finished, as on the server
           if (finishedAt !== null || before.finishedAt === null) return;
           const { finishedAt: end, reopenedAt } = before;
@@ -157,10 +161,12 @@ export function useWorkoutStore(
   const send = useCallback(
     async (op: PendingOp) => {
       const result = await run(persist, op);
+      // not a refusal yet: nothing to warn about, and nothing leaves the screen
+      if (result === "conflict" && refusedSessions.waitsForEnd(op, queue.items())) return;
       if (onSaved && !erasesData(op) && (!result || result === "saved")) await onSaved(op);
       return result;
     },
-    [persist, onSaved],
+    [persist, onSaved, queue, refusedSessions],
   );
 
   // Changes left by a tab that is gone go on top of what is on screen, and are sent again.
@@ -391,9 +397,11 @@ export function useWorkoutStore(
       flushNote();
       const next: WorkoutSession = { ...current, ...change(current) };
       setSessions((prev) => prev.map((s) => (s.id === id ? next : s)));
-      sync({ method: "saveSession", args: [next, current] });
+      if (current.finishedAt !== null) return sync({ method: "saveSession", args: [next, current] });
+      const setIds = sets.filter((s) => s.sessionId === id).map((s) => s.id);
+      sync({ method: "saveSession", args: [next, current, setIds] });
     },
-    [sessions, flushNote, sync],
+    [sessions, sets, flushNote, sync],
   );
 
   /** Ends the session now, or at `at` (correcting the time). With a clock that went back, the end is the start. */

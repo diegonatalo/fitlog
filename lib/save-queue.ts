@@ -160,6 +160,8 @@ export const createSaveQueue = <T = undefined>(
       else void drain();
     },
     retryNow,
+    /** O que ainda falta salvar, com a que está indo na frente. */
+    items,
     /**
      * Descarta a primeira da fila, que não sai do lugar (só quando `stuck`), e segue com as
      * outras. Conta como recusa (`invalid`): a tela só volta ao que está salvo ao recarregar.

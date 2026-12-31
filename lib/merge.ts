@@ -37,14 +37,19 @@ export const mergeWorkout = (base: Workout | undefined, next: Workout, current: 
  * Finishing what the other device already finished keeps the first time, and reopening what it
  * already reopened keeps its reopening. An end recorded before a reopening this screen had not
  * seen (it waited in a queue without signal) does not finish the workout again: it is a conflict.
+ *
+ * Finishing a session that was never saved creates it already finished: it was refused while in
+ * progress because another device had one open, and a finished one breaks no rule. The caller
+ * refuses the ids of deleted sessions, as for any new record.
  */
 export const mergeSession = (
   base: WorkoutSession | undefined,
   next: WorkoutSession,
   current: WorkoutSession | undefined,
 ): WorkoutSession | null => {
+  const finishing = base?.finishedAt === null && next.finishedAt !== null;
+  if (finishing && !current) return next;
   if (!base || !current) return mergeRecord(base, next, current);
-  const finishing = base.finishedAt === null && next.finishedAt !== null;
   const reopening = base.finishedAt !== null && next.finishedAt === null;
   if (finishing && current.finishedAt !== null) {
     return mergeRecord(base, { ...next, finishedAt: current.finishedAt }, current);

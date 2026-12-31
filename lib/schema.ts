@@ -270,6 +270,8 @@ export const normalizeWorkout = (v: unknown) => parsed(workoutSchema, v);
 
 export const normalizeSession = (v: unknown) => parsed(sessionSchema, v);
 
+export const normalizeSetIds = (v: unknown) => parsed(setIdsSchema, v);
+
 export const normalizeSeenSession = (v: unknown) => parsed(seenSessionSchema, v);
 
 export const normalizeCardioSession = (v: unknown) => parsed(cardioSessionSchema, v);
