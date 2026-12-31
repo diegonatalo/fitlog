@@ -148,6 +148,15 @@ describe("useWorkoutStore: treinos", () => {
     );
   });
 
+  it("o que o formulário mostrava é a base da mudança, mesmo com o treino já atualizado aqui", async () => {
+    const workout = { id: "w", name: "Peito", exerciseIds: ["a", "b"], createdAt: 1 };
+    const { store, persist } = setup({ workouts: [workout] });
+    const shown = { name: "Peito", exerciseIds: ["a"] };
+    act(() => store.current.updateWorkout("w", { name: "Push", exerciseIds: ["a"] }, shown));
+    await flush();
+    expect(persist.saveWorkout).toHaveBeenCalledWith({ ...workout, name: "Push", exerciseIds: ["a"] }, { ...workout, ...shown });
+  });
+
   it("remover o treino tira ele da agenda sem mandar a agenda da tela por cima da salva", async () => {
     const { store, persist } = setup();
     act(() => {

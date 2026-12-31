@@ -76,6 +76,8 @@ export const SessionScreen = () => {
     exercises.find((ex) => setsOf(ex.id).length === 0) ??
     // no treino livre todos já têm série: continua no último
     (free ? exercises[exercises.length - 1] : exercises[0]);
+  // uma série que chega de outro aparelho não troca o exercício aberto, com a carga já digitada
+  if (active && chosenId === null) setChosenId(active.id);
   const totalSets = sessionSets.length;
   const startedExercises = exercises.filter((ex) =>
     sessionSets.some((s) => s.exerciseId === ex.id),

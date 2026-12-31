@@ -47,8 +47,16 @@ export const DayEditor = ({
     { key: "rest", plan: { type: "rest" }, name: "Descanso", sub: "Dia de recuperação" },
     { key: "none", plan: { type: "none" }, name: "Nada planejado", sub: "Deixar o dia livre" },
   ];
-  const [selected, setSelected] = useState(current ? planKey(current.plan) : "none");
+  const planned = current ? planKey(current.plan) : "none";
+  const [selected, setSelected] = useState(planned);
   const [repeat, setRepeat] = useState(repeating);
+  // o dia mudou por baixo (em outro aparelho): o que a pessoa ainda não mexeu acompanha
+  const [shown, setShown] = useState({ planned, repeating });
+  if (shown.planned !== planned || shown.repeating !== repeating) {
+    setShown({ planned, repeating });
+    if (selected === shown.planned) setSelected(planned);
+    if (repeat === shown.repeating) setRepeat(repeating);
+  }
   const titleId = useId();
   const weekday = weekdayOf(date);
   const optionProps = radioOption(

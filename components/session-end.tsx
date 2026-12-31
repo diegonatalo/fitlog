@@ -60,7 +60,7 @@ export const SessionEnd = ({ session }: { session: FinishedSession }) => {
 const FinishTimeDialog = ({ session, onClose }: { session: FinishedSession; onClose: () => void }) => {
   const store = useStore();
   const id = useId();
-  const initial = toTimeInput(session.finishedAt);
+  const [initial] = useState(() => toTimeInput(session.finishedAt));
   const [value, setValue] = useState(initial);
   const [error, setError] = useState<string | null>(null);
 

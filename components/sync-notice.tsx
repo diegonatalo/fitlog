@@ -28,7 +28,7 @@ export const SyncNotice = () => {
     : store.sessionRefused
       ? "Já havia um treino em andamento em outro aparelho, e o que você começou aqui não foi aberto. As séries registradas nele ficam no histórico de cada exercício. Recarregue para continuar o treino do outro aparelho."
       : store.sessionKept
-        ? "O treino que você quis apagar mudou em outro aparelho (terminou, foi reaberto ou ganhou séries) e por isso não foi apagado. Recarregue para ver como ele está antes de apagar de novo."
+        ? "O treino que você quis apagar mudou em outro aparelho (terminou, foi reaberto ou ganhou séries) e continua salvo, com tudo o que foi registrado nele. Confira como ele está antes de apagar de novo."
         : store.syncExpired
           ? `Uma mudança feita neste aparelho levou mais de ${STALE_CREATE_DAYS} dias para chegar ao servidor (sem internet ou com o relógio do aparelho errado) e não foi salva. Recarregue para ver o que está salvo.`
           : store.syncConflict

@@ -162,3 +162,29 @@ describe("SessionScreen: treino montado", () => {
     expect(screen.queryByRole("button", { name: "Adicionar exercício" })).toBeNull();
   });
 });
+
+describe("SessionScreen: dados relidos do servidor", () => {
+  it("uma série feita em outro aparelho não troca o exercício aberto", async () => {
+    const workout = { id: "w1", name: "Push", exerciseIds: ["ex-supino-reto", "ex-crucifixo"], createdAt: 1 };
+    const initial = data({
+      workouts: [workout],
+      sessions: [{ id: "s1", workoutId: "w1", name: "Push", startedAt: 1, finishedAt: null }],
+    });
+    const fresh = { ...initial, sets: [set("a", "ex-supino-reto", 2)] };
+    const Page = () => {
+      const store = useWorkoutStore(initial, persist);
+      return (
+        <StoreContext value={store}>
+          <SessionScreen />
+          <button onClick={() => store.replaceData(fresh, store.changeCount())}>Reler</button>
+        </StoreContext>
+      );
+    };
+    await act(async () => void render(<Page />));
+    await userEvent.type(screen.getByLabelText("Peso (kg)"), "60");
+    await userEvent.click(screen.getByRole("button", { name: "Reler" }));
+    expect(heading("Supino reto")).toBeInTheDocument();
+    expect(screen.getByLabelText("Peso (kg)")).toHaveValue(60);
+    expect(screen.getByText("1 série registrada")).toBeInTheDocument();
+  });
+});

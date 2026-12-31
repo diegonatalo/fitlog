@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearAppCache } from "@/hooks/use-app-cache";
-import { keepSaved, openAppData } from "@/hooks/use-app-data";
+import { keepFresh, keepSaved, openAppData } from "@/hooks/use-app-data";
 import type { AppData } from "@/lib/schema";
 import { APP_CACHE_NAME, KEPT_DATA_PATH, KEPT_PAGE_ATTRIBUTE } from "@/lib/storage";
 import type { WorkoutSession } from "@/types";
@@ -51,13 +51,16 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 const openFromServer = async (owner: string, data: AppData) => {
   const opened = await openAppData(owner, data);
   await settled();
-  return opened;
+  expect(opened.fromCopy).toBe(false);
+  return opened.data;
 };
 
 /** A tela é uma cópia do service worker, com os dados de quando foi guardada. */
-const openCopy = (owner: string, old: AppData) => {
+const openCopy = async (owner: string, old: AppData) => {
   document.documentElement.setAttribute(KEPT_PAGE_ATTRIBUTE, "");
-  return openAppData(owner, old);
+  const opened = await openAppData(owner, old);
+  expect(opened.fromCopy).toBe(true);
+  return opened.data;
 };
 
 describe("dados para abrir sem sinal", () => {
@@ -92,6 +95,23 @@ describe("dados para abrir sem sinal", () => {
     vi.unstubAllGlobals();
     expect(await openCopy("ana", EMPTY)).toEqual(EMPTY);
     await keepSaved("ana", { method: "saveSession", args: [session] });
+  });
+});
+
+describe("dados relidos do servidor com o app aberto", () => {
+  it("trocam os guardados da conta, e só os dela", async () => {
+    await openFromServer("ana", EMPTY);
+    await keepFresh("bia", { ...EMPTY, restSeconds: 30 });
+    expect(await openCopy("ana", EMPTY)).toEqual(EMPTY);
+    await keepFresh("ana", { ...EMPTY, sessions: [session] });
+    expect(await openCopy("ana", EMPTY)).toEqual({ ...EMPTY, sessions: [session] });
+  });
+
+  it("não trazem de volta uma cópia apagada", async () => {
+    await openFromServer("ana", EMPTY);
+    await clearAppCache();
+    await keepFresh("ana", EMPTY);
+    expect(caches.stores.size).toBe(0);
   });
 });
 

@@ -54,6 +54,21 @@ describe("CardioProfileForm: consentimento dos dados de saúde", () => {
     expect(store.saveCardioProfile).toHaveBeenLastCalledWith({ weightKg: 70, age: 30, sex: "female" });
   });
 
+  it("o perfil mudado em outro aparelho aparece, menos no campo que está sendo preenchido", async () => {
+    const { store, rerender } = setup(1);
+    const saved = { weightKg: 70, age: 30, sex: "female" as const };
+    rerender({ cardioProfile: saved });
+    const weight = screen.getByRole("spinbutton", { name: "Peso (kg)" });
+    const age = screen.getByRole("spinbutton", { name: "Idade (anos)" });
+    expect(weight).toHaveValue(70);
+    await userEvent.clear(age);
+    rerender({ cardioProfile: { ...saved, weightKg: 72, age: 31 } });
+    expect(weight).toHaveValue(72);
+    expect(age).toHaveValue(null);
+    await userEvent.type(age, "40");
+    expect(store.saveCardioProfile).toHaveBeenLastCalledWith({ ...saved, weightKg: 72, age: 40 });
+  });
+
   it("não salva a idade de um menor de 18 anos e explica a faixa", async () => {
     const { store } = setup(1);
     await userEvent.type(screen.getByRole("spinbutton", { name: "Peso (kg)" }), "60");

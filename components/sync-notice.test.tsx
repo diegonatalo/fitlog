@@ -80,7 +80,7 @@ describe("SyncNotice", () => {
   it.each([
     [{ syncFull: true }, "limite de registros"],
     [{ sessionRefused: true, syncConflict: true }, "treino em andamento em outro aparelho"],
-    [{ sessionKept: true, syncConflict: true }, "não foi apagado"],
+    [{ sessionKept: true, syncConflict: true }, "continua salvo"],
     [{ syncExpired: true }, "mais de 30 dias para chegar ao servidor"],
     [{ syncConflict: true }, "mudou em outro aparelho"],
     [{ syncInvalid: true }, "o servidor a recusou"],

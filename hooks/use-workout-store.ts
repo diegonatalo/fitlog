@@ -96,6 +96,14 @@ export const SAVE_PENDING_MS = 8_000;
 const run = (persist: Persistence, op: PendingOp): Saving =>
   (persist[op.method] as (...args: unknown[]) => Saving)(...op.args);
 
+type WorkoutFields = Pick<Workout, "name" | "exerciseIds">;
+
+/** Counts the changes made here, to tell whether data read from the server is already old. */
+const createCounter = () => {
+  let count = 0;
+  return { add: () => void (count += 1), read: () => count };
+};
+
 /** Changes that erase data the kept /app screens (public/sw.js) may still show. */
 const erasesData = (op: PendingOp) => op.method === "clearAllData" || op.method === "revokeHealthConsent";
 
@@ -128,11 +136,16 @@ export function useWorkoutStore(
   });
   const [sessionRefused, setSessionRefused] = useState(false);
   const [sessionKept, setSessionKept] = useState(false);
+  const [outdated, setOutdated] = useState(0);
+  const [changes] = useState(createCounter);
   const [restored, setRestored] = useState(!storage);
   const [refusedSessions] = useState(createRefusedSessions);
   const [queue] = useState(() =>
     createSaveQueue<PendingOp>(setSyncState, {
-      onQueueChange: (ops) => storage?.save(ops),
+      onQueueChange: (ops) => {
+        changes.add();
+        storage?.save(ops);
+      },
       // without a connection the erasing waits, but the kept screens go now
       onWaiting: (ops) => {
         if (ops.some(erasesData)) void clearAppCache();
@@ -140,7 +153,6 @@ export function useWorkoutStore(
       onResult: (op, result) => {
         // also after a wait: a screen opened meanwhile was kept with the old data
         if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
-        if (result === "conflict" && op.method === "deleteSession") setSessionKept(true);
         if (op.method !== "saveSession") return;
         const neverSaved = refusedSessions.neverSaved(op);
         if (result !== "conflict") return;
@@ -166,6 +178,12 @@ export function useWorkoutStore(
       const result = await run(persist, op);
       // not a refusal yet: nothing to warn about, and nothing leaves the screen
       if (result === "conflict" && refusedSessions.waitsForEnd(op, queue.items())) return;
+      if (op.method === "deleteSession") {
+        const kept = result === "conflict";
+        setSessionKept(kept);
+        // nothing typed here was lost: the screen only has to show the session as it is
+        if (kept) return void setOutdated((n) => n + 1);
+      }
       if (onSaved && !erasesData(op) && (!result || result === "saved")) await onSaved(op);
       return result;
     },
@@ -340,8 +358,9 @@ export function useWorkoutStore(
     [sync],
   );
 
+  /** `shown` is the workout as the form showed it, which may be older than the one here now. */
   const updateWorkout = useCallback(
-    (id: string, patch: Partial<Pick<Workout, "name" | "exerciseIds">>) => {
+    (id: string, patch: Partial<WorkoutFields>, shown?: WorkoutFields) => {
       const current = workouts.find((w) => w.id === id);
       if (!current) return;
       const next: Workout = {
@@ -350,7 +369,7 @@ export function useWorkoutStore(
         name: (patch.name ?? current.name).trim() || current.name,
       };
       setWorkouts((prev) => prev.map((w) => (w.id === id ? next : w)));
-      sync({ method: "saveWorkout", args: [next, current] });
+      sync({ method: "saveWorkout", args: [next, { ...current, ...shown }] });
     },
     [workouts, sync],
   );
@@ -528,6 +547,28 @@ export function useWorkoutStore(
     sync({ method: "clearAllData", args: [Date.now(), schedule] });
   }, [schedule, sync, takeNote]);
 
+  /* ---------- Refresh ---------- */
+  const refused = syncState.conflict || syncState.expired || syncState.full || syncState.invalid;
+  /** With everything saved, the server has all that was done here; after a refusal, the screen still has what was not saved. */
+  const canReplaceData = restored && syncState.pending === 0 && !noteWaiting && !refused;
+
+  /** Shows the data just read from the server; `false` if something changed here since `since`. */
+  const replaceData = useCallback(
+    (data: AppData, since: number) => {
+      if (changes.read() !== since || waitingNote.current) return false;
+      setSets(data.sets);
+      setWorkouts(data.workouts);
+      setSessions(data.sessions);
+      setCardioSessions(data.cardioSessions);
+      setCardioProfile(data.cardioProfile);
+      setHealthConsentAt(data.healthConsentAt);
+      setSchedule(data.schedule);
+      setRestSecondsState(data.restSeconds);
+      return true;
+    },
+    [changes],
+  );
+
   /* ---------- Derived ---------- */
   const setsByExercise = useMemo(() => {
     const map = new Map<string, WorkoutSet[]>();
@@ -612,6 +653,11 @@ export function useWorkoutStore(
     syncExpired: syncState.expired,
     /** true when the account reached its record limit and a new record was not saved */
     syncFull: syncState.full,
+    /** grows when the server shows that this screen is behind (use-data-refresh.ts) */
+    outdated,
+    canReplaceData,
+    replaceData,
+    changeCount: changes.read,
     /** false until the changes left by a previous visit are on top of the data */
     restored,
     /** true while a change is still on its way to the server (or waiting to retry) */

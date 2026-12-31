@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { DownloadSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { EXERCISES } from "@/lib/exercises";
+import { readAccountData } from "@/lib/account-data";
 import { buildExport, exportFileName } from "@/lib/export";
 import { useAccount, useStore } from "@/hooks/use-store";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -11,30 +12,31 @@ import { CardioProfileForm } from "@/components/cardio-profile-form";
 import { AccountSection } from "@/components/account-section";
 import { ThemeChoice } from "@/components/theme-choice";
 
+/** O arquivo de "Baixar meus dados": sendo lido, sem o que não foi salvo, ou por que não saiu. */
+type ExportState = "reading" | "partial" | "offline" | "signed-out" | null;
+
 export const SettingsPage = () => {
   const store = useStore();
   const account = useAccount();
+  const [exporting, setExporting] = useState<ExportState>(null);
   const [cleared, setCleared] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
-  // um JSON com tudo o que a conta guarda, montado no navegador com os dados da tela
-  const downloadData = () => {
-    const data = buildExport(account, {
-      sets: store.sets,
-      workouts: store.workouts,
-      sessions: store.sessions,
-      cardioSessions: store.cardioSessions,
-      cardioProfile: store.cardioProfile,
-      healthConsentAt: store.healthConsentAt,
-      schedule: store.schedule,
-      restSeconds: store.restSeconds,
-    });
+  // um JSON com tudo o que a conta guarda no servidor, e não o que esta tela carregou ao abrir
+  const downloadData = async () => {
+    if (exporting === "reading") return;
+    setExporting("reading");
+    const left = await store.savePending();
+    const result = await readAccountData(account.id);
+    if (result === null || result === "signed-out") return setExporting(result ?? "offline");
+    const data = buildExport(result.account, result.data);
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = exportFileName();
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setExporting(left > 0 ? "partial" : null);
   };
 
   return (
@@ -64,10 +66,25 @@ export const SettingsPage = () => {
         <button
           type="button"
           onClick={downloadData}
-          className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted"
+          aria-disabled={exporting === "reading" || undefined}
+          className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-input font-bold hover:bg-muted aria-disabled:opacity-60"
         >
           <DownloadSimpleIcon size={18} weight="bold" /> Baixar meus dados
         </button>
+        <p role="status" className="text-sm text-muted-foreground empty:-mt-3">
+          {exporting === "reading"
+            ? "Preparando o arquivo…"
+            : exporting === "partial"
+              ? "O arquivo não tem as últimas mudanças deste aparelho, que ainda não foram salvas na sua conta."
+              : null}
+        </p>
+        {(exporting === "offline" || exporting === "signed-out") && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {exporting === "offline"
+              ? "Não foi possível baixar seus dados. Verifique sua conexão e tente de novo."
+              : "Esta aba não está mais na sua conta. Entre de novo para baixar seus dados."}
+          </p>
+        )}
       </Section>
 
       <Section

@@ -19,20 +19,31 @@ type EditSetDialogProps = {
 export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogProps) => {
   const noteId = useId();
   const meta = loadTypeMeta(set.loadType);
-  const initialLoad = meta.hasReps ? String(set.load) : durationText(set.load);
-  const [load, setLoad] = useState(initialLoad);
-  const [reps, setReps] = useState(String(set.reps));
-  const [note, setNote] = useState(set.note ?? "");
+  // o que o diálogo mostrou ao abrir: um campo que não foi mexido não desfaz o que mudou em outro aparelho
+  const [shown] = useState(() => ({
+    load: meta.hasReps ? String(set.load) : durationText(set.load),
+    reps: String(set.reps),
+    note: set.note ?? "",
+  }));
+  const [load, setLoad] = useState(shown.load);
+  const [reps, setReps] = useState(shown.reps);
+  const [note, setNote] = useState(shown.note);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, onClose);
 
   const input = parseSetInput(load, reps, meta);
   // um tempo que não foi mexido fica como está, mesmo acima do teto de hoje (dá para anotar a série)
-  const keptTime = !meta.hasReps && load === initialLoad;
-  const loadNum = keptTime ? set.load : input.load;
+  const keptTime = !meta.hasReps && load === shown.load;
   const valid = keptTime || input.valid;
   const tooBig = !keptTime && input.tooBig;
+
+  const save = () =>
+    onSave({
+      load: load === shown.load ? set.load : input.load,
+      reps: reps === shown.reps ? set.reps : input.reps,
+      note: note === shown.note ? (set.note ?? "") : note,
+    });
 
   return (
     <div
@@ -94,7 +105,7 @@ export const EditSetDialog = ({ set, onClose, onSave, onRemove }: EditSetDialogP
             Cancelar
           </button>
           <button
-            onClick={() => onSave({ load: loadNum, reps: input.reps, note })}
+            onClick={save}
             disabled={!valid}
             className="h-13 flex-1 rounded-2xl bg-primary font-extrabold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
