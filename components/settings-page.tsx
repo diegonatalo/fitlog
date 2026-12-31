@@ -7,6 +7,7 @@ import { EXERCISES } from "@/lib/exercises";
 import { readAccountData } from "@/lib/account-data";
 import { buildExport, exportFileName } from "@/lib/export";
 import { useAccount, useStore } from "@/hooks/use-store";
+import type { Store } from "@/hooks/use-workout-store";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardioProfileForm } from "@/components/cardio-profile-form";
 import { AccountSection } from "@/components/account-section";
@@ -15,11 +16,18 @@ import { ThemeChoice } from "@/components/theme-choice";
 /** O arquivo de "Baixar meus dados": sendo lido, sem o que não foi salvo, ou por que não saiu. */
 type ExportState = "reading" | "partial" | "offline" | "signed-out" | null;
 
+/** Sem conexão ou fora da conta, o pedido espera na fila: só está apagado quando o servidor responde. */
+const clearText = ({ clearStatus, syncFailure }: Pick<Store, "clearStatus" | "syncFailure">) => {
+  if (clearStatus === "done") return "Dados apagados.";
+  if (syncFailure === "network") return "Tudo será apagado da sua conta quando a conexão voltar.";
+  if (syncFailure === "signed-out") return "Tudo será apagado da sua conta quando você entrar de novo.";
+  return "Apagando…";
+};
+
 export const SettingsPage = () => {
   const store = useStore();
   const account = useAccount();
   const [exporting, setExporting] = useState<ExportState>(null);
-  const [cleared, setCleared] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   // um JSON com tudo o que a conta guarda no servidor, e não o que esta tela carregou ao abrir
@@ -97,11 +105,9 @@ export const SettingsPage = () => {
         >
           <TrashIcon size={18} weight="bold" /> Apagar todos os dados
         </button>
-        {cleared && (
-          <p role="status" className="text-sm font-medium text-accent-text">
-            Dados apagados.
-          </p>
-        )}
+        <p role="status" className="text-sm font-medium text-accent-text empty:-mt-3">
+          {store.clearStatus && clearText(store)}
+        </p>
       </Section>
 
       <nav aria-label="Documentos" className="flex justify-center gap-5 text-sm">
@@ -127,7 +133,6 @@ export const SettingsPage = () => {
           onConfirm={() => {
             store.clearAll();
             setConfirmClear(false);
-            setCleared(true);
           }}
           onCancel={() => setConfirmClear(false)}
         />

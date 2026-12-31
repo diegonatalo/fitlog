@@ -11,12 +11,15 @@ vi.mock("@/components/account-section", () => ({ AccountSection: () => null }));
 
 import { SettingsPage } from "./settings-page";
 
-const setup = () => {
+const setup = (state: Partial<Pick<Store, "clearStatus" | "syncFailure">> = {}) => {
   const store = {
     sets: [],
     finishedSessions: [],
     savePending: vi.fn(async () => 0),
     clearAll: vi.fn(),
+    clearStatus: null,
+    syncFailure: null,
+    ...state,
   };
   render(
     <AccountContext value={{ id: "u1", name: "Ana", email: "ana@exemplo.com" }}>
@@ -120,7 +123,18 @@ describe("SettingsPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Apagar todos os dados" }));
     await userEvent.click(screen.getByRole("button", { name: "Apagar tudo" }));
     expect(store.clearAll).toHaveBeenCalled();
-    expect(screen.getByText("Dados apagados.")).toBeInTheDocument();
+    // quem diz que apagou é o servidor
+    expect(screen.queryByText("Dados apagados.")).toBeNull();
+  });
+
+  it.each([
+    [{ clearStatus: "waiting", syncFailure: null }, "Apagando…"],
+    [{ clearStatus: "waiting", syncFailure: "network" }, "Tudo será apagado da sua conta quando a conexão voltar."],
+    [{ clearStatus: "waiting", syncFailure: "signed-out" }, "Tudo será apagado da sua conta quando você entrar de novo."],
+    [{ clearStatus: "done", syncFailure: null }, "Dados apagados."],
+  ] as const)("apagar tudo com %o: diz em que pé está", (state, text) => {
+    setup(state);
+    expect(screen.getByText(text)).toHaveAttribute("role", "status");
   });
 
   it("escolhe o tema e pode voltar a seguir o sistema", async () => {

@@ -380,6 +380,31 @@ describe("useWorkoutStore: apagar uma sessão que mudou em outro aparelho", () =
   });
 });
 
+describe("useWorkoutStore: apagar tudo", () => {
+  it("só está apagado quando o servidor responde", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.clearAllData).mockResolvedValueOnce("signed-out");
+    act(() => store.current.clearAll());
+    await flush();
+    expect(store.current.clearStatus).toBe("waiting");
+    act(() => store.current.retrySync());
+    await flush();
+    expect(store.current.clearStatus).toBe("done");
+    // o que vem depois não muda o que já foi apagado
+    act(() => store.current.setRestSeconds(120));
+    await flush();
+    expect(store.current.clearStatus).toBe("done");
+  });
+
+  it("recusado, não diz que apagou", async () => {
+    const { store, persist } = setup();
+    vi.mocked(persist.clearAllData).mockResolvedValueOnce("invalid");
+    act(() => store.current.clearAll());
+    await flush();
+    expect(store.current.clearStatus).toBeNull();
+  });
+});
+
 describe("useWorkoutStore: antes de sair da conta", () => {
   it("savePending envia o que falta e diz quantas mudanças sobraram", async () => {
     const { store, persist } = setup();

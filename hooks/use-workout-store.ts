@@ -136,6 +136,7 @@ export function useWorkoutStore(
   });
   const [sessionRefused, setSessionRefused] = useState(false);
   const [sessionKept, setSessionKept] = useState(false);
+  const [clearStatus, setClearStatus] = useState<"waiting" | "done" | null>(null);
   const [outdated, setOutdated] = useState(0);
   const [changes] = useState(createCounter);
   const [restored, setRestored] = useState(!storage);
@@ -144,6 +145,8 @@ export function useWorkoutStore(
     createSaveQueue<PendingOp>(setSyncState, {
       onQueueChange: (ops) => {
         changes.add();
+        const clearing = ops.some((op) => op.method === "clearAllData");
+        setClearStatus((prev) => (clearing ? "waiting" : prev === "waiting" ? null : prev));
         storage?.save(ops);
       },
       // without a connection the erasing waits, but the kept screens go now
@@ -153,6 +156,7 @@ export function useWorkoutStore(
       onResult: (op, result) => {
         // also after a wait: a screen opened meanwhile was kept with the old data
         if (erasesData(op) && (!result || result === "saved")) void clearAppCache();
+        if (op.method === "clearAllData" && (!result || result === "saved")) setClearStatus("done");
         if (op.method !== "saveSession") return;
         const neverSaved = refusedSessions.neverSaved(op);
         if (result !== "conflict") return;
@@ -635,6 +639,8 @@ export function useWorkoutStore(
     updateSession,
     removeSession,
     clearAll,
+    /** "waiting" until the server erases everything, "done" after it; null if not asked or refused */
+    clearStatus,
     /** true while the change at the head of the queue was not saved and waits for a retry */
     syncError: syncState.failure !== null,
     /** why it waits: no connection, too many saves, or this browser left the account */
