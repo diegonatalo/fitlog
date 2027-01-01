@@ -4,7 +4,7 @@
  * NEXT_PUBLIC_SITE_URL no build.
  */
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ??
+  process.env.NEXT_PUBLIC_SITE_URL ||
   "https://dn-fitlog.vercel.app"
 ).replace(/\/+$/, "");
 
