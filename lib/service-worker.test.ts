@@ -138,6 +138,26 @@ describe("telas do app sem sinal", () => {
     expect(await (await sw.visit("/app/cardio"))?.text()).toBe("conta A em /app");
   });
 
+  it("a aba no endereço abre a cópia da tela, ou o início se ela não foi guardada", async () => {
+    await sw.visit("/app/historico");
+    sw.offline();
+    expect(await (await sw.visit("/app/historico?tipo=cardio"))?.text()).toBe("conta A em /app/historico");
+    expect(await (await sw.visit("/app/treinos?tipo=cardio"))?.text()).toBe("conta A em /app");
+  });
+
+  it("aberta já na aba, a tela também fica guardada, sem a aba na chave", async () => {
+    await sw.visit("/app/historico?tipo=cardio");
+    expect(sw.kept()).toEqual(["/app", "/app/progresso", "/app/historico"]);
+    sw.offline();
+    expect(await (await sw.visit("/app/historico"))?.text()).toBe("conta A em /app/historico?tipo=cardio");
+  });
+
+  it("qualquer outro parâmetro no endereço fica com a rede", async () => {
+    expect(await sw.visit("/app/progresso?tipo=cardio&x=1")).toBeUndefined();
+    expect(await sw.visit("/app/progresso?token=abc")).toBeUndefined();
+    expect(sw.kept()).toEqual(["/app", "/app/progresso"]);
+  });
+
   it("marca a cópia, para o app abrir com os dados guardados à parte; a que vem da rede não tem a marca", async () => {
     sw.online(() => page('<!DOCTYPE html><html lang="pt-BR"><body>oi</body></html>'));
     expect(await (await sw.visit("/app"))?.text()).not.toContain(KEPT_PAGE_ATTRIBUTE);

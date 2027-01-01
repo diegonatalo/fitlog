@@ -33,6 +33,11 @@ describe("relativeDay", () => {
   it("depois de uma semana mostra a data", () => {
     expect(relativeDay(daysAgo(7))).not.toMatch(/atrás|Hoje|Ontem/);
   });
+
+  it("uma data à frente, de um aparelho com o relógio adiantado, aparece por extenso", () => {
+    expect(relativeDay(daysAgo(-1, 1))).toBe("16 de jun.");
+    expect(relativeDay(daysAgo(0, 23))).toBe("Hoje");
+  });
 });
 
 describe("formatDate", () => {

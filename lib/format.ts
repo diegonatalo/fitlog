@@ -48,7 +48,8 @@ export function relativeDay(ts: number) {
   const diffDays = Math.round((startOfToday - startOfSet) / 86_400_000);
   if (diffDays === 0) return "Hoje";
   if (diffDays === 1) return "Ontem";
-  if (diffDays < 7) return `${diffDays} dias atrás`;
+  // abaixo de zero: registro de um aparelho com o relógio adiantado
+  if (diffDays > 0 && diffDays < 7) return `${diffDays} dias atrás`;
   return formatDate(ts);
 }
 

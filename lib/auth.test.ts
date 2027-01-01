@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * O lib/auth.ts de verdade, com o banco trocado pelo adaptador em memória do Better Auth:
@@ -302,5 +302,75 @@ describe("trocar a senha", () => {
     const result = await post("change-password", { currentPassword: PASSWORD, newPassword: "senha-nova-456789" }, { cookie });
     expect(result.status).toBe(404);
     expect((await post("sign-in/email", { email: users()[0].email, password: PASSWORD })).status).toBe(200);
+  });
+});
+
+describe("sessão lida no servidor (Server Actions e telas)", () => {
+  const DAY_MS = 24 * 60 * 60_000;
+  const session = () => store.session[0] as { expiresAt: Date };
+  /** Como o lib/session.ts lê a sessão, mais os cabeçalhos que o nextCookies transformaria em cookies. */
+  const read = async (cookie: string) => {
+    const { response, headers } = await auth.api.getSession({ headers: new Headers({ cookie }), returnHeaders: true });
+    return { user: response?.user.name ?? null, cookies: headers?.getSetCookie() ?? [] };
+  };
+  const named = (cookies: string[], name: string) => cookies.find((item) => item.includes(`${name}=`));
+  /** O cookie sem a cópia assinada da sessão (cookieCache), que o navegador joga fora em 1 minuto. */
+  const withoutCopy = (cookie: string) => cookie.split("; ").filter((item) => !item.includes("session_data")).join("; ");
+
+  beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it.each([
+    ["com a cópia já fora do navegador", withoutCopy],
+    ["com a cópia vencida ainda no cookie", (cookie: string) => cookie],
+  ])("vencida ou encerrada em outro aparelho, %s: devolve null e não mexe no cookie", async (_, sent) => {
+    const { cookie } = await signUp();
+    expect(cookie).toContain("session_data");
+    vi.setSystemTime(Date.now() + 61_000);
+
+    session().expiresAt = new Date(Date.now() - 1000);
+    expect(await read(sent(cookie))).toEqual({ user: null, cookies: [] });
+    store.session = [];
+    expect(await read(sent(cookie))).toEqual({ user: null, cookies: [] });
+  });
+
+  it("encerrada em outro aparelho, a cópia ainda vale por até 1 minuto", async () => {
+    const { cookie } = await signUp();
+    store.session = [];
+    expect((await read(cookie)).user).toBe("Ana");
+    vi.setSystemTime(Date.now() + 61_000);
+    expect((await read(cookie)).user).toBeNull();
+  });
+
+  it("válida com a cópia vencida: só a cópia é renovada", async () => {
+    const { cookie } = await signUp();
+    vi.setSystemTime(Date.now() + 61_000);
+    const { user, cookies } = await read(cookie);
+    expect(user).toBe("Ana");
+    expect(cookies.findLast((item) => item.includes("session_data="))).toMatch(/Max-Age=60/);
+    expect(named(cookies, "session_token")).toBeUndefined();
+  });
+
+  it("válida: renova o cookie uma vez por dia de uso", async () => {
+    const { cookie } = await signUp();
+    vi.setSystemTime(Date.now() + 2 * DAY_MS);
+    const { user, cookies } = await read(withoutCopy(cookie));
+    expect(user).toBe("Ana");
+    expect(named(cookies, "session_token")).toMatch(/Max-Age=2592000/);
+    expect(session().expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * DAY_MS);
+  });
+
+  it("pela rota HTTP, o cookie vencido continua saindo", async () => {
+    const { cookie } = await signUp();
+    store.session = [];
+    const response = await auth.handler(
+      new Request(`${ORIGIN}/api/auth/get-session`, { headers: { cookie: withoutCopy(cookie) } }),
+    );
+    expect(await response.json()).toBeNull();
+    expect(named(response.headers.getSetCookie(), "session_token")).toMatch(/Max-Age=0/);
+  });
+
+  it("o keepSessionCookie vem logo antes do nextCookies, que é o último", () => {
+    expect(auth.options.plugins.map((plugin) => plugin.id)).toEqual(["keep-session-cookie", "next-cookies"]);
   });
 });

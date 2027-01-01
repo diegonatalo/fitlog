@@ -151,6 +151,20 @@ describe("tips", () => {
     expect(titles({ speedKmh: 4, inclinePct: 0, minutes: 30 })).toContain("Mais gasto sem correr");
   });
 
+  it.each([
+    [10, "3%"],
+    [17, "3%"],
+    [18.5, "1,5%"],
+    [19, "1%"],
+  ])("com %d%% de inclinação, sugere subir %s, que é o que a conta usa", (inclinePct, rise) => {
+    const input = { speedKmh: 1.5, inclinePct, minutes: 30 };
+    const result = estimate(input, profile);
+    const tip = tips(input, profile, result).find((t) => t.title === "Mais gasto sem correr");
+    const steeper = estimate({ ...input, inclinePct: inclinePct + Number.parseFloat(rise.replace(",", ".")) }, profile);
+    expect(tip?.text).toContain(`Subir ${rise} de inclinação`);
+    expect(tip?.text).toContain(`cerca de ${steeper.kcal - result.kcal} kcal`);
+  });
+
   it("não sugere subir a inclinação quando já está no máximo", () => {
     expect(titles({ speedKmh: 4, inclinePct: 20, minutes: 30 })).not.toContain(
       "Mais gasto sem correr",

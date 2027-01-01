@@ -9,7 +9,10 @@ import type { Schedule } from "@/types";
  * aparelho: só sai o que já existia no pedido.
  */
 
-/** Quando a pessoa pediu e quando o pedido foi enviado, os dois no relógio do aparelho. */
+/**
+ * Quando a pessoa pediu e quando o pedido foi enviado, os dois no relógio do aparelho. A
+ * autorização dos dados de saúde vai com as mesmas duas horas (`consentTime`).
+ */
 export type EraseRequest = {
   requestedAt: number;
   sentAt: number;

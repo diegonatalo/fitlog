@@ -166,6 +166,43 @@ test("retirar o consentimento sem sinal dias antes mantém o cardio registrado d
   expect(await state()).toEqual({ cardio: [], consent: false, profile: null });
 });
 
+test("autorizar e retirar no mesmo período sem sinal não deixa o perfil salvo", async ({ page, baseURL }) => {
+  const owner = await openAccount(page, baseURL!);
+  const profile = { weightKg: 70, age: 30, sex: "female" };
+  const [given, withdrawn, again] = [3, 2, 1].map((days) => Date.now() - days * DAY_MS);
+  const state = () =>
+    withDatabase(async (db) => {
+      const { rows } = await db.query<{ consent: Date | null; profile: unknown }>(
+        `select health_consent_at as consent, cardio_profile as profile from user_settings where user_id = $1`,
+        [owner],
+      );
+      return rows[0];
+    });
+  const period = [
+    { method: "giveHealthConsent", args: [given] },
+    { method: "saveCardioProfile", args: [profile] },
+    { method: "revokeHealthConsent", args: [withdrawn] },
+  ];
+
+  await leaveQueue(page, owner, period);
+  await expect.poll(() => queues(page)).toEqual([]);
+  await saved(page);
+  await expect(alert(page)).toHaveCount(0);
+  expect(await state()).toEqual({ consent: null, profile: null });
+
+  // autorizar de novo depois da retirada vale, com a hora em que foi dada
+  await leaveQueue(page, owner, [
+    ...period,
+    { method: "giveHealthConsent", args: [again] },
+    { method: "saveCardioProfile", args: [profile] },
+  ]);
+  await expect.poll(() => queues(page)).toEqual([]);
+  await saved(page);
+  const { consent, profile: kept } = await state();
+  expect(kept).toEqual(profile);
+  expect(Math.abs(consent!.getTime() - again)).toBeLessThan(60_000);
+});
+
 test("passando do limite de gravações, a mudança espera e é salva depois", async ({ page, baseURL }) => {
   const owner = await openAccount(page, baseURL!);
   const key = writeLimitKey(owner);

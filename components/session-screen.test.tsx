@@ -110,6 +110,8 @@ describe("SessionScreen: descanso", () => {
     const sets = [set("a", "ex-supino-reto", Date.now() - 30_000)];
     const user = await open(data({ sets }));
     await user.click(screen.getByRole("button", { name: "Pular" }));
+    // o botão some: o foco fica na tela, no nome do exercício
+    expect(screen.getByRole("heading", { level: 2, name: "Supino reto" })).toHaveFocus();
     expect(timer()).toBeNull();
     cleanup();
     const again = await open(data({ sets }));

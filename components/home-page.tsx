@@ -108,6 +108,7 @@ export const HomePage = () => {
       meta: `${minutes} min · ${volumeText(volume)}`,
     };
   });
+  // dias, e não treinos, como o que está planejado e a faixa da semana: dois no mesmo dia contam um
   const weekDone = week?.filter((d) => d.status === "done").length ?? 0;
   // dias com treino na agenda, feitos ou não
   const weekPlanned =
@@ -194,7 +195,7 @@ export const HomePage = () => {
           )}
 
           <div className="grid grid-cols-2 gap-2.5">
-            <Stat label="Treinos · semana">
+            <Stat label="Dias de treino">
               <p className="font-mono text-[40px] leading-none font-bold">
                 {weekDone}
                 {weekPlanned > 0 && <span className="text-base text-muted-foreground">/{weekPlanned}</span>}
@@ -209,6 +210,7 @@ export const HomePage = () => {
                   ))}
                 </div>
               )}
+              <p className="text-[13px] text-muted-foreground">nesta semana</p>
             </Stat>
             <Stat label="Volume · 7 dias">
               <p className="font-mono text-3xl leading-tight font-bold">

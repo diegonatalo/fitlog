@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "@/lib/router";
 import { CaretRightIcon, CheckIcon, FlagIcon } from "@phosphor-icons/react";
 import type { Exercise } from "@/types";
@@ -35,9 +35,12 @@ export const SessionScreen = () => {
   const [restStartedAt, setRestStartedAt] = useState(() =>
     restToResume(store.setsBySession.get(id)?.at(-1)?.createdAt, store.restSeconds, readRestSkipped(), Date.now()),
   );
+  const exerciseRef = useRef<HTMLDivElement>(null);
   const dismissRest = () => {
     saveRestSkipped(nowMs());
     setRestStartedAt(null);
+    // o botão some com o cronômetro: o foco vai para o nome do exercício
+    exerciseRef.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   };
   // o exercício aberto; sem escolha, o primeiro que ainda não tem série
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -153,7 +156,7 @@ export const SessionScreen = () => {
 
       {active && (
         <>
-          <div className="lg:col-start-1 lg:row-[2/-1]">
+          <div ref={exerciseRef} className="lg:col-start-1 lg:row-[2/-1]">
           <SessionExerciseCard
             key={active.id}
             focusTitle={picked}

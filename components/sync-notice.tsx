@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "@/hooks/use-store";
 import { Link, useLocation } from "@/lib/router";
 import { signInPath } from "@/lib/paths";
@@ -22,6 +22,16 @@ export const SyncNotice = () => {
   const store = useStore();
   const { pathname } = useLocation();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const discarded = useRef(false);
+
+  // descartada a mudança, o botão que abriu o diálogo some: o foco vai para o do aviso que fica
+  useEffect(() => {
+    if (!discarded.current) return;
+    discarded.current = false;
+    if (document.activeElement === document.body) noticeRef.current?.querySelector<HTMLElement>("button, a")?.focus();
+  });
 
   const refusal = store.syncFull
     ? "Sua conta chegou ao limite de registros, e o último não foi salvo. Apague registros antigos que não usa mais para liberar espaço e recarregue."
@@ -55,6 +65,7 @@ export const SyncNotice = () => {
   return (
     <>
       <div
+        ref={noticeRef}
         role="alert"
         className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-sm"
       >
@@ -96,6 +107,7 @@ export const SyncNotice = () => {
           onCancel={() => setConfirmDiscard(false)}
           onConfirm={() => {
             setConfirmDiscard(false);
+            discarded.current = true;
             store.discardStuck();
           }}
         />

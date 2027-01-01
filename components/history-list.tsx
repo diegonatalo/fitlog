@@ -3,9 +3,10 @@
 import { useId, useState } from "react";
 import type { WorkoutSet } from "@/types";
 import { dateKey, parseKey } from "@/lib/dates";
-import { formatSet, otherYear } from "@/lib/format";
+import { formatDate, formatSet, otherYear } from "@/lib/format";
 import { recordIds } from "@/lib/stats";
 import { cn } from "@/lib/cn";
+import { useFocusAfterRemove } from "@/hooks/use-focus-after-remove";
 import { EditSetDialog } from "./edit-set-dialog";
 
 type HistoryListProps = {
@@ -20,6 +21,7 @@ const MONTH = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "O
 export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps) => {
   const titleId = useId();
   const [editing, setEditing] = useState<WorkoutSet | null>(null);
+  const { rootRef, willRemove } = useFocusAfterRemove<HTMLElement>(sets);
   const records = recordIds(sets);
 
   // sets vem do mais novo ao mais antigo; dentro do dia, as séries vão na ordem em que foram feitas
@@ -32,10 +34,11 @@ export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps
   }
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2.5">
+    <section ref={rootRef} aria-labelledby={titleId} className="flex flex-col gap-2.5">
       <h2
         id={titleId}
-        className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground"
+        tabIndex={-1}
+        className="focus:outline-none font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground"
       >
         Registros
       </h2>
@@ -59,13 +62,13 @@ export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps
                   {year !== null && <span className="text-[11px] text-muted-foreground">{year}</span>}
                 </span>
                 <ul className="flex flex-1 flex-wrap gap-1.5">
-                  {day.sets.map((s) => {
+                  {day.sets.map((s, i) => {
                     const record = records.has(s.id);
                     return (
                       <li key={s.id}>
                         <button
                           onClick={() => setEditing(s)}
-                          aria-label={`Editar registro: ${formatSet(s)}${record ? ", recorde" : ""}`}
+                          aria-label={`Editar registro: ${formatSet(s)}, ${formatDate(s.createdAt)}, série ${i + 1}${record ? ", recorde" : ""}`}
                           className={cn(
                             "min-h-9 rounded-[10px] px-2.5 font-mono text-[13px] font-bold",
                             record ? "bg-record/15 text-record" : "bg-muted text-foreground",
@@ -92,6 +95,8 @@ export const HistoryList = ({ sets, onRemoveSet, onUpdateSet }: HistoryListProps
             setEditing(null);
           }}
           onRemove={() => {
+            // na ordem da tela: os dias, e dentro deles as séries
+            willRemove(days.flatMap((day) => day.sets).findIndex((s) => s.id === editing.id));
             onRemoveSet(editing.id);
             setEditing(null);
           }}

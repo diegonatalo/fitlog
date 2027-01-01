@@ -46,6 +46,22 @@ test("depois da primeira visita, o app abre sem sinal", async ({ page, context }
   await context.setOffline(false);
 });
 
+test("sem sinal, recarregar o histórico na aba Cardio mantém a aba", async ({ page, context }) => {
+  await page.goto("/app");
+  await controlled(page);
+  await page.goto("/app/historico");
+  await expect.poll(() => appCache(page)).toEqual(expect.arrayContaining(["/app", "/app/historico"]));
+
+  await context.setOffline(true);
+  await page.goto("/app/historico?tipo=cardio");
+  const tab = page.getByRole("button", { name: "Cardio", exact: true });
+  await expect(tab).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(tab).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Nenhum cardio salvo")).toBeVisible();
+  await context.setOffline(false);
+});
+
 test("sair da conta apaga as telas do app guardadas no aparelho", async ({ page }) => {
   await page.goto("/app");
   await controlled(page);
