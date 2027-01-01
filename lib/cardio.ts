@@ -195,15 +195,15 @@ export function tips(
   const out: Tip[] = [ZONE_TIPS[result.zone.id]];
 
   if (result.zone.id <= 2) {
-    const steeper = estimate(
-      { ...input, inclinePct: Math.min(20, input.inclinePct + 3) },
-      profile,
-    );
+    const maxIncline = CARDIO_LIMITS.inclinePct.max;
+    // perto do teto da esteira, sobe só o que falta
+    const inclinePct = Math.min(maxIncline, input.inclinePct + 3);
+    const steeper = estimate({ ...input, inclinePct }, profile);
     const extra = steeper.kcal - result.kcal;
-    if (extra > 0 && input.inclinePct < 20) {
+    if (extra > 0 && input.inclinePct < maxIncline) {
       out.push({
         title: "Mais gasto sem correr",
-        text: `Subir 3% de inclinação mantendo a velocidade adiciona cerca de ${formatNumber(extra)} kcal na sessão e leva a FC para ~${steeper.avgHr} bpm.`,
+        text: `Subir ${formatNumber(inclinePct - input.inclinePct)}% de inclinação mantendo a velocidade adiciona cerca de ${formatNumber(extra)} kcal na sessão e leva a FC para ~${steeper.avgHr} bpm.`,
       });
     }
   }
