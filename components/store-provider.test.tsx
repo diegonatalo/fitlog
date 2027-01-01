@@ -12,13 +12,14 @@ const account = { id: "ana", name: "Ana", email: "ana@exemplo.com" };
 
 const server = vi.hoisted(() => ({
   online: true,
+  signedIn: true,
   settings: {} as { healthConsentAt: Date | null; cardioProfile: unknown; schedule: unknown },
 }));
 
 vi.mock("@/lib/session", () => ({
   getCurrentUser: async () => {
     if (!server.online) throw new TypeError("sem sinal");
-    return { id: "ana", name: "Ana", email: "ana@exemplo.com" };
+    return server.signedIn ? { id: "ana", name: "Ana", email: "ana@exemplo.com" } : null;
   },
 }));
 vi.mock("@/lib/account-rate-limit", () => ({ consumeRateLimit: async () => true }));
@@ -94,6 +95,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.spyOn(console, "error").mockImplementation(() => {});
   server.online = false;
+  server.signedIn = true;
   server.settings = { healthConsentAt: null, cardioProfile: null, schedule: { days: [], rules: [] } };
 });
 afterEach(() => {
@@ -138,5 +140,31 @@ describe("a autorização dos dados de saúde dada sem sinal", () => {
     await doAt("10:10", () => store.giveHealthConsent());
     await reconnectAt("12:00");
     expect(server.settings.healthConsentAt).toEqual(at("10:10"));
+  });
+});
+
+describe("uma mudança recusada porque a sessão acabou", () => {
+  const stored = () =>
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith("fitlog:pending-saves:v1"))
+      .map((key) => localStorage.getItem(key))
+      .join();
+
+  it("continua na tela e na fila, e vai ao servidor quando a pessoa entra de novo", async () => {
+    server.online = true;
+    server.signedIn = false;
+    await open();
+    await doAt("10:00", () => store.giveHealthConsent());
+    await doAt("10:01", () => store.saveCardioProfile(PROFILE));
+    await vi.waitFor(() => expect(store.syncFailure).toBe("signed-out"));
+    expect(store).toMatchObject({ saving: true, cardioProfile: PROFILE });
+    expect(stored()).toContain('"weightKg":80');
+    expect(server.settings.cardioProfile).toBeNull();
+
+    server.signedIn = true;
+    await doAt("10:05", () => store.retrySync());
+    await vi.waitFor(() => expect(store.saving).toBe(false));
+    expect(server.settings).toMatchObject({ healthConsentAt: at("10:00"), cardioProfile: PROFILE });
+    expect(stored()).toBe("");
   });
 });

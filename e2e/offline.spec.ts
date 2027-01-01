@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { PASSWORD, createWorkout, expect, saved, signUpByApi, test } from "./fixtures";
+import { PASSWORD, createWorkout, expect, saved, signUpByApi, test, withDatabase } from "./fixtures";
 
 // Sem sinal na academia: as mudanças ficam no navegador e chegam ao banco na próxima visita.
 
@@ -120,6 +120,39 @@ test("com a sessão expirada, entrar de novo pelo aviso envia o que ficou guarda
 
   await expect(page).toHaveURL(sessionPath);
   await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  await saved(page);
+  await expect.poll(() => stored(page)).toBeNull();
+});
+
+test("com a sessão encerrada em outro aparelho, a tela fica aberta e a mudança espera na fila", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const email = await signUpByApi(page.request, baseURL!);
+  await createWorkout(page, "Treino encerrado", ["Supino reto"]);
+  await page.getByRole("main").getByRole("button", { name: "Iniciar treino" }).click();
+  await expect(page).toHaveURL(/\/sessao\/[^/]+$/);
+  await saved(page);
+  const sessionPath = new URL(page.url()).pathname;
+
+  // o cookie da sessão continua no navegador; o da cópia dela vence em 1 minuto
+  await withDatabase((db) => db.query(`delete from session where user_id = (select id from "user" where email = $1)`, [email]));
+  await context.clearCookies({ name: /session_data/ });
+  await logSet(page, "42", "7");
+  const notice = page.getByRole("alert").filter({ hasText: "não está mais na sua conta" });
+  await expect(notice).toBeVisible();
+  await expect(page).toHaveURL(sessionPath);
+  await expect(page.getByRole("button", { name: "Editar série" })).toHaveCount(1);
+  expect(await stored(page)).toContain("42");
+
+  // o cookie velho não prende ninguém entre o app e a tela de entrar
+  await notice.getByRole("link", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(/\/entrar\?de=/);
+  await page.getByRole("textbox", { name: "E-mail" }).fill(email);
+  await page.getByLabel("Senha", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page).toHaveURL(sessionPath);
   await saved(page);
   await expect.poll(() => stored(page)).toBeNull();
 });
