@@ -25,6 +25,18 @@ describe("busca de exercícios sem acento", () => {
     expect(screen.getAllByRole("link")).toHaveLength(6);
   });
 
+  it("limpar a busca devolve o foco ao campo", async () => {
+    render(
+      <StoreContext value={{ setsByExercise: new Map() } as unknown as Store}>
+        <LibraryPage />
+      </StoreContext>,
+    );
+    await userEvent.type(search(), "triceps");
+    await userEvent.click(screen.getByRole("button", { name: "Limpar busca" }));
+    expect(search()).toHaveValue("");
+    expect(search()).toHaveFocus();
+  });
+
   it("no treino livre", async () => {
     render(<ExercisePicker exclude={[]} onPick={vi.fn()} />);
     await userEvent.type(search(), "triceps");

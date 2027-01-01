@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -75,6 +76,22 @@ describe("SyncNotice", () => {
     await userEvent.click(button("Descartar")!);
     expect(store.discardStuck).toHaveBeenCalledOnce();
     expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("descartada a mudança, o foco vai para o botão do aviso que fica", async () => {
+    const Harness = () => {
+      const [state, setState] = useState<object>({ ...IDLE, syncFailure: "network", syncStuck: true });
+      const store = { ...state, retrySync: vi.fn(), discardStuck: () => setState({ ...IDLE, syncInvalid: true }) };
+      return (
+        <StoreContext value={store as unknown as Store}>
+          <SyncNotice />
+        </StoreContext>
+      );
+    };
+    render(<Harness />);
+    await userEvent.click(button("Descartar a mudança")!);
+    await userEvent.click(button("Descartar")!);
+    expect(button("Recarregar")).toHaveFocus();
   });
 
   it.each([

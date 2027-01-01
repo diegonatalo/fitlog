@@ -19,7 +19,7 @@ export const EmptyState = ({
       <span className="mb-4 grid size-16 place-items-center rounded-[20px] bg-muted text-accent-text">
         <IconCmp size={30} weight="fill" />
       </span>
-      <h3 className="text-xl font-extrabold text-balance font-stretch-semi-expanded">{title}</h3>
+      <h3 tabIndex={-1} className="text-xl font-extrabold text-balance font-stretch-semi-expanded focus:outline-none">{title}</h3>
       <p className="mt-1 max-w-xs text-sm text-muted-foreground text-pretty">
         {description}
       </p>

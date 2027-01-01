@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   CaretRightIcon,
   MagnifyingGlassIcon,
@@ -21,6 +21,7 @@ export const LibraryPage = () => {
   const groupId = useId();
   const store = useStore();
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<MuscleGroup | "all">("all");
 
   const filtered = useMemo(() => {
@@ -47,6 +48,7 @@ export const LibraryPage = () => {
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <input
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar exercício..."
@@ -55,7 +57,11 @@ export const LibraryPage = () => {
           />
           {query && (
             <button
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                // o botão some com a busca vazia
+                searchRef.current?.focus();
+              }}
               aria-label="Limpar busca"
               className="absolute right-1.5 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground hover:bg-muted"
             >

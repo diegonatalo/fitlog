@@ -5,27 +5,35 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { EmptyState } from "./empty-state";
 import { paths } from "@/lib/paths";
 import { formatNumber, formatTime, relativeDay } from "@/lib/format";
+import { useFocusAfterRemove } from "@/hooks/use-focus-after-remove";
 import { useStore } from "@/hooks/use-store";
+import type { CardioSession } from "@/types";
+
+/** "Hoje, 14:30": diz qual é a sessão, como ela aparece na lista. */
+const when = (s: CardioSession) => `${relativeDay(s.createdAt)}, ${formatTime(s.createdAt)}`;
 
 export const CardioHistory = () => {
   const { cardioSessions, removeCardioSession } = useStore();
-  const [toDelete, setToDelete] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<CardioSession | null>(null);
+  const { rootRef, willRemove } = useFocusAfterRemove<HTMLElement>(cardioSessions);
 
   if (cardioSessions.length === 0) {
     return (
-      <EmptyState
-        icon={PersonSimpleRunIcon}
-        title="Nenhum cardio salvo"
-        description="Calcule uma sessão na aba Cardio e toque em Salvar sessão para montar seu histórico."
-        action={
-          <Link
-            to={paths.cardio}
-            className="inline-flex h-12 items-center gap-2 rounded-2xl bg-primary px-5 font-extrabold text-primary-foreground"
-          >
-            Abrir calculadora
-          </Link>
-        }
-      />
+      <section ref={rootRef}>
+        <EmptyState
+          icon={PersonSimpleRunIcon}
+          title="Nenhum cardio salvo"
+          description="Calcule uma sessão na aba Cardio e toque em Salvar sessão para montar seu histórico."
+          action={
+            <Link
+              to={paths.cardio}
+              className="inline-flex h-12 items-center gap-2 rounded-2xl bg-primary px-5 font-extrabold text-primary-foreground"
+            >
+              Abrir calculadora
+            </Link>
+          }
+        />
+      </section>
     );
   }
 
@@ -33,7 +41,7 @@ export const CardioHistory = () => {
   const totalMin = cardioSessions.reduce((n, s) => n + s.minutes, 0);
 
   return (
-    <section>
+    <section ref={rootRef}>
       <p className="mb-3 font-mono text-xs text-muted-foreground">
         {cardioSessions.length}{" "}
         {cardioSessions.length === 1 ? "sessão" : "sessões"} · {formatNumber(totalMin)} min ·{" "}
@@ -63,8 +71,8 @@ export const CardioHistory = () => {
               </span>
             </span>
             <button
-              onClick={() => setToDelete(s.id)}
-              aria-label="Excluir sessão"
+              onClick={() => setToDelete(s)}
+              aria-label={`Excluir sessão: ${when(s)}`}
               className="grid size-10 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-destructive"
             >
               <TrashIcon size={18} />
@@ -76,11 +84,12 @@ export const CardioHistory = () => {
       {toDelete && (
         <ConfirmDialog
           title="Excluir sessão?"
-          description="Ela será removida do histórico de cardio."
+          description={`${when(toDelete)} · ${formatNumber(toDelete.minutes)} min a ${formatNumber(toDelete.speedKmh)} km/h. Ela será removida do histórico de cardio, e isso não pode ser desfeito.`}
           confirmLabel="Excluir"
           cancelLabel="Cancelar"
           onConfirm={() => {
-            removeCardioSession(toDelete);
+            willRemove(cardioSessions.findIndex((s) => s.id === toDelete.id));
+            removeCardioSession(toDelete.id);
             setToDelete(null);
           }}
           onCancel={() => setToDelete(null)}
