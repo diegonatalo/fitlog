@@ -36,7 +36,7 @@ import {
   normalizeSetIds,
   normalizeWorkout,
 } from "@/lib/schema";
-import { hasHealthConsent } from "@/lib/health-consent";
+import { consentTime, hasHealthConsent } from "@/lib/health-consent";
 import { atRecordLimit, isStaleCreate, type RecordKind, WRITE_LIMIT, writeLimitKey } from "@/lib/validation";
 import { getCurrentUser } from "@/lib/session";
 import type { Schedule } from "@/types";
@@ -436,13 +436,20 @@ export async function saveRestSeconds(owner: unknown, input: unknown): Promise<S
 
 /* ---------- Dados de saúde (LGPD, art. 11, I) ---------- */
 
-/** Guarda quando a pessoa autorizou; quem já tinha autorizado mantém a primeira data. */
-export async function giveHealthConsent(owner: unknown): Promise<SaveResult> {
+/**
+ * Guarda quando a pessoa autorizou, descontada a espera na fila (`consentTime`); quem já tinha
+ * autorizado mantém a primeira data. Sem o `input` (aba de uma versão antiga), vale a hora em
+ * que chegou.
+ */
+export async function giveHealthConsent(owner: unknown, input?: unknown): Promise<SaveResult> {
   return requireUserWrite(owner, async (userId) => {
-    await db
-      .update(userSettings)
-      .set({ healthConsentAt: sql`coalesce(${userSettings.healthConsentAt}, now())` })
-      .where(eq(userSettings.userId, userId));
+    const request = input === undefined || input === null ? null : valid(normalizeEraseRequest(input));
+    const now = Date.now();
+    const healthConsentAt = new Date(request ? consentTime(request, now) : now);
+    await withAccountLock(userId, async (tx, settings) => {
+      if (hasHealthConsent(settings)) return;
+      await tx.update(userSettings).set({ healthConsentAt }).where(eq(userSettings.userId, userId));
+    });
   });
 }
 
