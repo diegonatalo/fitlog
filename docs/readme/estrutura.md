@@ -5,7 +5,8 @@
 │                 os dados) e StoreProvider (o estado do app, lido com useStore())
 ├── hooks/        use-workout-store (estado em memória, salvo por Server Actions), use-pending-storage (a fila de
 │                 mudanças não salvas, uma por aba), use-data-refresh (relê os dados ao voltar para o app), use-equipment-choice (equipamento escolhido no exercício),
-│                 use-focus-trap (foco preso nos diálogos), use-media-query, use-store, use-theme, use-theme-choice,
+│                 use-focus-trap (foco preso nos diálogos), use-focus-after-remove (foco ao excluir um item de uma lista),
+│                 use-media-query, use-store, use-theme, use-theme-choice,
 │                 use-today, use-now, use-wake-lock (tela ligada no descanso)
 ├── lib/
 │   ├── db/           schema do banco (Drizzle) e conexão com o Postgres
