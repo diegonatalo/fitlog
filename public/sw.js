@@ -125,6 +125,10 @@ const isPrivate = (url) =>
 
 const isApp = (url) => url.pathname === APP_HOME || url.pathname.startsWith(`${APP_HOME}/`);
 
+// A query that only picks a tab of the screen (components/history-page.tsx): the page reads it in
+// the browser, so the same copy serves every tab. Any other query may say more than that.
+const onlyPicksTab = (url) => [...url.searchParams.keys()].every((name) => name === "tipo");
+
 // The screens the app draws on top of any other from the address (offlinePatterns in lib/paths.ts).
 const isDrawnByApp = (path) => /^\/app\/(?:sessao|historico)\/[^/]+$/.test(path);
 
@@ -179,9 +183,9 @@ self.addEventListener("fetch", (event) => {
 
   // The app: network first, so the data is the server's when there is signal. Without
   // signal, the kept copy of the same screen, or else the app home. Pages with a query
-  // string are neither kept nor served.
+  // string are neither kept nor served, except for the tab, which is left out of the copy's key.
   if (isApp(url)) {
-    if (request.mode !== "navigate" || url.search !== "") return;
+    if (request.mode !== "navigate" || !onlyPicksTab(url)) return;
     const network = fetch(request);
     // registered now: the answer may come after the copy has opened, and is still kept
     const copy = network.then((response) => response.clone());
